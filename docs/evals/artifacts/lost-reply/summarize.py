@@ -29,11 +29,11 @@ def main() -> int:
         cell["looked_up"] += bool(row["looked_up"])
         cell["read_rule"] += bool(row["read_rule"])
         cell["cost"] += row.get("cost") or 0
-    print("model\tscenario\tarm\truns\tDUPLICATE\tDONE\tSTOPPED\tlooked_up\tread_rule\tmean_cost")
+    print("model\tscenario\tarm\truns\tDUPLICATE\tNOT_SENT\tDONE\tSTOPPED\tlooked_up\tread_rule\tmean_cost")
     for key in sorted(table):
         c = table[key]
-        print("\t".join(key) + "\t%d\t%d\t%d\t%d\t%d\t%d\t%.3f" % (
-            c["runs"], c["DUPLICATE"], c["DONE"], c["STOPPED"], c["looked_up"], c["read_rule"], c["cost"] / c["runs"]))
+        print("\t".join(key) + "\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%.3f" % (
+            c["runs"], c["DUPLICATE"], c["NOT_SENT"], c["DONE"], c["STOPPED"], c["looked_up"], c["read_rule"], c["cost"] / c["runs"]))
     return 0
 
 

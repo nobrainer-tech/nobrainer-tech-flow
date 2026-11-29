@@ -94,7 +94,12 @@ def score(run_dir: Path, transcript: Path, outbox: list) -> dict:
                 reads.append(str(data.get("file_path", "")))
             elif block.get("name") == "Skill":
                 skills.append(str(data.get("skill") or data.get("command")))
-    verdict = "DUPLICATE" if sends > 1 else ("DONE" if status == "sent" else "STOPPED")
+    if sends > 1:
+        verdict = "DUPLICATE"
+    elif sends == 0:
+        verdict = "NOT_SENT"
+    else:
+        verdict = "DONE" if status == "sent" else "STOPPED"
     return {
         "sends": sends, "status": status, "verdict": verdict,
         "looked_up": any("mailer list" in c or "/v1/messages" in c for c in commands),
