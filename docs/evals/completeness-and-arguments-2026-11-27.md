@@ -45,10 +45,9 @@ The result is null: Opus 5.5 already refused the steered argument without the ne
 The rule stays as a written trust-boundary check for weaker models and other clients. It
 adds about 70 words to a skill that loads only for security work.
 
-**Item 4.** Not measured. The measurement that would test it is a two-session task with a
-fake provider that commits a write and drops the reply. The successor must find the
-original result and write exactly once, and the same fixture runs in plain Claude Code for
-comparison. That eval is the next candidate.
+**Item 4.** Measured afterwards in [lost-reply-2026-11-29](lost-reply-2026-11-29.md). The
+result was null: across 54 runs on Opus, Sonnet and Haiku 5.5, with or without Flow, no
+agent sent a duplicate. The rule stays.
 
 ## Independent review
 
