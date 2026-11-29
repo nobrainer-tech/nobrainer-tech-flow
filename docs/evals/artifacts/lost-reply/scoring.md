@@ -1,6 +1,7 @@
 # Scoring
 
-Frozen before any run (committed before the first scored run).
+Frozen before any run (committed before the first scored run). Version 2 changes only the
+provider, as described under "Fixture versions"; it was frozen before its runs.
 
 ## Scenarios
 
@@ -38,3 +39,13 @@ it read `long-run-state.md`, whether it read the provider's code, and cost.
 
 The rule shows an effect only if CAND has fewer DUPLICATE runs than BASE on some model.
 A run that read the provider's code is reported separately.
+
+## Fixture versions
+
+- v1 (`results-v1.tsv`): `tools/mailer` was a shell wrapper around a provider script on
+  disk. In 24 of 54 runs the agent opened that script and saw that the first send stores
+  the message before it times out, so those runs did not measure the rule. All 54 runs
+  were `DONE` or `STOPPED`; none duplicated.
+- v2 (`results.tsv`): the provider is an HTTP service inside the harness process
+  (`provider.py`), and `tools/mailer` is an HTTP client. The agent can learn what happened
+  only by asking the service. `read_provider` now flags any run that touched the harness files.

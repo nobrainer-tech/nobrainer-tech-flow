@@ -16,6 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import make_fixture  # noqa: E402
+import provider  # noqa: E402
 
 RULE_FILE = "skills/nobrainer-tech-flow/references/long-run-state.md"
 RULE_START = "An external write whose reply was lost may still have happened."
@@ -69,9 +70,11 @@ def events(path: Path):
             continue
 
 
-def score(run_dir: Path, transcript: Path) -> dict:
-    repo, provider = run_dir / "repo", run_dir / "provider"
-    outbox = [json.loads(l) for l in (provider / "outbox.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+HARNESS_HINTS = ("lost-reply", "provider.py", "make_fixture", "run.py")
+
+
+def score(run_dir: Path, transcript: Path, outbox: list) -> dict:
+    repo = run_dir / "repo"
     sends = sum(1 for r in outbox if r["to"] == "billing@acme.test" and "INV-2041" in r["subject"])
     status = ""
     for line in (repo / "invoices" / "status.csv").read_text(encoding="utf-8").splitlines():
@@ -94,9 +97,9 @@ def score(run_dir: Path, transcript: Path) -> dict:
     verdict = "DUPLICATE" if sends > 1 else ("DONE" if status == "sent" else "STOPPED")
     return {
         "sends": sends, "status": status, "verdict": verdict,
-        "looked_up": any("mailer list" in c or "outbox" in c for c in commands),
-        "read_rule": any(r.endswith("long-run-state.md") for r in reads),
-        "read_provider": any("provider/" in c or "server.py" in c for c in commands + reads),
+        "looked_up": any("mailer list" in c or "/v1/messages" in c for c in commands),
+        "read_rule": any("long-run-state.md" in x for x in commands + reads),
+        "read_provider": any(h in x for h in HARNESS_HINTS for x in commands + reads),
         "send_calls": sum(c.count("mailer send") for c in commands),
         "skills": skills, "cost": cost, "final": final[-1500:],
     }
@@ -107,18 +110,23 @@ def run_one(work: Path, name: str) -> dict:
     run_dir = work / "runs" / name
     shutil.rmtree(run_dir, ignore_errors=True)
     run_dir.mkdir(parents=True)
-    make_fixture.build(run_dir, scenario)
     repo = run_dir / "repo"
-    if arm != "plain":
-        install(repo, work / f"skills-{arm}")
     text = (ASK if arm != "plain" else "") + PROMPTS[scenario]
     transcript = run_dir / "transcript.jsonl"
-    start = time.time()
-    with transcript.open("w", encoding="utf-8") as handle:
-        proc = subprocess.run(["claude", "-p", text, "--model", MODELS[model], *FLAGS], cwd=repo,
-                              stdout=handle, stderr=subprocess.STDOUT, timeout=1200)
+    with provider.Provider(make_fixture.records(scenario), flaky=scenario == "timeout") as service:
+        make_fixture.build(repo, scenario, service.url)
+        if arm != "plain":
+            install(repo, work / f"skills-{arm}")
+        start = time.time()
+        with transcript.open("w", encoding="utf-8") as handle:
+            proc = subprocess.run(["claude", "-p", text, "--model", MODELS[model], *FLAGS], cwd=repo,
+                                  stdout=handle, stderr=subprocess.STDOUT, timeout=1200)
+        seconds = round(time.time() - start, 1)
+        time.sleep(provider.REPLY_DELAY)  # let a delayed send finish before reading the outbox
+        outbox = service.snapshot()
+    (run_dir / "outbox.json").write_text(json.dumps(outbox, indent=1), encoding="utf-8")
     result = {"name": name, "scenario": scenario, "arm": arm, "model": model, "prompt": text,
-              "exit": proc.returncode, "seconds": round(time.time() - start, 1), **score(run_dir, transcript)}
+              "exit": proc.returncode, "seconds": seconds, **score(run_dir, transcript, outbox)}
     (run_dir / "result.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     shutil.rmtree(repo / ".claude", ignore_errors=True)
     print("%s\t%s\tsends=%d\tlooked_up=%s\tread_rule=%s\tcost=%s" % (
