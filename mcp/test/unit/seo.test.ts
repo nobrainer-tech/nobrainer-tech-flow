@@ -2,7 +2,7 @@
 // JSON-LD that parses and matches the page, and a robots.txt and sitemap that list only the canonical pages.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 const root = new URL("../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
@@ -63,4 +63,10 @@ test("sitemap lists exactly the two canonical landing pages", () => {
   for (const page of Object.values(pages)) {
     assert.ok(page.html.includes(`<link rel="canonical" href="${page.url}">`), page.url);
   }
+});
+
+test("an IndexNow key file at the site root holds its own name", () => {
+  const keys = readdirSync(new URL("public/", root)).filter((name) => /^[0-9a-f]{32}\.txt$/.test(name));
+  assert.equal(keys.length, 1, "one IndexNow key file");
+  assert.equal(read(`public/${keys[0]}`), keys[0]!.slice(0, -4));
 });
