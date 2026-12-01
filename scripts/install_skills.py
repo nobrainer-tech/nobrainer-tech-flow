@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -93,6 +94,12 @@ CURATED_SKILLS = frozenset(
         "nobrainer-team",
     }
 )
+# Companion skills Flow installs beside its modules but does not own; they are pinned
+# to an upstream commit in scripts/companions.json (see scripts/sync_companions.py).
+COMPANION_SKILLS = frozenset(
+    json.loads((ROOT / "scripts" / "companions.json").read_text(encoding="utf-8"))["companions"]
+)
+INSTALLED_SKILLS = CURATED_SKILLS | COMPANION_SKILLS
 
 # Reviewed predecessor names and migration candidates. A legacy symlink is
 # migratable only when its name and target both match this table and this exact
@@ -675,7 +682,7 @@ def parse_args() -> argparse.Namespace:
         "--skill",
         action="append",
         dest="skills",
-        help="Install only this skill; repeat for several. Default: all curated skills.",
+        help="Install only this skill; repeat for several. Default: all curated skills and companions.",
     )
     parser.add_argument(
         "--apply",
@@ -715,17 +722,17 @@ def main() -> int:
     args = parse_args()
     catalogue = available_skills()
     actual_inventory = set(catalogue)
-    if actual_inventory != CURATED_SKILLS:
-        missing = sorted(CURATED_SKILLS - actual_inventory)
-        extra = sorted(actual_inventory - CURATED_SKILLS)
+    if actual_inventory != INSTALLED_SKILLS:
+        missing = sorted(INSTALLED_SKILLS - actual_inventory)
+        extra = sorted(actual_inventory - INSTALLED_SKILLS)
         print(
             f"ERROR: curated skill inventory drift: missing={missing}, extra={extra}",
             file=sys.stderr,
         )
         return 2
 
-    requested = sorted(set(args.skills)) if args.skills else sorted(CURATED_SKILLS)
-    unknown = sorted(set(requested) - CURATED_SKILLS)
+    requested = sorted(set(args.skills)) if args.skills else sorted(INSTALLED_SKILLS)
+    unknown = sorted(set(requested) - INSTALLED_SKILLS)
     if unknown:
         print(f"ERROR: unknown active skill(s): {', '.join(unknown)}", file=sys.stderr)
         return 2

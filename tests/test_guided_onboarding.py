@@ -277,7 +277,7 @@ class GuidedOnboardingTests(unittest.TestCase):
 
             applied = self.run_setup(*setup_args, "--apply")
             self.assertEqual(0, applied.returncode, applied.stderr)
-            self.assertIn("READBACK: installed=01,02,03,04,06,11", applied.stdout)
+            self.assertIn("READBACK: installed=01,02,03,04,06,11,19", applied.stdout)
             self.assertIn("PREFERENCE_READBACK", applied.stdout)
             installed = {path.name for path in destination.iterdir()}
             self.assertEqual(
@@ -288,6 +288,7 @@ class GuidedOnboardingTests(unittest.TestCase):
                     "nobrainer-review",
                     "nobrainer-research",
                     "nobrainer-sessions",
+                    "can-do",
                 },
                 installed,
             )
@@ -310,7 +311,7 @@ class GuidedOnboardingTests(unittest.TestCase):
                 "--apply",
             )
             self.assertEqual(0, repeated.returncode, repeated.stderr)
-            self.assertIn("READBACK: installed=01,02,03,04,06,11", repeated.stdout)
+            self.assertIn("READBACK: installed=01,02,03,04,06,11,19", repeated.stdout)
             self.assertIn("Keep MAIN model and effort selected by the owner.", instruction.read_text())
 
             rollback_preview = self.run_setup(*common, "--rollback")

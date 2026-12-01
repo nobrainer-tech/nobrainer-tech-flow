@@ -41,9 +41,9 @@ test('SOURCE.json commit equals the tag commit', { skip: needsTag }, () => {
   assert.equal(generated.tag, source.tag);
 });
 
-test('module list equals the skills/*/SKILL.md files at the tag', { skip: needsTag }, () => {
+test('module list equals the skills/nobrainer-*/SKILL.md files at the tag', { skip: needsTag }, () => {
   const tree = git('ls-tree', '-r', '--name-only', source.commit) ?? '';
-  const released = tree.split('\n').flatMap((p) => /^skills\/([^/]+)\/SKILL\.md$/.exec(p)?.[1] ?? []).sort();
+  const released = tree.split('\n').flatMap((p) => /^skills\/(nobrainer-[^/]+)\/SKILL\.md$/.exec(p)?.[1] ?? []).sort();
   assert.deepEqual(generated.modules, released);
 });
 

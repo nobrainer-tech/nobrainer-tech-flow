@@ -44,6 +44,29 @@ Popularity, file size and prior existence are not admission criteria.
 | `nobrainer-context` | One project's instruction files for every coding agent: what each client loads, size limits, duplicates and contradictions, one approved source of truth with pointers, and readback. |
 | `nobrainer-skill-doctor` | Cross-project audit of skills, project instructions and task prompts, with coverage, overlap and minimal portfolio repair planning. |
 
+## Companion skills
+
+A companion is a skill Flow installs beside the eighteen modules but does not own. Its
+bytes come unchanged from an upstream repository, pinned in `scripts/companions.json`
+(repository, commit and the sha256 of each copied file). It is not a module: it is not
+counted in the eighteen, has no `nb-*` alias, no module card on the MCP server and no
+admission or eval record here; its proof is the lock hash and the reviewed upstream commit.
+
+| Companion | Upstream | Decision |
+|---|---|---|
+| `can-do` | [github.com/nobrainer-tech/can-do](https://github.com/nobrainer-tech/can-do), `SKILL.md` and `references/sources.md` only | Owner request, 2026-12-01: every Flow install also gets the can-do operating guide and it updates when Flow updates. It is a companion because it is a general operating guide with its own repository and release cycle, not a Flow lifecycle boundary. |
+
+Update it in a branch, review the upstream diff, then commit the result:
+
+```sh
+python3 scripts/sync_companions.py --check-remote   # DRIFT when upstream main moved
+python3 scripts/sync_companions.py --update         # copy upstream main, rewrite the lock
+python3 scripts/sync_companions.py --check          # offline: files match the lock
+```
+
+Installers treat a companion name like a module name: an existing entry that is not
+this checkout's link stops the apply and is never overwritten.
+
 ## Boundaries that stay embedded
 
 Do not create separate permanent skills for:

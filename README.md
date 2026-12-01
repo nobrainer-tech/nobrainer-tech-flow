@@ -47,6 +47,8 @@ npx nobrainer-tech-flow --client claude --apply   # install
 ```
 
 `--client` is `claude`, `codex`, `opencode` or `copilot`; undo with `--undo --apply`.
+The installers also add the `can-do` operating guide from
+[github.com/nobrainer-tech/can-do](https://github.com/nobrainer-tech/can-do), pinned to a reviewed commit.
 Plugins for Claude Code and Codex, and a Git install for any agent: [Install safely](#install-safely).
 
 <p align="center">
@@ -148,7 +150,9 @@ under [Where it runs](#where-it-runs).
 
 ## Install safely
 
-Pick one channel. The first four install the same 18 modules.
+Pick one channel. The first four install the same 18 modules, plus the `can-do`
+operating guide from [github.com/nobrainer-tech/can-do](https://github.com/nobrainer-tech/can-do),
+pinned to a reviewed commit ([companion skills](docs/SKILL_CURATION.md#companion-skills)).
 
 **Claude Code** (plugin):
 

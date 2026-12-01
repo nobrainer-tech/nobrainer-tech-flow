@@ -225,9 +225,14 @@ ITEMS = (
     Item("16", "nobrainer-team", "Capability-to-role design", ("software-development", "operations"), "assign available capabilities to bounded work"),
     Item("17", "nobrainer-context", "Project instructions", ("software-development", "operations"), "one tidy set of project instructions for every coding agent"),
     Item("18", "nobrainer-wiki", "Durable knowledge", ("research", "product", "operations"), "query and maintain a sourced project knowledge base"),
+    # Companion, not a module: pinned upstream in scripts/companions.json and always installed.
+    Item("19", "can-do", "Operating guide (companion)", ("all",), "complete, verify and recover without needless questions; pinned from github.com/nobrainer-tech/can-do"),
 )
 BY_ID = {item.id: item for item in ITEMS}
 BY_SKILL = {item.skill: item for item in ITEMS}
+COMPANIONS = frozenset(json.loads((ROOT / "scripts" / "companions.json").read_text(encoding="utf-8"))["companions"])
+# The entrypoint, the first-setup audit and every companion go into each install set.
+REQUIRED_IDS = ("01", "02", *sorted(item.id for item in ITEMS if item.skill in COMPANIONS))
 PROFILE_CHOICES = ("software-development", "research", "writing", "operations", "product")
 MAX_LOCAL_FILE_BYTES = 64 * 1024
 MAX_API_RESPONSE_BYTES = 1_200_000
@@ -568,7 +573,7 @@ def recommendations(
     repo_existing = set(repository.existing_skills) if repository else set()
     ranked: list[tuple[Item, int]] = []
     for item in ITEMS:
-        if item.id in {"01", "02"}:
+        if item.id in REQUIRED_IDS:
             continue
         profile_match = profile in item.profiles
         goal_hits = [term for term in MATCH_TERMS[item.id] if term in context]
@@ -1384,7 +1389,7 @@ def main(argv: list[str] | None = None) -> int:
         if "Separate four evidence layers" not in audit_text or "Client adapters" not in audit_text:
             raise ValueError(f"Auto Fine Tune capacity-audit reference is incomplete: {audit}")
         print(f"AUDIT_REFERENCE_READ: {audit.relative_to(ROOT)}")
-        print("REQUIRED: 01,02 (nobrainer-tech-flow entrypoint plus standard read-only capability audit)")
+        print(f"REQUIRED: {','.join(REQUIRED_IDS)} (nobrainer-tech-flow entrypoint, standard read-only capability audit and the can-do companion)")
         print("AVAILABLE OPTIONS:")
         for item in ITEMS:
             print(f"{item.id} {item.label}: {item.reason}")
@@ -1393,7 +1398,7 @@ def main(argv: list[str] | None = None) -> int:
             conflict = target_state(destination, item)
             print(
                 f"{item.id} {item.label} | Fit (heuristic)={score}/10 | {reason} | "
-                f"Dependencies=01,02 | Target={conflict} | "
+                f"Dependencies={','.join(REQUIRED_IDS)} | Target={conflict} | "
                 f"Change scope=install {item.skill} and update selected client nobrainer-tech-flow instructions"
             )
         selection_text = args.selection
@@ -1406,11 +1411,11 @@ def main(argv: list[str] | None = None) -> int:
         if not chosen:
             print("DRY_RUN: no files changed; choose IDs with --selection and review this plan.")
             return 0
-        install_ids = sorted(set(chosen) | {"01", "02"})
+        install_ids = sorted(set(chosen) | set(REQUIRED_IDS))
         install_names = [BY_ID[item_id].skill for item_id in install_ids]
         new_skills = [name for name in install_names if BY_SKILL[name].id not in before]
         print(f"SELECTED: {','.join(chosen)}")
-        print(f"INSTALL_SET: {','.join(install_ids)} (includes required 01,02)")
+        print(f"INSTALL_SET: {','.join(install_ids)} (includes required {','.join(REQUIRED_IDS)})")
         # The installer runs once per skill, so it cannot see the whole set; judge the
         # cross-skill links here and hide its per-skill notes below.
         for name, other in _sibling(INSTALL_SKILLS).unmet_references(

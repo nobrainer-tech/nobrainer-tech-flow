@@ -113,6 +113,8 @@ LEGACY = {
 }
 
 ACTIVE = set(CANONICAL)
+# Pinned upstream companions (scripts/companions.json): shipped in skills/, not modules.
+COMPANIONS = set(json.loads((ROOT / "scripts" / "companions.json").read_text(encoding="utf-8"))["companions"])
 
 VERSION_MANIFESTS = (
     "package.json",
@@ -212,7 +214,7 @@ def parse_frontmatter(path: Path) -> dict[str, str]:
 class SuiteTests(unittest.TestCase):
     def test_curated_active_inventory(self) -> None:
         actual = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
-        self.assertEqual(ACTIVE, actual)
+        self.assertEqual(ACTIVE | COMPANIONS, actual)
 
     def test_repository_contains_only_the_curated_skill_tree(self) -> None:
         actual = {
@@ -220,7 +222,7 @@ class SuiteTests(unittest.TestCase):
             for path in ROOT.rglob("SKILL.md")
             if ".git" not in path.parts
         }
-        expected = {Path("skills") / name / "SKILL.md" for name in ACTIVE}
+        expected = {Path("skills") / name / "SKILL.md" for name in ACTIVE | COMPANIONS}
         self.assertEqual(expected, actual)
 
     def test_all_active_frontmatter_is_portable(self) -> None:

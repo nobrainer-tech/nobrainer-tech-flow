@@ -43,7 +43,8 @@ class TransportContractTests(unittest.TestCase):
                 self.assertIn(phrase, text)
 
     def test_portfolio_stays_at_eighteen(self) -> None:
-        skills = [p for p in (ROOT / "skills").iterdir() if (p / "SKILL.md").exists()]
+        # The can-do companion (scripts/companions.json) is not a module.
+        skills = [p for p in (ROOT / "skills").iterdir() if (p / "SKILL.md").exists() and p.name.startswith("nobrainer-")]
         self.assertEqual(len(skills), 18)
 
 

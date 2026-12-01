@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a hook-free portable plugin ZIP from the same eighteen canonical skills.
+"""Build a hook-free portable plugin ZIP from the eighteen canonical skills and the companions.
 
 The ZIP, and only the ZIP, declares the optional remote MCP server: OpenAI's plugin
 directory does not accept skills-only submissions. The repository root is also the
@@ -50,9 +50,13 @@ def build(output: Path) -> None:
                     continue
                 files.append(path)
     files.extend(ROOT / name for name in ROOT_FILES)
-    skills = list((ROOT / "skills").glob("*/SKILL.md"))
-    if len(skills) != 18:
+    names = sorted(path.parent.name for path in (ROOT / "skills").glob("*/SKILL.md"))
+    modules = [name for name in names if name.startswith("nobrainer-")]
+    if len(modules) != 18:
         raise ValueError("plugin requires the exact eighteen-module portfolio")
+    companions = sorted(json.loads((ROOT / "scripts/companions.json").read_text())["companions"])
+    if sorted(set(names) - set(modules)) != companions:
+        raise ValueError("skills/ must hold exactly the companions pinned in scripts/companions.json")
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists() or output.is_symlink():
         raise ValueError("output already exists; choose a fresh path")
@@ -67,7 +71,7 @@ def build(output: Path) -> None:
         claude = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())
         claude.pop("hooks", None)
         archive.writestr(entry(".claude-plugin/plugin.json"), json.dumps(claude, indent=2) + "\n")
-    print(f"PLUGIN_READY: {output.name}; version={version}; skills=18; hooks=none; mcpServers=1; bytes={output.stat().st_size}")
+    print(f"PLUGIN_READY: {output.name}; version={version}; skills={len(names)}; modules=18; companions={len(companions)}; hooks=none; mcpServers=1; bytes={output.stat().st_size}")
 
 
 if __name__ == "__main__":

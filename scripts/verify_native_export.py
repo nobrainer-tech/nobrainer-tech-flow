@@ -138,8 +138,13 @@ def verify(root: Path, payload: bytes, source: dict) -> list[str]:
     docs = sorted(n for n in files if n.startswith("docs/"))
     if docs != KEPT_DOCS:
         problems.append(f"docs/: must hold exactly {', '.join(KEPT_DOCS)}")
-    if len([n for n in kept if re.fullmatch(r"skills/[^/]+/SKILL\.md", n)]) != 18:
-        problems.append("skills/: must hold exactly 18 SKILL.md files")
+    entries = [n.split("/")[1] for n in kept if re.fullmatch(r"skills/[^/]+/SKILL\.md", n)]
+    if len([n for n in entries if n.startswith("nobrainer-")]) != 18:
+        problems.append("skills/: must hold exactly 18 module SKILL.md files")
+    # Companions are pinned skills Flow ships but does not own; the release lists them.
+    lock = json.loads(release.get("scripts/companions.json", b'{"companions": {}}'))
+    if sorted(n for n in entries if not n.startswith("nobrainer-")) != sorted(lock["companions"]):
+        problems.append("skills/: companion skills must match scripts/companions.json")
 
     problems += manifest_problems(files, version)
     return problems

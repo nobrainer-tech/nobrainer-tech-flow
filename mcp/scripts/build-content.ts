@@ -15,7 +15,9 @@ export const EVENTS = ['blocked', 'review_failed', 'decision_changed', 'worker_r
 export const BASE_CARD_IDS = ['overview', ...STAGES.map((s) => `stage:${s}`), ...EVENTS.map((e) => `event:${e}`), 'handoff', 'gates', 'topic:pr_dod'];
 const TOOLS = ['start_flow_task', 'get_flow_step', 'check_flow_evidence', 'check_flow_done', 'draft_flow_handoff'];
 export const MAX_CARD_TOKENS = 350;
-const MODULE_FILE = /^skills\/([^/]+)\/SKILL\.md$/;
+// Modules only: companion skills (scripts/companions.json, e.g. can-do) ship beside them
+// but are upstream copies, not Flow modules, so they get no module card.
+const MODULE_FILE = /^skills\/(nobrainer-[^/]+)\/SKILL\.md$/;
 
 export type SourcePin = { repo: string; tag: string; commit: string; files: Record<string, string> };
 export type Release = { tag: string; commit: string; files: Record<string, string> };

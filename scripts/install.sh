@@ -24,6 +24,9 @@ nobrainer-context nobrainer-decide nobrainer-dispatcher nobrainer-rca
 nobrainer-research nobrainer-review nobrainer-security nobrainer-sessions
 nobrainer-skill-doctor nobrainer-spec-driven-development nobrainer-team
 nobrainer-tech-flow nobrainer-wiki nobrainer-writing'
+# Companion skills Flow installs beside the modules but does not own; tests keep this
+# list equal to the keys of scripts/companions.json.
+COMPANIONS='can-do'
 LEGACY='add-gitleaks agent-browser agents-restraint code-autoresearch codex-in-claude-code
 deep-audit deep-autoresearch deep-autoreview deep-bugs-finder deep-code-review
 deep-decide deep-rca dispatching-parallel-agents engineering-standards
@@ -452,7 +455,7 @@ read_state() {
 					*)
 						json_field "\": ${_r_line#    }" || return 1
 						# A record from an earlier release may hold a module since retired.
-						case " $(printf '%s' "$SKILLS $RETIRED" | tr '\n' ' ') " in *" $json_value "*) ;; *) return 1 ;; esac
+						case " $(printf '%s' "$COMPANIONS $SKILLS $RETIRED" | tr '\n' ' ') " in *" $json_value "*) ;; *) return 1 ;; esac
 						case " $st_created " in *" $json_value "*) return 1 ;; esac
 						st_created="$st_created $json_value" ;;
 				esac
@@ -724,7 +727,7 @@ check_record() {
 
 plan_skills() {
 	to_link= link_count=0 kept_count=0 problems= to_retire=
-	for _p_name in $SKILLS; do
+	for _p_name in $COMPANIONS $SKILLS; do
 		_p_source=$root/skills/$_p_name
 		[ -f "$_p_source/SKILL.md" ] || die 2 "this checkout is incomplete: $_p_source/SKILL.md is missing"
 		_p_target=$skills_dir/$_p_name

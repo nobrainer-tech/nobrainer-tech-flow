@@ -9,6 +9,7 @@ and does not judge whether a scenario is good, only that the change names one.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -66,7 +67,13 @@ def is_instruction_path(path: str) -> bool:
 def evaluate(repo: Path, base: str, head: str) -> tuple[list[str], list[str]]:
     """Return (uncovered skills, uncovered instruction paths); both empty means covered."""
     changed = changed_paths(repo, base, head)
-    skills = sorted({name for path in changed if (name := skill_of(path))})
+    # Companion skills are byte-exact upstream copies pinned in scripts/companions.json;
+    # their bytes change only through scripts/sync_companions.py --update, whose proof is
+    # the lock hash and the upstream commit, not a Flow behaviour eval.
+    companions = set()
+    if "scripts/companions.json" in _git(repo, "ls-tree", "--name-only", head, "scripts/"):
+        companions = set(json.loads(_git(repo, "show", f"{head}:scripts/companions.json"))["companions"])
+    skills = sorted({name for path in changed if (name := skill_of(path)) and name not in companions})
     instruction = sorted(path for path in changed if is_instruction_path(path))
     if not skills and not instruction:
         return [], []

@@ -4,6 +4,12 @@ All clients consume one canonical `skills/` tree. Prefer an immutable reviewed
 release, dry-run every local target and keep installation evidence separate from
 clean-session routing evidence.
 
+That tree holds the 18 modules and one companion skill, `can-do`, a byte-exact copy of
+[github.com/nobrainer-tech/can-do](https://github.com/nobrainer-tech/can-do) pinned to a
+reviewed commit in `scripts/companions.json`. Every channel below installs it with the
+modules, and undo removes it only when this setup created it
+([companion skills](SKILL_CURATION.md#companion-skills)).
+
 New public source links and package/plugin IDs use `nobrainer-tech-flow`.
 Existing `nobrainer-tech-skills` registrations need the reviewed
 [`nobrainer-tech-flow` migration guide](MIGRATION_TO_FLOW.md); do not call an old registration
@@ -225,6 +231,10 @@ is removed by the next `install.sh` or `install.py` apply (see the
 [migration guide](MIGRATION_TO_FLOW.md) for the 2.5.0 rename). A foreign
 target at a renamed alias such as `nb-flow`, a canonical name or an unresolved
 legacy name such as `nobrainer-fast-audit` still stops installation.
+A companion name follows the module rule: an existing `can-do` that is not this
+checkout's link (for example your own copy or a link to another clone) is reported
+as `CONFLICT` and stops the apply; nothing is overwritten. Move or remove your own
+`can-do` first, or install the modules alone with `install_skills.py --skill`.
 
 Both installers use this conflict rule, including the Python/npm setups that
 call `install_skills.py`. An exact stale link from the same checkout still

@@ -354,7 +354,7 @@ class InstallerTests(unittest.TestCase):
                         applied = self.run_installer(*args, "--apply")
                         self.assertEqual(0, applied.returncode, applied.stderr)
                         self.assertIn("PRESERVED_FOREIGN: nobrainer-reddit:", applied.stdout)
-                        self.assertIn("OK: installed 18 skill(s)", applied.stdout)
+                        self.assertIn("OK: installed 19 skill(s)", applied.stdout)
                         self.assertEqual(foreign, target.readlink())
                         self.assertEqual(original.st_ino, target.lstat().st_ino)
                         if not dangling:
@@ -387,7 +387,7 @@ class InstallerTests(unittest.TestCase):
                     applied = self.run_installer(*args, "--apply")
                     self.assertEqual(0, applied.returncode, applied.stderr)
                     self.assertIn("PRESERVED_FOREIGN: nobrainer-reddit:", applied.stdout)
-                    self.assertIn("OK: installed 18 skill(s)", applied.stdout)
+                    self.assertIn("OK: installed 19 skill(s)", applied.stdout)
                     self.assertEqual(original.st_ino, target.lstat().st_ino)
                     self.assertEqual([marker], list(target.iterdir()))
                     self.assertEqual(b"private Reddit skill\x00\r\n", marker.read_bytes())
@@ -409,7 +409,7 @@ class InstallerTests(unittest.TestCase):
             applied = self.run_installer(*args, "--apply")
             self.assertEqual(0, applied.returncode, applied.stderr)
             self.assertIn("PRESERVED_FOREIGN: nobrainer-reddit:", applied.stdout)
-            self.assertIn("OK: installed 18 skill(s)", applied.stdout)
+            self.assertIn("OK: installed 19 skill(s)", applied.stdout)
             self.assertEqual(original.st_ino, target.lstat().st_ino)
             self.assertEqual(b"private skill file\x00\r\n", target.read_bytes())
 
@@ -1472,10 +1472,11 @@ class InstallerTests(unittest.TestCase):
                     "nobrainer-team",
                     "nobrainer-tech-flow",
                     "nobrainer-wiki",
+                    "can-do",
                 },
                 installed,
             )
-            self.assertEqual(18, len(installed))
+            self.assertEqual(19, len(installed))
 
     def test_inventory_drift_blocks_default_and_explicit_install(self) -> None:
         spec = importlib.util.spec_from_file_location(

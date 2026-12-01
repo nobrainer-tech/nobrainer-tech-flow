@@ -198,8 +198,9 @@ if (count !== 1 || !combined.includes('nobrainer-tech-flow') || !combined.endsWi
         self.assertIn("visible sessions", kimi["skillInstructions"])
         self.assertNotIn("repository", kimi)
         self.assertNotIn("capabilities", kimi["interface"])
+        # The manifests bind ./skills/, which also holds the pinned can-do companion.
         self.assertEqual(
-            CANONICAL_SKILLS,
+            CANONICAL_SKILLS | {"can-do"},
             {path.parent.name for path in (ROOT / "skills").glob("*/SKILL.md")},
         )
         self.assertFalse((ROOT / ".devin-plugin" / "plugin.json").exists())
