@@ -231,10 +231,12 @@ is removed by the next `install.sh` or `install.py` apply (see the
 [migration guide](MIGRATION_TO_FLOW.md) for the 2.5.0 rename). A foreign
 target at a renamed alias such as `nb-flow`, a canonical name or an unresolved
 legacy name such as `nobrainer-fast-audit` still stops installation.
-A companion name follows the module rule: an existing `can-do` that is not this
-checkout's link (for example your own copy or a link to another clone) is reported
-as `CONFLICT` and stops the apply; nothing is overwritten. Move or remove your own
-`can-do` first, or install the modules alone with `install_skills.py --skill`.
+A companion name does not block: an existing `can-do` that is not this checkout's
+link (for example the standalone guide installed first, as its README suggests, or a
+link to another clone) is left untouched and not recorded, preview and apply print
+`COMPANION_SKIPPED: can-do already exists at <path> and is not managed by Flow; kept as is`,
+and the 18 modules install as usual. Undo never removes it. A module name keeps the
+`CONFLICT` rule above.
 
 Both installers use this conflict rule, including the Python/npm setups that
 call `install_skills.py`. An exact stale link from the same checkout still

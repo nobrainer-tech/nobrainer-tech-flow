@@ -100,6 +100,7 @@ COMPANION_SKILLS = frozenset(
     json.loads((ROOT / "scripts" / "companions.json").read_text(encoding="utf-8"))["companions"]
 )
 INSTALLED_SKILLS = CURATED_SKILLS | COMPANION_SKILLS
+COMPANION_SKIPPED = "COMPANION_SKIPPED"
 
 # Reviewed predecessor names and migration candidates. A legacy symlink is
 # migratable only when its name and target both match this table and this exact
@@ -755,6 +756,11 @@ def main() -> int:
         source = catalogue[name]
         target = destination / name
         state = existing_state(target, source, args.mode)
+        if name in COMPANION_SKILLS and state == "conflict":
+            # A companion the user installed on their own (can-do's README suggests that
+            # before Flow) is theirs: keep it, link nothing and go on with the modules.
+            print(f"{COMPANION_SKIPPED}: {name} already exists at {target} and is not managed by Flow; kept as is")
+            continue
         plan.append((name, source, target, state))
         if state == "conflict" or (state == "legacy" and not args.migrate_legacy):
             conflicts.append(target)

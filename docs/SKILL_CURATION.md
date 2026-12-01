@@ -64,8 +64,9 @@ python3 scripts/sync_companions.py --update         # copy upstream main, rewrit
 python3 scripts/sync_companions.py --check          # offline: files match the lock
 ```
 
-Installers treat a companion name like a module name: an existing entry that is not
-this checkout's link stops the apply and is never overwritten.
+An existing companion entry that is not this checkout's link is the user's: installers
+leave it untouched, do not record it, print `COMPANION_SKIPPED` and install the modules.
+A module name collision still stops the apply.
 
 ## Boundaries that stay embedded
 

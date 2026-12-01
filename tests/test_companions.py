@@ -112,30 +112,74 @@ class FreshInstallTest(unittest.TestCase):
                     self.assertEqual(0, undone.returncode, undone.stdout + undone.stderr)
                     self.assertFalse(self.installed(home, client).exists())
 
-    def test_an_existing_foreign_can_do_is_a_conflict_and_is_kept(self) -> None:
+    def command(self, installer: str, home: Path) -> list[str]:
+        if installer == "sh":
+            return [SHELL, str(ROOT / "scripts" / "install.sh"), "--client", "claude"]
+        if installer == "py":
+            return [sys.executable, str(ROOT / "scripts" / "install.py"), "--client", "claude"]
+        return [sys.executable, str(ROOT / "scripts" / "install_skills.py"), "--client", "claude",
+                "--dest", str(home / ".claude" / "skills")]
+
+    def call(self, command: list[str], home: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([*command, *extra], cwd=ROOT, env=env_for(home), capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL)
+
+    def test_a_users_own_can_do_is_skipped_kept_and_the_modules_install(self) -> None:
+        for installer in ("sh", "py", "skills"):
+            for kind in ("directory", "link to another checkout"):
+                with self.subTest(installer=installer, kind=kind):
+                    home = self.scratch / f"own-{installer}-{kind.split()[0]}"
+                    skills = home / ".claude" / "skills"
+                    skills.mkdir(parents=True)
+                    mine = self.scratch / f"elsewhere-{installer}-{kind.split()[0]}" / "can-do"
+                    mine.mkdir(parents=True)
+                    (mine / "SKILL.md").write_text("my own can-do\n", encoding="utf-8")
+                    own = skills / "can-do"
+                    if kind == "directory":
+                        shutil.copytree(mine, own)
+                    else:
+                        own.symlink_to(mine, target_is_directory=True)
+                    before = (own.is_symlink(), os.readlink(own) if own.is_symlink() else None,
+                              (own / "SKILL.md").read_bytes(), sorted(p.name for p in own.iterdir()))
+                    command = self.command(installer, home)
+                    skip = f"COMPANION_SKIPPED: can-do already exists at {own} and is not managed by Flow; kept as is"
+                    preview = self.call(command, home)
+                    self.assertEqual(0, preview.returncode, preview.stdout + preview.stderr)
+                    self.assertIn(skip, preview.stdout)
+                    self.assertNotIn("CONFLICT", preview.stdout + preview.stderr)
+                    applied = self.call(command, home, "--apply")
+                    self.assertEqual(0, applied.returncode, applied.stdout + applied.stderr)
+                    self.assertIn(skip, applied.stdout)
+                    modules = [p for p in skills.iterdir() if p.name.startswith("nobrainer-")]
+                    self.assertEqual(18, len(modules))
+                    self.assertTrue(all(p.is_symlink() for p in modules))
+                    after = (own.is_symlink(), os.readlink(own) if own.is_symlink() else None,
+                             (own / "SKILL.md").read_bytes(), sorted(p.name for p in own.iterdir()))
+                    self.assertEqual(before, after)
+                    if installer != "skills":
+                        record = json.loads(next(home.glob(".nobrainer-flow-onboarding*.json")).read_text(encoding="utf-8"))
+                        self.assertNotIn("can-do", record["created_skills"])
+                        self.assertEqual(18, len(record["created_skills"]))
+                        undone = self.call(command, home, "--undo", "--apply")
+                        self.assertEqual(0, undone.returncode, undone.stdout + undone.stderr)
+                        self.assertFalse(any(p.name.startswith("nobrainer-") for p in skills.iterdir()))
+                        self.assertEqual(before[2], (own / "SKILL.md").read_bytes())
+
+    def test_a_module_name_collision_still_stops_the_install(self) -> None:
         for installer in ("sh", "py", "skills"):
             with self.subTest(installer=installer):
-                home = self.scratch / f"foreign-{installer}"
-                own = home / ".claude" / "skills" / "can-do"
+                home = self.scratch / f"module-{installer}"
+                own = home / ".claude" / "skills" / "nobrainer-build"
                 own.mkdir(parents=True)
-                (own / "SKILL.md").write_text("my own can-do\n", encoding="utf-8")
-                if installer == "sh":
-                    command = [SHELL, str(ROOT / "scripts" / "install.sh"), "--client", "claude"]
-                elif installer == "py":
-                    command = [sys.executable, str(ROOT / "scripts" / "install.py"), "--client", "claude"]
-                else:
-                    command = [sys.executable, str(ROOT / "scripts" / "install_skills.py"), "--client", "claude",
-                               "--dest", str(home / ".claude" / "skills")]
-                preview = subprocess.run(command, cwd=ROOT, env=env_for(home), capture_output=True, text=True,
-                                         stdin=subprocess.DEVNULL)
-                self.assertIn("can-do", preview.stdout + preview.stderr)
+                (own / "SKILL.md").write_text("my own build\n", encoding="utf-8")
+                command = self.command(installer, home)
+                preview = self.call(command, home)
                 self.assertIn("CONFLICT", preview.stdout + preview.stderr)
-                applied = subprocess.run([*command, "--apply"], cwd=ROOT, env=env_for(home), capture_output=True,
-                                         text=True, stdin=subprocess.DEVNULL)
+                applied = self.call(command, home, "--apply")
                 self.assertNotEqual(0, applied.returncode, applied.stdout + applied.stderr)
-                self.assertEqual("my own can-do\n", (own / "SKILL.md").read_text(encoding="utf-8"))
+                self.assertEqual("my own build\n", (own / "SKILL.md").read_text(encoding="utf-8"))
+                self.assertFalse((home / ".claude" / "skills" / "can-do").exists())
                 self.assertFalse((home / ".claude" / "skills" / "nobrainer-tech-flow").exists())
-
 
 if __name__ == "__main__":
     unittest.main()

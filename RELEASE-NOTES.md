@@ -6,8 +6,9 @@
   plugins and the release ZIP) now also installs the `can-do` operating guide from
   [github.com/nobrainer-tech/can-do](https://github.com/nobrainer-tech/can-do), pinned to
   commit `6ffbfb8` with a sha256 per file in `scripts/companions.json`. It stays outside
-  the 18 modules. An existing `can-do` that this checkout did not create is reported as a
-  conflict and never overwritten; undo removes only what the setup created.
+  the 18 modules. An existing `can-do` that Flow does not manage (for example the standalone guide)
+  is kept as is with a `COMPANION_SKIPPED` line and the modules still install; undo removes
+  only what the setup created.
   `scripts/sync_companions.py` checks the pin offline (`--check`), reports upstream drift
   (`--check-remote`) and refreshes it (`--update`). Owner request, 2026-12-01.
 

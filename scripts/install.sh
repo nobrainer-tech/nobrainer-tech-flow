@@ -733,6 +733,9 @@ plan_skills() {
 		_p_target=$skills_dir/$_p_name
 		if is_our_link "$_p_target" "$_p_source"; then
 			kept_count=$((kept_count + 1))
+		elif { [ -e "$_p_target" ] || [ -L "$_p_target" ]; } && case " $COMPANIONS " in *" $_p_name "*) true ;; *) false ;; esac; then
+			# A companion the user installed on their own stays theirs; the modules go on.
+			say "COMPANION_SKIPPED: $_p_name already exists at $_p_target and is not managed by Flow; kept as is"
 		elif [ -e "$_p_target" ] || [ -L "$_p_target" ]; then
 			problems="$problems
 CONFLICT: $_p_name: $_p_source -> $_p_target"

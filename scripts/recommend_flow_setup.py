@@ -1413,7 +1413,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         install_ids = sorted(set(chosen) | set(REQUIRED_IDS))
         install_names = [BY_ID[item_id].skill for item_id in install_ids]
-        new_skills = [name for name in install_names if BY_SKILL[name].id not in before]
+        # A companion entry Flow does not own stays the user's: install_skills.py skips it
+        # and the record must not claim it.
+        foreign = {name for name in install_names if name in COMPANIONS and target_state(destination, BY_SKILL[name]) == "CONFLICT"}
+        new_skills = [name for name in install_names if BY_SKILL[name].id not in before and name not in foreign]
         print(f"SELECTED: {','.join(chosen)}")
         print(f"INSTALL_SET: {','.join(install_ids)} (includes required {','.join(REQUIRED_IDS)})")
         # The installer runs once per skill, so it cannot see the whole set; judge the
