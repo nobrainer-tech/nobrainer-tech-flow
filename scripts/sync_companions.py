@@ -48,9 +48,9 @@ def check(lock: dict[str, dict]) -> list[str]:
             elif sha256(path) != digest:
                 problems.append(f"skills/{name}/{relative}: differs from the lock")
         extra = sorted(
-            str(p.relative_to(SKILLS / name))
+            p.relative_to(SKILLS / name).as_posix()
             for p in (SKILLS / name).rglob("*")
-            if p.is_file() and str(p.relative_to(SKILLS / name)) not in entry["files"]
+            if p.is_file() and p.relative_to(SKILLS / name).as_posix() not in entry["files"]
         ) if (SKILLS / name).is_dir() else []
         problems.extend(f"skills/{name}/{item}: not in the lock" for item in extra)
     return problems

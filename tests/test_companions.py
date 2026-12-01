@@ -71,6 +71,22 @@ class LockTest(unittest.TestCase):
         listed = re.search(r"^COMPANIONS='([^']*)'", script, re.MULTILINE).group(1).split()
         self.assertEqual(sorted(LOCK), sorted(listed))
 
+    def test_companion_bytes_survive_a_crlf_checkout(self) -> None:
+        # Windows CI checks out with core.autocrlf; the lock pins upstream bytes, so Git
+        # must not convert line endings in companion files.
+        lock = json.loads((ROOT / "scripts" / "companions.json").read_text(encoding="utf-8"))
+        paths = [f"skills/{name}/{relative}" for name, entry in lock["companions"].items() for relative in entry["files"]]
+        checked = subprocess.run(["git", "check-attr", "text", "--", *paths], cwd=ROOT,
+                                 capture_output=True, text=True, check=True).stdout
+        for path in paths:
+            self.assertIn(f"{path}: text: unset", checked)
+
+    def test_lock_paths_use_forward_slashes(self) -> None:
+        # check() compares on-disk paths with lock keys; on Windows str(Path) used "\".
+        self.assertEqual([], sync_companions.check(sync_companions.load_lock()))
+        for entry in sync_companions.load_lock().values():
+            self.assertTrue(all("\\" not in relative for relative in entry["files"]))
+
     def test_modules_stay_eighteen_and_companions_are_not_modules(self) -> None:
         self.assertEqual(18, len(install_skills.CURATED_SKILLS))
         self.assertFalse(set(LOCK) & install_skills.CURATED_SKILLS)

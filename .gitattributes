@@ -14,3 +14,7 @@ hooks/session-start text eol=lf
 hooks/run-hook.cmd text eol=lf
 adapters/bootstrap.md text eol=lf
 scripts/install.sh text eol=lf
+
+# Companion skills are byte-exact copies of their upstream repository and are pinned by
+# sha256 in scripts/companions.json, so Git must not rewrite their line endings.
+skills/can-do/** -text
