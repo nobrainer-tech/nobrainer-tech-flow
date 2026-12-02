@@ -134,6 +134,11 @@ missing speech from surrounding context.
 
 ## `TIDY_AUDIT` and `TIDY_APPLY`
 
+Start an audit with `python3 <wiki-skill-dir>/scripts/check_okf.py <WIKI_ROOT>`: it
+reports OKF conformance (YAML frontmatter, reserved `index.md`/`log.md` forms) apart
+from quality findings (dangling links, pages without `type`, reached `stale_after`,
+unindexed pages). Conformance failures are mechanical; quality findings need judgment.
+
 Audit exact dangling links, index drift, stale/time-sensitive claims, uncited
 material claims, contradictions, duplicate candidates, orphans, inbox backlog,
 classification leaks, secret/PII risk, frontmatter that does not parse, new

@@ -64,6 +64,17 @@ def _common_dir(cwd: Path) -> Path | None:
     return Path(common) if common else None
 
 
+def tree_changes(cwd: Path) -> list[str]:
+    """Changed, staged and untracked (not ignored) paths, without Flow's own .nobrainer/."""
+    try:
+        done = subprocess.run(["git", "-C", str(cwd), "status", "--porcelain", "--untracked-files=all"],
+                              capture_output=True, text=True, check=False)
+    except OSError:
+        return []
+    paths = [line[3:] for line in done.stdout.splitlines() if len(line) > 3] if done.returncode == 0 else []
+    return [path for path in paths if not path.strip('"').startswith(".nobrainer/")]
+
+
 def main_checkout(cwd: Path) -> Path:
     """The main checkout's root, also from inside a linked worktree; cwd outside Git."""
     common = _common_dir(cwd)

@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Pick the next task from the queue, so the model never sorts or filters it.
+
+`next` reads open GitHub issues (`gh issue list`) when the tracker is `issues`, or task
+files in `.nobrainer/tasks/` when it is `files`. Order: priority (labels P0-P3 or
+`priority: high|medium|low`; files: a `PRIORITY:` line), then oldest. Skipped: items
+labelled or marked blocked, needs-decision or wontfix, items another runner claimed in
+the last `--claim-hours`, and items without a DoD (listed as "write DoD first"). The
+picked item is claimed under a lock in `.nobrainer/queue/`, so two runners never take
+the same item. `release N [--claim-label in-progress]` drops a claim, and the label with it. The lock and claims are local to one checkout: when several
+checkouts or cloud runs share a queue, pass `--claim-label in-progress` so the claim also
+lives on the issue, where every run sees it. Items labelled `in-progress` or
+`ready-to-merge` (files: `STATUS: IN_REVIEW`) are skipped. Exit 0 with one item, 4 when
+nothing is ready.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from flow_config import load, config_path, state_dir, write_atomic  # noqa: E402
+from flow_dod import parse  # noqa: E402
+
+SKIP = {"blocked", "needs-decision", "wontfix", "duplicate", "on-hold", "in-progress", "ready-to-merge"}
+PRIORITY_LABEL = re.compile(r"^(?:p([0-3])|priority[:/ -]?(critical|high|medium|low))$", re.I)
+WORDS = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+FILE_FIELD = re.compile(r"^(PRIORITY|STATUS|CREATED):\s*(\S.*)$", re.M)
+
+
+def priority(labels: list[str]) -> int:
+    best = 9
+    for label in labels:
+        match = PRIORITY_LABEL.match(label.strip())
+        if match:
+            best = min(best, int(match.group(1)) if match.group(1) else WORDS[match.group(2).lower()])
+    return best
+
+
+def from_issues(cwd: Path, raw: str | None) -> list[dict]:
+    if raw is None:
+        done = subprocess.run(["gh", "issue", "list", "--state", "open", "--limit", "200", "--json",
+                               "number,title,labels,createdAt,body"], cwd=cwd, capture_output=True,
+                              text=True, check=False)
+        if done.returncode != 0:
+            raise RuntimeError(done.stderr.strip() or "gh issue list failed")
+        raw = done.stdout
+    items = []
+    for issue in json.loads(raw):
+        labels = [label["name"] if isinstance(label, dict) else str(label) for label in issue.get("labels", [])]
+        items.append({"id": str(issue["number"]), "title": issue.get("title", ""), "labels": labels,
+                      "created": issue.get("createdAt", ""), "has_dod": bool(parse(issue.get("body") or ""))})
+    return items
+
+
+def from_files(folder: Path) -> list[dict]:
+    items = []
+    for path in sorted(folder.glob("*.md")) if folder.is_dir() else ():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        fields = {key: value.strip() for key, value in FILE_FIELD.findall(text)}
+        status = fields.get("STATUS", "OPEN").lower()
+        if status in ("complete", "done", "closed"):
+            continue
+        labels = [f"p{fields['PRIORITY'].lstrip('Pp')}"] if fields.get("PRIORITY") else []
+        if status.replace("_", "-") in SKIP or status in ("owner-decision-required", "in-review"):
+            labels.append("blocked")
+        title = next((line.lstrip("# ").strip() for line in text.splitlines() if line.startswith("#")), path.stem)
+        items.append({"id": path.stem, "title": title, "labels": labels,
+                      "created": fields.get("CREATED") or str(int(path.stat().st_mtime)),
+                      "has_dod": bool(parse(text))})
+    return items
+
+
+@contextmanager
+def queue_lock(folder: Path, wait: float = 10.0):
+    folder.mkdir(parents=True, exist_ok=True)
+    lock = folder / "lock"
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            if time.time() - lock.stat().st_mtime > 300:  # a crashed runner's lock
+                lock.unlink(missing_ok=True)
+                continue
+            if time.monotonic() > deadline:
+                raise RuntimeError("another runner holds the queue lock")
+            time.sleep(0.2)
+    try:
+        os.write(fd, str(os.getpid()).encode())
+        yield
+    finally:
+        os.close(fd)
+        lock.unlink(missing_ok=True)
+
+
+def read_claims(folder: Path) -> dict:
+    path = folder / "claims.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except ValueError:
+        return {}
+
+
+def pick(items: list[dict], claims: dict, claim_hours: float, extra_skip: str | None = None) -> tuple[dict | None, list[dict]]:
+    now = time.time()
+    live = {key for key, at in claims.items() if now - at < claim_hours * 3600}
+    ready, missing_dod = [], []
+    for item in items:
+        skip = SKIP | ({extra_skip.lower()} if extra_skip else set())
+        if {label.lower() for label in item["labels"]} & skip or item["id"] in live:
+            continue
+        (ready if item["has_dod"] else missing_dod).append(item)
+    ready.sort(key=lambda item: (priority(item["labels"]), item["created"], item["id"]))
+    return (ready[0] if ready else None), missing_dod
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--cwd", type=Path, default=Path.cwd())
+    sub = parser.add_subparsers(dest="command", required=True)
+    nxt = sub.add_parser("next")
+    nxt.add_argument("--source", choices=("auto", "issues", "files"), default="auto")
+    nxt.add_argument("--issues-json", type=Path, help="read issues from this file instead of gh")
+    nxt.add_argument("--claim-hours", type=float, default=12.0)
+    nxt.add_argument("--no-claim", action="store_true", help="preview only")
+    nxt.add_argument("--claim-label", help="also label the picked issue (e.g. in-progress) so other "
+                     "checkouts and cloud runs skip it; needs the issues consent")
+    release = sub.add_parser("release")
+    release.add_argument("id")
+    release.add_argument("--claim-label", help="also remove this label from the issue")
+    args = parser.parse_args(argv)
+    folder = state_dir(args.cwd) / "queue"
+    try:
+        with queue_lock(folder):
+            claims = read_claims(folder)
+            if args.command == "release":
+                claims.pop(args.id, None)
+                write_atomic(folder / "claims.json", json.dumps(claims) + "\n")
+                if args.claim_label:
+                    removed = subprocess.run(["gh", "issue", "edit", args.id, "--remove-label", args.claim_label],
+                                             cwd=args.cwd, capture_output=True, text=True, check=False)
+                    if removed.returncode != 0:
+                        print(f"CLAIM_LABEL_NOT_REMOVED: {removed.stderr.strip()[:200]}", file=sys.stderr)
+                        return 2
+                print(f"RELEASED: {args.id}")
+                return 0
+            source = args.source
+            if source == "auto":
+                status, document = load(config_path(args.cwd))
+                source = document["tracker"]["mode"] if status == "V2" else "files"
+                if source == "off":
+                    print("QUEUE_OFF: tracker.mode is off")
+                    return 4
+            if source == "issues":
+                raw = args.issues_json.read_text(encoding="utf-8") if args.issues_json else None
+                items = from_issues(args.cwd, raw)
+            else:
+                items = from_files(state_dir(args.cwd) / "tasks")
+            chosen, missing = pick(items, claims, args.claim_hours, args.claim_label)
+            for item in missing:
+                print(f"WRITE_DOD_FIRST: {item['id']} {item['title']}")
+            if chosen is None:
+                print("QUEUE_EMPTY: nothing ready")
+                return 4
+            if not args.no_claim:
+                if args.claim_label and source == "issues":
+                    # The shared claim first: a failure leaves no local claim behind.
+                    labelled = subprocess.run(["gh", "issue", "edit", chosen["id"], "--add-label", args.claim_label],
+                                              cwd=args.cwd, capture_output=True, text=True, check=False)
+                    if labelled.returncode != 0:
+                        print(f"CLAIM_LABEL_FAILED: {labelled.stderr.strip()[:200]}", file=sys.stderr)
+                        return 2
+                claims[chosen["id"]] = time.time()
+                write_atomic(folder / "claims.json", json.dumps(claims) + "\n")
+            print(json.dumps({"next": chosen["id"], "title": chosen["title"], "source": source,
+                              "priority": priority(chosen["labels"])}))
+            return 0
+    except (OSError, RuntimeError, ValueError, KeyError) as exc:
+        print(f"QUEUE_ERROR: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
