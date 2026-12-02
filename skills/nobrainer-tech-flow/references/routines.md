@@ -34,7 +34,12 @@ with `tracker.mode` `issues`.
 Each run is `routine_run.py pr-review|issue-review [--comment] [--agent T]`: the DoD of
 a PR's linked issue on the PR head (a temporary worktree, removed afterwards; PRs from
 forks are listed, never run), issues without a DoD, one Flow comment per item that is
-edited rather than repeated, then the agent with turn, budget and time caps.
+edited rather than repeated, then the agent with turn, budget and time caps. Comments
+need the `issues` consent; without it the run reports and writes nothing. A workflow
+gets comments and GitHub write permission on issues and PRs only when that consent was
+recorded at `apply`; to stop them, delete the flag or the file. A file already at the
+workflow's path, or one that carries the marker anywhere, is kept and reported as
+`EXISTS_DIFFERENT`, never replaced.
 
 ## Triggers and deduplication
 

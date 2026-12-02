@@ -41,6 +41,8 @@ FAKE_GH = textwrap.dedent('''\
         out(next(p for p in state["prs"] if str(p["number"]) == args[2]))
     elif args[:2] == ["issue", "list"]:
         out(state["issues"])
+    elif args[:2] == ["issue", "view"]:
+        out(next(i for i in state["issues"] + state.get("more", []) if str(i["number"]) == args[2]))
     elif args[0] == "api" and "-X" not in args:
         path = args[1].split("?")[0]
         if path.endswith("/permission"):
@@ -115,11 +117,12 @@ class RoutineCase(unittest.TestCase):
         return subprocess.run([sys.executable, str(ROUTINES), "--cwd", str(self.repo), *args], capture_output=True,
                               text=True, env=self.env, check=False)
 
-    def grant(self) -> None:
+    def grant(self, scope: str = "routines") -> None:
         old = os.environ.get("NOBRAINER_CONSENT_DIR")
         os.environ["NOBRAINER_CONSENT_DIR"] = self.env["NOBRAINER_CONSENT_DIR"]
         try:
-            consent_store.grant(PROJECT, "routines", "allow", PROJECT, None, "user-message",
+            project = consent_store.project_identity(self.repo)
+            consent_store.grant(project, scope, "allow", project, None, "user-message",
                                 "yes, set up the review routines", "user")
         finally:
             if old is None:
@@ -145,6 +148,7 @@ class SetupTests(RoutineCase):
 
     def test_apply_writes_reads_back_and_never_doubles(self) -> None:
         self.grant()
+        self.grant("issues")
         done = self.routines("apply", "--kind", "pr-review", "--agent", "claude-code")
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("APPLIED", done.stdout)
@@ -153,7 +157,7 @@ class SetupTests(RoutineCase):
         text = path.read_text(encoding="utf-8")
         self.assertTrue(text.startswith("# flow-routine: pr-review"))
         for expected in ("pull_request:", "pull_request_review:", "schedule:", "secrets.ANTHROPIC_API_KEY",
-                         "routine_run.py\" pr-review --comment"):
+                         "routine_run.py\" pr-review --comment --comment-consent-at-install", "issues: write"):
             self.assertIn(expected, text)
         again = self.routines("apply", "--kind", "pr-review", "--agent", "claude-code")
         self.assertIn("pr-review -> github: EXISTS", again.stdout)
@@ -189,33 +193,39 @@ class SetupTests(RoutineCase):
                     self.assertIn("contents: read", text)
 
 
+def seed_pull_requests(self: RoutineCase) -> None:
+    """A pushed feature head as PR 1, the same head from a fork as PR 2, issues 5 and 6."""
+    git(self.repo, "push", "-q", str(self.bare), "main")
+    git(self.repo, "checkout", "-q", "-b", "feature")
+    (self.repo / "feature.txt").write_text("done\n", encoding="utf-8")
+    git(self.repo, "add", "feature.txt")
+    git(self.repo, "commit", "-q", "-m", "feature")
+    head = git(self.repo, "rev-parse", "HEAD")
+    git(self.repo, "push", "-q", str(self.bare), "HEAD:refs/pull/1/head")
+    git(self.repo, "checkout", "-q", "main")
+    git(self.repo, "config", "remote.origin.url", str(self.bare))
+    state = {"prs": [{"number": 1, "title": "Feature", "headRefOid": head, "isCrossRepository": False,
+                      "body": "Fixes #5"},
+                     {"number": 2, "title": "From a fork", "headRefOid": head, "isCrossRepository": True,
+                      "body": "Fixes #5"}],
+             "issues": [{"number": 5, "title": "Feature", "labels": [], "createdAt": "2026-12-01",
+                         "body": "## DoD\n- [ ] file exists `$ test -f feature.txt`\n"},
+                        {"number": 6, "title": "Vague", "labels": [], "createdAt": "2026-12-01", "body": "x"}],
+             "comments": {}}
+    self.state.write_text(json.dumps(state), encoding="utf-8")
+
+
 class RunTests(RoutineCase):
     def setUp(self) -> None:
         super().setUp()
-        git(self.repo, "push", "-q", str(self.bare), "main")
-        git(self.repo, "checkout", "-q", "-b", "feature")
-        (self.repo / "feature.txt").write_text("done\n", encoding="utf-8")
-        git(self.repo, "add", "feature.txt")
-        git(self.repo, "commit", "-q", "-m", "feature")
-        head = git(self.repo, "rev-parse", "HEAD")
-        git(self.repo, "push", "-q", str(self.bare), "HEAD:refs/pull/1/head")
-        git(self.repo, "checkout", "-q", "main")
-        git(self.repo, "config", "remote.origin.url", str(self.bare))
-        state = {"prs": [{"number": 1, "title": "Feature", "headRefOid": head, "isCrossRepository": False,
-                          "body": "Fixes #5"},
-                         {"number": 2, "title": "From a fork", "headRefOid": head, "isCrossRepository": True,
-                          "body": "Fixes #5"}],
-                 "issues": [{"number": 5, "title": "Feature", "labels": [], "createdAt": "2026-12-01",
-                             "body": "## DoD\n- [ ] file exists `$ test -f feature.txt`\n"},
-                            {"number": 6, "title": "Vague", "labels": [], "createdAt": "2026-12-01", "body": "x"}],
-                 "comments": {}}
-        self.state.write_text(json.dumps(state), encoding="utf-8")
+        seed_pull_requests(self)
 
     def run_routine(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, str(RUN), *args, "--cwd", str(self.repo)], capture_output=True,
                               text=True, env=self.env, check=False)
 
     def test_pr_review_checks_the_dod_on_the_head_and_skips_forks(self) -> None:
+        self.grant("issues")
         done = self.run_routine("pr-review", "--comment")
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("PR #1: DOD_PASS", done.stdout)
@@ -233,6 +243,7 @@ class RunTests(RoutineCase):
         state = json.loads(self.state.read_text(encoding="utf-8"))
         state["comments"]["6"] = [{"id": 1, "body": "<!-- flow-dod-proposal -->\n## DoD\n- [ ] ..."}]
         self.state.write_text(json.dumps(state), encoding="utf-8")
+        self.grant("issues")
         done = self.run_routine("issue-review", "--comment")
         self.assertIn("ISSUE #5: DOD_PRESENT", done.stdout)
         self.assertIn("ISSUE #6: NO_DOD", done.stdout)

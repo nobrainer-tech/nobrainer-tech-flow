@@ -5,7 +5,8 @@
 its linked issue (`Fixes #N`) is checked on the PR's head commit in a temporary
 worktree that is removed afterwards. Pull requests from forks are listed, never run.
 `issue-review`: open issues (or `--issue N`) without a checkable DoD are listed.
-`--comment` keeps one Flow comment per item up to date (it is edited, not repeated).
+`--comment` keeps one Flow comment per item up to date (it is edited, not repeated),
+only with the `issues` consent; without it the run reports and writes nothing.
 `--agent claude-code|codex` then starts that tool headless on the routine
 (`references/routines.md`) with hard caps: turns and budget where the CLI has them,
 a wall-clock timeout always, and the project's context window (`flow_launch.py`). The result informs; the exit code is 0 unless the
@@ -24,6 +25,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import consent_store  # noqa: E402
 import flow_config  # noqa: E402
 import flow_dod  # noqa: E402
 import flow_launch  # noqa: E402
@@ -94,9 +96,11 @@ def review_prs(repo: Path, number: int | None) -> list[dict]:
 
 def review_issues(repo: Path, number: int | None) -> list[dict]:
     results = []
-    for issue in flow_queue.from_issues(repo, None):
-        if number and issue["id"] != str(number):
-            continue
+    raw = None
+    if number:  # read the named issue itself, not a bounded list
+        issue = json.loads(gh(repo, "issue", "view", str(number), "--json", "number,title,labels,createdAt,body,state"))
+        raw = json.dumps([issue] if issue.get("state", "OPEN").upper() == "OPEN" else [])
+    for issue in flow_queue.from_issues(repo, raw):
         state = "DOD_PRESENT" if issue["has_dod"] else "NO_DOD"
         detail = "" if issue["has_dod"] else "write a checkable DoD in the issue body"
         results.append({"item": int(issue["id"]), "kind": "issue", "title": issue["title"], "state": state,
@@ -135,6 +139,15 @@ def upsert_comment(repo: Path, kind: str, entry: dict) -> str:
     return "POSTED"
 
 
+def comment_permission(repo: Path, installed: bool) -> tuple[bool, str]:
+    """Comments need the `issues` consent: from the local store, or recorded when a
+    workflow was installed (`--comment-consent-at-install`, written only then)."""
+    if installed:
+        return True, "issues consent recorded at install"
+    project = consent_store.project_identity(repo)
+    return consent_store.check(project, "issues", project)
+
+
 def headless_command(agent: str, prompt: str, caps: dict) -> list[str]:
     """The tool's headless command with its own caps (Claude Code: turns and budget)."""
     if agent == "claude-code":
@@ -163,6 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pr", type=int)
     parser.add_argument("--issue", type=int)
     parser.add_argument("--comment", action="store_true", help="keep one Flow comment per item up to date")
+    parser.add_argument("--comment-consent-at-install", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--agent", choices=("claude-code", "codex"))
     parser.add_argument("--max-turns", type=int, default=CAPS["max_turns"])
     parser.add_argument("--max-budget-usd", type=float, default=CAPS["max_budget_usd"])
@@ -171,6 +185,10 @@ def main(argv: list[str] | None = None) -> int:
     repo = flow_config.main_checkout(args.cwd)
     try:
         results = review_prs(repo, args.pr) if args.kind == "pr-review" else review_issues(repo, args.issue)
+        if args.comment:
+            args.comment, reason = comment_permission(repo, args.comment_consent_at_install)
+            if not args.comment:
+                print(f"COMMENTS_SKIPPED: {reason}; this run only reports. Record the issues consent to comment.")
         for entry in results:
             note = upsert_comment(repo, args.kind, entry) if args.comment else ""
             print(f"{entry['kind'].upper()} #{entry['item']}: {entry['state']} {entry.get('detail', '')}".rstrip()
