@@ -9,7 +9,9 @@ backticks that starts with `$ `, for example: - [ ] tests pass `$ python3 -m uni
 Verdicts: PASS (every item has a command and each exits 0 on a clean tree), FAIL,
 NEEDS_MANUAL (commands pass but some items need a person), BLOCKED (no DoD: write one
 first), UNTRUSTED (issue text from someone without write access: commands not run),
-DIRTY_TREE (uncommitted or untracked changes: a pass would not describe a commit). A pass on an old
+DIRTY_TREE (uncommitted or untracked changes: a pass would not describe a commit),
+CHANGED_BY_DOD (a DoD command changed the commit or the files, for example a formatter).
+Captured output is stored redacted. A pass on an old
 commit counts for nothing: `status` reports STALE when HEAD moved.
 """
 
@@ -25,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import _git, state_dir, tree_changes, write_atomic  # noqa: E402
+from flow_evidence import redact_text  # noqa: E402
 
 HEADING = re.compile(r"^\s{0,3}#{1,6}\s*(?:dod|definition of done|done when|acceptance)\b.*$", re.I)
 INLINE = re.compile(r"^\s*(?:\*\*)?(?:dod|definition of done|done when)(?:\*\*)?\s*:\s*(.*)$", re.I)
@@ -91,13 +94,21 @@ def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dir
                 done = subprocess.run(item["command"], shell=True, cwd=cwd, timeout=timeout,
                                       capture_output=True, text=True, check=False)
                 item["exit"] = done.returncode
-                item["tail"] = (done.stdout + done.stderr)[-400:]
+                item["tail"] = redact_text(done.stdout + done.stderr)[-400:]
             except subprocess.TimeoutExpired:
                 item["exit"] = 124
                 item["tail"] = f"timed out after {timeout}s"
             item["status"] = "PASS" if item["exit"] == 0 else "FAIL"
         statuses = {item["status"] for item in items}
         result["verdict"] = "FAIL" if "FAIL" in statuses else "NEEDS_MANUAL" if "MANUAL" in statuses else "PASS"
+        # A command that changed the commit or the tree certified something HEAD does not hold.
+        after = _git(cwd, "rev-parse", "HEAD") or "no-commit"
+        if after != head or (not allow_dirty and tree_changes(cwd)):
+            result["verdict"] = "CHANGED_BY_DOD"
+    for item in items:  # stored and shown redacted; the commands above ran as written
+        item["text"] = redact_text(item["text"])
+        if item["command"]:
+            item["command"] = redact_text(item["command"])
     path = result_path(cwd, key, head)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_atomic(path, json.dumps(result, indent=2) + "\n")

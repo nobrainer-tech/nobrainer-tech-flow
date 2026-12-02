@@ -66,6 +66,27 @@ def redact(command: list[str]) -> list[str]:
     return shown
 
 
+SECRET_ASSIGNMENT = re.compile(r"(?i)\b((?:[\w.-]*(?:token|password|passwd|secret|api[-_]?key))[\"']?\s*[:=]\s*)[^\s\"',;]+")
+
+
+def redact_text(text: str) -> str:
+    """Free text (command output) with credential-shaped values replaced by <redacted>."""
+    try:
+        from flow_guard import CREDENTIALS  # noqa: PLC0415
+    except ImportError:
+        CREDENTIALS = ()
+    lines = []
+    for line in text.splitlines(keepends=True):
+        line = SECRET_HEADER.sub(r"\1<redacted>", line.lstrip()) if SECRET_HEADER.match(line.lstrip()) else line
+        line = URL_USERINFO.sub(r"\1<redacted>@", line)
+        line = URL_QUERY_SECRET.sub(r"\1<redacted>", line)
+        line = SECRET_ASSIGNMENT.sub(r"\1<redacted>", line)
+        for pattern in CREDENTIALS:
+            line = pattern.sub("<redacted>", line)
+        lines.append(line)
+    return "".join(lines)
+
+
 def log_path(cwd: Path) -> Path:
     return state_dir(cwd) / "evidence" / "log.jsonl"
 

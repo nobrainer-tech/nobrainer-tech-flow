@@ -130,6 +130,19 @@ class DodTests(RepoCase):
         dod = "## DoD\n- [ ] the file exists `$ test -f uncommitted.py`\n"
         self.assertEqual("DIRTY_TREE", flow_dod.check(self.repo, "issue-7", dod, True, 60)["verdict"])
 
+    def test_a_command_that_changes_the_files_cannot_pass(self) -> None:
+        dod = ("## DoD\n- [ ] rewrite `$ echo changed > README.md`\n"
+               "- [ ] check `$ grep -q changed README.md`\n")
+        self.assertEqual("CHANGED_BY_DOD", flow_dod.check(self.repo, "issue-8", dod, True, 60)["verdict"])
+
+    def test_dod_output_is_stored_redacted(self) -> None:
+        secret = "ghp_" + "A" * 36
+        dod = f"## DoD\n- [ ] prints `$ echo token={secret} and {secret}`\n"
+        result = flow_dod.check(self.repo, "issue-9", dod, True, 60)
+        self.assertEqual("PASS", result["verdict"])
+        stored = flow_dod.result_path(self.repo, "issue-9", result["head"]).read_text(encoding="utf-8")
+        self.assertNotIn(secret, stored)
+
     def test_inline_dod_line_is_parsed(self) -> None:
         items = flow_dod.parse("DoD: build is green `$ make build`\n")
         self.assertEqual([{"text": "build is green `$ make build`", "command": "make build"}], items)
@@ -279,6 +292,19 @@ class GateTests(RepoCase):
         consent_store.grant(project, "auto_merge", "allow", here, "main", "user-message",
                             "yes, merge it yourself after CI", "user")
         self.assertIsNone(flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo)))
+
+    def test_push_consent_follows_the_push_destination(self) -> None:
+        self.configure_v2()
+        other = Path(self.tmp.name) / "owner" / "other.git"
+        other.parent.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(other)], check=True)
+        git(self.repo, "remote", "add", "other", str(other))
+        project = consent_store.project_identity(self.repo)
+        here = flow_gates.push_destination("git push origin main", str(self.repo))
+        consent_store.grant(project, "push_base", "allow", here, "main", "user-message",
+                            "yes, push main to origin", "user")
+        self.assertIsNone(flow_gates.consent_gate("git push origin main", str(self.repo)))
+        self.assertIn("CONSENT_SCOPE_CHANGED", flow_gates.consent_gate("git push other main", str(self.repo)))
 
     def test_consent_is_checked_against_the_commands_own_repository(self) -> None:
         self.configure_v2()

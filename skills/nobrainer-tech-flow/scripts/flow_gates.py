@@ -121,6 +121,25 @@ def repo_of(command_part: str, cwd: str | None) -> str | None:
     return "/".join(parts[-2:]).lower() if len(parts) >= 2 else None
 
 
+def _normalize_remote(url: str) -> str | None:
+    parts = url.strip().removesuffix(".git").replace(":", "/").split("/")
+    return "/".join(parts[-2:]).lower() if len(parts) >= 2 else None
+
+
+def push_destination(command_part: str, cwd: str | None) -> str | None:
+    """`owner/name` a `git push` writes to: its positional remote's push URL, else origin's."""
+    try:
+        words = shlex.split(command_part)
+    except ValueError:
+        return None
+    rest = [w for w in words[words.index("push") + 1:] if not w.startswith("-")] if "push" in words else []
+    remote = rest[0] if rest else "origin"
+    if "/" in remote or ":" in remote:  # a URL or path given directly
+        return _normalize_remote(remote)
+    url = _run(cwd, "git", "remote", "get-url", "--push", remote)
+    return _normalize_remote(url) if url else None
+
+
 def consent_gate(command: str, cwd: str | None) -> str | None:
     """A deny reason when a gated action lacks the user's recorded consent."""
     try:
@@ -137,9 +156,10 @@ def consent_gate(command: str, cwd: str | None) -> str | None:
     for part in segments(command):
         for pattern, scope in GATED:
             if pattern.search(part):
-                needed.append((scope, repo_of(part, cwd)))
+                target = push_destination(part, cwd) if part.startswith("git") and " push" in part else repo_of(part, cwd)
+                needed.append((scope, target))
         if _push_to_base(part, cwd, base):
-            needed.append(("push_base", repo_of(part, cwd)))
+            needed.append(("push_base", push_destination(part, cwd)))
     if not needed:
         return None
     project = consent_store.project_identity(folder)
