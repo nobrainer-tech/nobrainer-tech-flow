@@ -167,6 +167,13 @@ class CommitAllTests(GateCase):  # finding 6
         self.assertIsNone(flow_gates.commit_guard("git commit -am x", str(self.repo)))
 
 
+class CommitScopeTests(unittest.TestCase):
+    def test_a_signing_key_is_a_value_not_more_flags(self) -> None:
+        self.assertEqual((False, []), flow_targets.commit_scope("git commit -S12345a -m signed"))
+        self.assertEqual((False, []), flow_targets.commit_scope("git commit -S -m signed"))
+        self.assertEqual((True, []), flow_targets.commit_scope("git commit -aS12345a -m signed"))
+
+
 class CurlRedactionTests(GateCase):  # finding 7
     def test_curl_user_and_password_are_never_stored(self) -> None:
         command = ["curl", "-s", "-u", "alice:s3cret-pass", "--user=bob:pw2", "-ucarol:pw3", "file:///dev/null"]
@@ -213,6 +220,15 @@ class QuotedTextTests(GateCase):  # finding 16
         self.assertIsNone(flow_gates.consent_gate('echo "then; gh issue create"', str(self.repo)))
         self.assertIn("issues", flow_gates.consent_gate('echo "$(gh issue create -t y)"', str(self.repo)))
         self.assertIn("issues", flow_gates.consent_gate("true && gh issue create -t y", str(self.repo)))
+
+    def test_comments_and_literal_apostrophes_hide_no_command(self) -> None:
+        self.v2()
+        for command in ("# Don't merge without consent\ngh pr merge 5 --squash",
+                        'echo "\'$(true; gh pr merge 5 --squash)\'"',
+                        "echo hi # it's fine\ngh pr merge 5"):
+            self.assertIn("auto_merge", flow_gates.consent_gate(command, str(self.repo)) or "", command)
+        self.assertIsNone(flow_gates.consent_gate("echo '# gh pr merge 5'", str(self.repo)))
+        self.assertIsNone(flow_gates.consent_gate("echo x#y; # gh pr merge 5", str(self.repo)))
 
     def test_commands_chained_inside_a_substitution_are_each_checked(self) -> None:
         self.v2()
