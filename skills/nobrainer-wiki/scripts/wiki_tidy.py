@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Tidy a wiki when more than the configured interval (48 hours) passed since the last tidy.
+
+`due ROOT` exits 0 and prints one line when a tidy is due and no other run holds the
+lock; exit 1 otherwise. `run ROOT --mode audit|mechanical` takes the lock, runs the OKF
+audit (check_okf.py), applies mechanical fixes only in `mechanical` mode, writes the
+report to `ROOT/.okf/tidy-report.json` and the stamp `ROOT/.okf/last-tidy` atomically,
+then releases the lock. Mechanical fixes are the reversible format corrections OKF
+defines: list markers in `index.md` and `log.md` entries become `* `. Content is never
+rewritten, merged or deleted; that needs a person. Nothing is committed or pushed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_okf  # noqa: E402
+
+STAMP = Path(".okf") / "last-tidy"
+LOCK = Path(".okf") / "tidy.lock"
+REPORT = Path(".okf") / "tidy-report.json"
+STALE_LOCK_SECONDS = 2 * 3600
+INDEX_FIX = re.compile(r"^[-+] (\[[^\]]+\]\([^)\s]+\)(?: - \S.*)?)$")
+LOG_FIX = re.compile(r"^[-+] (\S.*)$")
+
+
+def write_atomic(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def hours_since_tidy(root: Path, now: float | None = None) -> float | None:
+    stamp = root / STAMP
+    if not stamp.exists():
+        return None
+    try:
+        when = datetime.fromisoformat(stamp.read_text(encoding="utf-8").strip())
+    except ValueError:
+        return None
+    return ((now or time.time()) - when.timestamp()) / 3600
+
+
+def lock_held(root: Path) -> bool:
+    lock = root / LOCK
+    return lock.exists() and time.time() - lock.stat().st_mtime < STALE_LOCK_SECONDS
+
+
+def is_due(root: Path, interval_hours: int) -> tuple[bool, str]:
+    if lock_held(root):
+        return False, "another tidy run holds the lock"
+    hours = hours_since_tidy(root)
+    if hours is None:
+        return True, "no tidy recorded yet"
+    if hours >= interval_hours:
+        return True, f"last tidy {hours:.0f} h ago"
+    return False, f"last tidy {hours:.0f} h ago, next after {interval_hours} h"
+
+
+def acquire(root: Path) -> int | None:
+    lock = root / LOCK
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    if lock.exists() and time.time() - lock.stat().st_mtime >= STALE_LOCK_SECONDS:
+        lock.unlink(missing_ok=True)  # a crashed run's lock
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return None
+    os.write(fd, str(os.getpid()).encode())
+    return fd
+
+
+def mechanical_fixes(root: Path) -> list[str]:
+    changed = []
+    for name, pattern in (("index.md", INDEX_FIX), ("log.md", LOG_FIX)):
+        for path in sorted(root.rglob(name)):
+            if check_okf.SKIP_DIRS & set(path.relative_to(root).parts):
+                continue
+            lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+            fixed, count, in_front = [], 0, False
+            for number, line in enumerate(lines):
+                stripped = line.rstrip("\r\n")
+                if number == 0 and stripped == "---":
+                    in_front = True
+                elif in_front and stripped in ("---", "..."):
+                    in_front = False
+                match = None if in_front else pattern.match(stripped)
+                if match:
+                    fixed.append("* " + match.group(1) + line[len(stripped):])
+                    count += 1
+                else:
+                    fixed.append(line)
+            if count:
+                write_atomic(path, "".join(fixed))
+                changed.append(f"{path.relative_to(root).as_posix()}: {count} list markers set to '* '")
+    return changed
+
+
+def add_log_entry(root: Path, text: str) -> None:
+    log = root / "log.md"
+    if not log.exists():
+        return
+    today = f"## {date.today().isoformat()}"
+    lines = log.read_text(encoding="utf-8").splitlines()
+    entry = f"* **Tidy**: {text}"
+    if today in lines:
+        lines.insert(lines.index(today) + 1, entry)
+    else:
+        first = next((i for i, line in enumerate(lines) if line.startswith("## ")), len(lines))
+        lines[first:first] = [today, entry, ""]
+    write_atomic(log, "\n".join(lines) + "\n")
+
+
+def run(root: Path, mode: str) -> dict:
+    fd = acquire(root)
+    if fd is None:
+        return {"status": "LOCKED"}
+    try:
+        before = check_okf.check(root, date.today())
+        fixes = mechanical_fixes(root) if mode == "mechanical" else []
+        after = check_okf.check(root, date.today()) if fixes else before
+        if fixes:
+            add_log_entry(root, f"normalized {len(fixes)} index or log file(s); "
+                                f"{len(after['quality'])} quality finding(s) left for review.")
+        now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        report = {"at": now, "mode": mode, "fixes": fixes, "conformance": after["conformance"],
+                  "quality": after["quality"], "okf_conformant": after["okf_conformant"]}
+        write_atomic(root / REPORT, json.dumps(report, indent=2) + "\n")
+        write_atomic(root / STAMP, now + "\n")
+        return {"status": "DONE", **report}
+    finally:
+        os.close(fd)
+        (root / LOCK).unlink(missing_ok=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    due = sub.add_parser("due")
+    due.add_argument("root", type=Path)
+    due.add_argument("--interval-hours", type=int, default=48)
+    go = sub.add_parser("run")
+    go.add_argument("root", type=Path)
+    go.add_argument("--mode", choices=("audit", "mechanical"), default="audit")
+    args = parser.parse_args(argv)
+    if not args.root.is_dir():
+        print(f"WIKI_TIDY_ERROR: {args.root} is not a folder", file=sys.stderr)
+        return 2
+    if args.command == "due":
+        is_it, reason = is_due(args.root, args.interval_hours)
+        print(f"{'TIDY_DUE' if is_it else 'TIDY_NOT_DUE'}: {reason}")
+        return 0 if is_it else 1
+    result = run(args.root, args.mode)
+    if result["status"] == "LOCKED":
+        print("TIDY_LOCKED: another run holds the lock")
+        return 1
+    print(f"TIDY_DONE: mode {args.mode}, {len(result['fixes'])} fix(es), "
+          f"conformance {'PASS' if result['okf_conformant'] else 'FAIL'}, {len(result['quality'])} quality finding(s)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

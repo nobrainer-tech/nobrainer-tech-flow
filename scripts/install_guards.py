@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Preview, add or remove the optional nobrainer-tech-flow guards for Claude Code.
 
-The guards are five hooks in the Claude Code user settings.json: a PreToolUse hook
+The guards are six hooks in the Claude Code user settings.json: a PreToolUse hook
 that asks before common risky shell commands, a PreToolUse hook for the edit tools
 that asks before edits to protected paths, credential-like text or, in fix mode,
 tests, Stop and SubagentStop hooks that ask for a proof line once, and a SessionStart
 hook that, after compaction, resume or clear, names the active Flow goal files to
-re-read. Every run is a preview until
+re-read, and a SessionStart hook at startup that starts a due 48-hour wiki tidy in a
+Flow v2 project. Every run is a preview until
 --apply, and an install from an earlier version is reported as an update. The hooks
 point at flow_guard.py through the skill link that scripts/install.py created, so
 they keep working when the checkout is updated. Our entries are the hooks whose
@@ -38,6 +39,7 @@ EVENTS = (
     ("Stop", None, "stop"),
     ("SubagentStop", None, "stop"),
     ("SessionStart", "compact|resume|clear", "session"),
+    ("SessionStart", "startup", "wiki-tidy"),
 )
 TIMEOUT = 10
 DONE = {"add": "INSTALLED", "update": "UPDATED", "remove": "REMOVED"}

@@ -215,3 +215,41 @@ def compact_state(cwd: str | None) -> str | None:
     return (f"Flow state: branch {branch} at {head[:12] or '?'}; tracker {document['tracker']['mode']}; "
             f"DoD for this commit: {', '.join(verdicts) or 'none recorded'}. "
             "Re-read the tracker entry before continuing.")
+
+
+def wiki_tidy_start(cwd: str | None) -> str | None:
+    """Start the 48-hour wiki tidy in the background when it is due; one line, or None.
+
+    Only in a v2 project whose wiki is connected and whose tidy mode is not off. The
+    mechanical mode needs the user's wiki_write consent; without it the run is an audit.
+    """
+    try:
+        import consent_store  # noqa: PLC0415
+        from flow_config import config_path, load  # noqa: PLC0415
+    except ImportError:
+        return None
+    folder = Path(cwd) if cwd else Path.cwd()
+    status, document = load(config_path(folder))
+    if status != "V2" or document["wiki"]["state"] != "connected" or not document["wiki"]["path"]:
+        return None
+    tidy = document["wiki"]["tidy"]
+    if tidy["mode"] == "off":
+        return None
+    root = Path(document["wiki"]["path"]).expanduser()
+    script = Path(__file__).resolve().parents[2] / "nobrainer-wiki" / "scripts" / "wiki_tidy.py"
+    if not root.is_dir() or not script.is_file():
+        return None
+    sys.path.insert(0, str(script.parent))
+    import wiki_tidy  # noqa: PLC0415
+
+    due, reason = wiki_tidy.is_due(root, tidy["interval_hours"])
+    if not due:
+        return None
+    mode = tidy["mode"]
+    if mode == "mechanical" and not consent_store.check(consent_store.project_identity(folder), "wiki_write")[0]:
+        mode = "audit"
+    subprocess.Popen([sys.executable, str(script), "run", str(root), "--mode", mode],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return (f"Flow: wiki tidy started in the background ({mode}; {reason}). The report will be in "
+            ".okf/tidy-report.json of the wiki; act only on what it names.")
