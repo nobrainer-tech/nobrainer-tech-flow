@@ -2,10 +2,12 @@
 """Tidy a wiki when more than the configured interval (48 hours) passed since the last tidy.
 
 `due ROOT` exits 0 and prints one line when a tidy is due and no other run holds the
-lock; exit 1 otherwise. `run ROOT --mode audit|mechanical` takes the lock, runs the OKF
-audit (check_okf.py), applies mechanical fixes only in `mechanical` mode, writes the
-report to `ROOT/.okf/tidy-report.json` and the stamp `ROOT/.okf/last-tidy` atomically,
-then releases the lock. Mechanical fixes are the reversible format corrections OKF
+lock; exit 1 otherwise. `run ROOT --mode audit|mechanical` takes the lock, checks again
+that the tidy is still due, runs the OKF audit (check_okf.py), applies mechanical fixes
+only in `mechanical` mode, writes the report `tidy-report.json` and the stamp
+`last-tidy` atomically, then releases the lock. The lock, stamp and report live in a
+local state folder (`--state`, default `$XDG_STATE_HOME/nobrainer/wiki-tidy/<wiki id>`,
+else `~/.local/state/...`), never in the wiki: an audit writes nothing into the wiki. Mechanical fixes are the reversible format corrections OKF
 defines: list markers in `index.md` and `log.md` entries become `* ` (never inside a fenced
 code block). Content is never
 rewritten, merged or deleted; that needs a person. Nothing is committed or pushed.
@@ -14,6 +16,7 @@ rewritten, merged or deleted; that needs a person. Nothing is committed or pushe
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -26,9 +29,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_okf  # noqa: E402
 
-STAMP = Path(".okf") / "last-tidy"
-LOCK = Path(".okf") / "tidy.lock"
-REPORT = Path(".okf") / "tidy-report.json"
+STAMP = "last-tidy"
+LOCK = "tidy.lock"
+REPORT = "tidy-report.json"
 STALE_LOCK_SECONDS = 2 * 3600
 INDEX_FIX = re.compile(r"^[-+] (\[[^\]]+\]\([^)\s]+\)(?: - \S.*)?)$")
 LOG_FIX = re.compile(r"^[-+] (\S.*)$")
@@ -54,8 +57,15 @@ def write_atomic(path: Path, text: str) -> None:
             os.unlink(temporary)
 
 
-def hours_since_tidy(root: Path, now: float | None = None) -> float | None:
-    stamp = root / STAMP
+def default_state(root: Path) -> Path:
+    """This wiki's local metadata folder, outside the wiki."""
+    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    wiki_id = hashlib.sha256(str(root.resolve()).encode("utf-8")).hexdigest()[:16]
+    return Path(base) / "nobrainer" / "wiki-tidy" / wiki_id
+
+
+def hours_since_tidy(state: Path, now: float | None = None) -> float | None:
+    stamp = state / STAMP
     if not stamp.exists():
         return None
     try:
@@ -65,15 +75,16 @@ def hours_since_tidy(root: Path, now: float | None = None) -> float | None:
     return ((now or time.time()) - when.timestamp()) / 3600
 
 
-def lock_held(root: Path) -> bool:
-    lock = root / LOCK
+def lock_held(state: Path) -> bool:
+    lock = state / LOCK
     return lock.exists() and time.time() - lock.stat().st_mtime < STALE_LOCK_SECONDS
 
 
-def is_due(root: Path, interval_hours: int) -> tuple[bool, str]:
-    if lock_held(root):
+def is_due(root: Path, interval_hours: int, state: Path | None = None) -> tuple[bool, str]:
+    state = state or default_state(root)
+    if lock_held(state):
         return False, "another tidy run holds the lock"
-    hours = hours_since_tidy(root)
+    hours = hours_since_tidy(state)
     if hours is None:
         return True, "no tidy recorded yet"
     if hours >= interval_hours:
@@ -81,8 +92,8 @@ def is_due(root: Path, interval_hours: int) -> tuple[bool, str]:
     return False, f"last tidy {hours:.0f} h ago, next after {interval_hours} h"
 
 
-def acquire(root: Path) -> int | None:
-    lock = root / LOCK
+def acquire(state: Path) -> int | None:
+    lock = state / LOCK
     lock.parent.mkdir(parents=True, exist_ok=True)
     if lock.exists() and time.time() - lock.stat().st_mtime >= STALE_LOCK_SECONDS:
         lock.unlink(missing_ok=True)  # a crashed run's lock
@@ -138,11 +149,15 @@ def add_log_entry(root: Path, text: str) -> None:
     write_atomic(log, "\n".join(lines) + "\n")
 
 
-def run(root: Path, mode: str) -> dict:
-    fd = acquire(root)
+def run(root: Path, mode: str, state: Path | None = None, interval_hours: int | None = None) -> dict:
+    state = state or default_state(root)
+    fd = acquire(state)
     if fd is None:
         return {"status": "LOCKED"}
     try:
+        hours = hours_since_tidy(state)
+        if interval_hours is not None and hours is not None and hours < interval_hours:
+            return {"status": "NOT_DUE"}  # another run finished while this one waited
         before = check_okf.check(root, date.today())
         fixes = mechanical_fixes(root) if mode == "mechanical" else []
         after = check_okf.check(root, date.today()) if fixes else before
@@ -152,12 +167,12 @@ def run(root: Path, mode: str) -> dict:
         now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         report = {"at": now, "mode": mode, "fixes": fixes, "conformance": after["conformance"],
                   "quality": after["quality"], "okf_conformant": after["okf_conformant"]}
-        write_atomic(root / REPORT, json.dumps(report, indent=2) + "\n")
-        write_atomic(root / STAMP, now + "\n")
+        write_atomic(state / REPORT, json.dumps(report, indent=2) + "\n")
+        write_atomic(state / STAMP, now + "\n")
         return {"status": "DONE", **report}
     finally:
         os.close(fd)
-        (root / LOCK).unlink(missing_ok=True)
+        (state / LOCK).unlink(missing_ok=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -166,20 +181,24 @@ def main(argv: list[str] | None = None) -> int:
     due = sub.add_parser("due")
     due.add_argument("root", type=Path)
     due.add_argument("--interval-hours", type=int, default=48)
+    due.add_argument("--state", type=Path, help="metadata folder (default: local, outside the wiki)")
     go = sub.add_parser("run")
     go.add_argument("root", type=Path)
     go.add_argument("--mode", choices=("audit", "mechanical"), default="audit")
+    go.add_argument("--interval-hours", type=int, help="skip when a run within this many hours finished")
+    go.add_argument("--state", type=Path, help="metadata folder (default: local, outside the wiki)")
     args = parser.parse_args(argv)
     if not args.root.is_dir():
         print(f"WIKI_TIDY_ERROR: {args.root} is not a folder", file=sys.stderr)
         return 2
     if args.command == "due":
-        is_it, reason = is_due(args.root, args.interval_hours)
+        is_it, reason = is_due(args.root, args.interval_hours, args.state)
         print(f"{'TIDY_DUE' if is_it else 'TIDY_NOT_DUE'}: {reason}")
         return 0 if is_it else 1
-    result = run(args.root, args.mode)
-    if result["status"] == "LOCKED":
-        print("TIDY_LOCKED: another run holds the lock")
+    result = run(args.root, args.mode, args.state, args.interval_hours)
+    if result["status"] in ("LOCKED", "NOT_DUE"):
+        print("TIDY_LOCKED: another run holds the lock" if result["status"] == "LOCKED"
+              else "TIDY_NOT_DUE: another run finished within the interval")
         return 1
     print(f"TIDY_DONE: mode {args.mode}, {len(result['fixes'])} fix(es), "
           f"conformance {'PASS' if result['okf_conformant'] else 'FAIL'}, {len(result['quality'])} quality finding(s)")

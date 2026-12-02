@@ -170,5 +170,7 @@ worktrees.
 - After a merge, the task's own cleanup above (writer readback and lifecycle gates)
   removes its worktree. `flow_worktrees.py prune --apply` is the sweep for the rest:
   it removes only clean, merged task worktrees that no running process uses, and
-  reports any worktree with uncommitted or unpushed work, a live process, or no way
-  to check ([tools](tools.md)).
+  reports any worktree with uncommitted or unpushed work, ignored files that are not
+  regenerable caches or builds (`git worktree remove` would delete them), a live
+  process, or no way to check ([tools](tools.md)). With `--gh`, a merged PR counts only
+  when it targeted the requested base and its merge commit is on the fetched base.

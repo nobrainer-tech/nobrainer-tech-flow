@@ -35,8 +35,9 @@ The second item has no command, so the verdict is at best `NEEDS_MANUAL` until a
 or a separate check confirms it. A DoD read from an issue runs its commands only when
 GitHub confirms that the issue's author has write, maintain or admin permission on the
 repository (an organization member with read access is not enough); otherwise the
-verdict is `UNTRUSTED` and nothing runs. A pass describes one commit: after a new
-commit, check again.
+verdict is `UNTRUSTED` and nothing runs. A pass describes one commit and one set of
+criteria: after a new commit `status` says `STALE`, after an edited DoD `CHANGED_DOD`;
+check again.
 
 ## Claude Code guards
 

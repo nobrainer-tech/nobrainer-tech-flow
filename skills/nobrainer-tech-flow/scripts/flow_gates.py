@@ -256,7 +256,10 @@ def wiki_tidy_start(cwd: str | None) -> str | None:
     sys.path.insert(0, str(script.parent))
     import wiki_tidy  # noqa: PLC0415
 
-    due, reason = wiki_tidy.is_due(root, tidy["interval_hours"])
+    from flow_config import state_dir  # noqa: PLC0415
+
+    state = state_dir(folder) / "wiki-tidy"  # the stamp, lock and report stay local, not in the wiki
+    due, reason = wiki_tidy.is_due(root, tidy["interval_hours"], state)
     if not due:
         return None
     mode = tidy["mode"]
@@ -264,8 +267,9 @@ def wiki_tidy_start(cwd: str | None) -> str | None:
     if mode == "mechanical" and not consent_store.check(consent_store.project_identity(folder), "wiki_write",
                                                         target=wiki_target)[0]:
         mode = "audit"
-    subprocess.Popen([sys.executable, str(script), "run", str(root), "--mode", mode],
+    subprocess.Popen([sys.executable, str(script), "run", str(root), "--mode", mode, "--state", str(state),
+                      "--interval-hours", str(tidy["interval_hours"])],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
     return (f"Flow: wiki tidy started in the background ({mode}; {reason}). The report will be in "
-            ".okf/tidy-report.json of the wiki; act only on what it names.")
+            ".nobrainer/wiki-tidy/tidy-report.json; act only on what it names.")

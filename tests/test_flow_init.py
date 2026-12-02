@@ -55,7 +55,7 @@ class InitCase(unittest.TestCase):
         self.wiki = base / "wiki"
         write(self.wiki, GOOD_WIKI)
         self.env = mock.patch.dict(os.environ, {"NOBRAINER_CONSENT_DIR": str(base / "consents"),
-                                                "NOBRAINER_WIKI_ROOTS": ""})
+                                                "NOBRAINER_WIKI_ROOTS": "", "XDG_STATE_HOME": str(base / "state")})
         self.env.start()
 
     def tearDown(self) -> None:
@@ -144,22 +144,31 @@ class WikiDetectionTests(InitCase):
 
 class TidyTests(InitCase):
     def test_due_lock_and_stamp(self) -> None:
+        state = wiki_tidy.default_state(self.wiki)
         self.assertEqual((True, "no tidy recorded yet"), wiki_tidy.is_due(self.wiki, 48))
         result = wiki_tidy.run(self.wiki, "audit")
         self.assertEqual("DONE", result["status"])
         self.assertFalse(result["okf_conformant"])  # "- " entries in index and log
         self.assertEqual(GOOD_WIKI["index.md"], (self.wiki / "index.md").read_text(encoding="utf-8"))  # audit wrote nothing
+        self.assertFalse((self.wiki / ".okf").exists())  # no stamp, report or lock in the wiki
+        self.assertTrue((state / "last-tidy").exists())
         self.assertFalse(wiki_tidy.is_due(self.wiki, 48)[0])
         old = (datetime.now(timezone.utc) - timedelta(hours=49)).isoformat()
-        (self.wiki / ".okf" / "last-tidy").write_text(old + "\n", encoding="utf-8")
+        (state / "last-tidy").write_text(old + "\n", encoding="utf-8")
         self.assertTrue(wiki_tidy.is_due(self.wiki, 48)[0])
-        fd = wiki_tidy.acquire(self.wiki)
+        fd = wiki_tidy.acquire(state)
         try:
             self.assertEqual((False, "another tidy run holds the lock"), wiki_tidy.is_due(self.wiki, 48))
             self.assertEqual({"status": "LOCKED"}, wiki_tidy.run(self.wiki, "audit"))
         finally:
             os.close(fd)
-            (self.wiki / ".okf" / "tidy.lock").unlink()
+            (state / "tidy.lock").unlink()
+
+    def test_a_run_that_waited_rechecks_the_stamp_under_the_lock(self) -> None:  # review finding 17
+        state = Path(self.tmp.name) / "tidy-state"
+        self.assertTrue(wiki_tidy.is_due(self.wiki, 48, state)[0])  # both startups saw it due
+        self.assertEqual("DONE", wiki_tidy.run(self.wiki, "audit", state, 48)["status"])
+        self.assertEqual({"status": "NOT_DUE"}, wiki_tidy.run(self.wiki, "audit", state, 48))
 
     def test_mechanical_mode_fixes_formats_only(self) -> None:
         page_before = (self.wiki / "pages" / "cadence.md").read_bytes()
@@ -219,10 +228,12 @@ class TidyTests(InitCase):
                                ['wiki.state="connected"', f'wiki.path="{self.wiki}"', 'wiki.tidy.mode="mechanical"'])
         line = flow_gates.wiki_tidy_start(str(self.repo))
         self.assertIn("wiki tidy started in the background (audit;", line)  # no wiki_write consent
+        state = flow_config.state_dir(self.repo) / "wiki-tidy"
         deadline = time.time() + 20
-        while not (self.wiki / ".okf" / "last-tidy").exists() and time.time() < deadline:
+        while not (state / "last-tidy").exists() and time.time() < deadline:
             time.sleep(0.2)
-        self.assertTrue((self.wiki / ".okf" / "tidy-report.json").exists())
+        self.assertTrue((state / "tidy-report.json").exists())
+        self.assertFalse((self.wiki / ".okf").exists())  # review finding 14: an audit writes nothing there
         self.assertIsNone(flow_gates.wiki_tidy_start(str(self.repo)))  # stamped: not due again
 
 

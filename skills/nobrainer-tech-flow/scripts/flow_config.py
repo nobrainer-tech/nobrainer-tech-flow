@@ -214,13 +214,14 @@ def migrate(document: dict) -> dict:
     return validate(result)
 
 
-def write_atomic(path: Path, text: str) -> None:
+def write_atomic(path: Path, text: str | bytes) -> None:
+    """Replace PATH atomically; bytes are written exactly as given."""
     if path.is_symlink():
         raise ConfigError(f"refusing to replace a symbolic link: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        with (os.fdopen(fd, "wb") if isinstance(text, bytes) else os.fdopen(fd, "w", encoding="utf-8")) as stream:
             stream.write(text)
         os.replace(temporary, path)
     finally:
@@ -258,7 +259,7 @@ def backup_v1(path: Path) -> None:
     """Keep the original v1 bytes as `flow.json.v1` before anything replaces them."""
     backup = path.with_name(path.name + ".v1")
     if not backup.exists():
-        write_atomic(backup, path.read_text(encoding="utf-8"))
+        write_atomic(backup, path.read_bytes())  # the original bytes, line endings included
 
 
 def migrate_file(path: Path) -> str:
