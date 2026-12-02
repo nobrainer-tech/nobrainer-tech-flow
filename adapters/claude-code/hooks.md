@@ -10,7 +10,9 @@ Two sets of hooks, both command hooks that run a deterministic script.
 
 ## Guards (opt-in)
 
-`python3 scripts/install_guards.py` previews six hooks for `~/.claude/settings.json`;
+With the skills linked from a checkout (`python3 scripts/install.py --client claude
+--apply`; a plugin-only install cannot add them), `python3 scripts/install.py --client
+claude --guards` previews six hooks for `~/.claude/settings.json`;
 `--apply` adds them with a backup, `--undo --apply` removes exactly those. Each calls
 `skills/nobrainer-tech-flow/scripts/flow_guard.py` through the installed skill link and
 fails open: a missing or broken guard never blocks work.

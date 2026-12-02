@@ -24,8 +24,18 @@ watches the pull request. Let it own that loop instead of repeating it.
 ```sh
 claude plugin marketplace add nobrainer-tech/nobrainer-tech-flow
 claude plugin install nobrainer-tech-flow@nobrainer-tech
-python3 scripts/install_guards.py            # preview the six optional guard hooks
-python3 scripts/install_guards.py --apply    # add them to ~/.claude/settings.json
+```
+
+The plugin brings the skills and the bootstrap hook. The six optional guard hooks need
+the skills linked from a checkout of this repository, because the hooks call
+`flow_guard.py` through that link; a plugin-only install cannot add them. From a
+checkout ([installation guide](../../docs/INSTALL.md)):
+
+```sh
+python3 scripts/install.py --client claude --apply             # link the skills (preview without --apply)
+python3 scripts/install.py --client claude --guards            # preview the hooks
+python3 scripts/install.py --client claude --guards --apply    # add them, with a backup
+python3 scripts/install.py --client claude --guards --undo --apply
 ```
 
 Everything Claude-specific here is a dated snapshot. Check [sources](sources.md) and the
