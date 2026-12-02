@@ -6,9 +6,14 @@ ordinary single-session work.
 
 ## One canonical ledger
 
-Use the project's existing Markdown tracker when suitable. Otherwise create one
+Use the tracker the project configured ([config](config.md): `files`, `issues` or
+`off`); it is canonical and a host's native goal only mirrors it. Use the project's
+existing Markdown tracker when suitable. Otherwise create one
 small task-local Markdown `GOAL_FILE`, by default `.nobrainer/goal.md`, which the
-context inventory already searches; do not commit it to a public repository.
+context inventory already searches; do not commit it to a public repository. The
+`.nobrainer/` folder lives in the main checkout, so worktrees share it. A handoff is
+the tracker link plus the project's `AGENTS.md`, with evidence, unfinished scope and
+the next action recorded in the tracker.
 It is the only mutable owner of execution state;
 specifications define required truth, reports provide evidence, and the wiki
 stores durable knowledge.

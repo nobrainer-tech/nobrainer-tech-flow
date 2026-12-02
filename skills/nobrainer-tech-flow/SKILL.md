@@ -25,6 +25,7 @@ Read a reference only when its condition holds:
 - [setup](references/setup.md) to set up, upgrade or repair Flow;
 - [delivery](references/delivery.md) before reporting BLOCKED or delegating;
 - [long-run state](references/long-run-state.md) for resumable or gated work;
+- [config](references/config.md) for project settings, the tracker and consents;
 - [correction hooks](references/correction-hooks.md) when a correction must persist.
 
 Repository work stays in the opened checkout unless the [worktree rule](references/worktrees.md) names a reason for a separate one.
