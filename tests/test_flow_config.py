@@ -157,6 +157,19 @@ class WorktreeStateTests(unittest.TestCase):
             (repo / ".nobrainer" / "tasks" / "t1.md").write_text("task", encoding="utf-8")
             self.assertNotIn(".nobrainer", git(repo, "status", "--porcelain", "--untracked-files=all"))
 
+    def test_a_separate_git_dir_still_shares_one_state_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw)
+            repo = base / "repo"
+            subprocess.run(["git", "init", "-q", "-b", "main", "--separate-git-dir", str(base / "meta"), str(repo)],
+                           check=True, capture_output=True)
+            git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty",
+                "-m", "init")
+            tree = base / "tree"
+            git(repo, "worktree", "add", "-q", "-b", "task", str(tree))
+            self.assertEqual(flow_config.config_path(repo).resolve(), flow_config.config_path(tree).resolve())
+            self.assertEqual((base / "meta" / "nobrainer" / "flow.json").resolve(), flow_config.config_path(tree).resolve())
+
     def test_outside_git_the_state_is_local(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             folder = Path(raw)
@@ -190,6 +203,14 @@ class ConsentTests(unittest.TestCase):
         self.assertTrue(store.is_file())
         self.assertNotIn(str(ROOT), str(store))
 
+    def test_branch_scopes_bind_one_base_branch(self) -> None:
+        with self.assertRaises(flow_config.ConfigError):
+            self.grant(base_branch=None)
+        self.grant()
+        self.assertEqual("CONSENT_BRANCH_REQUIRED", consent_store.check(self.project, "auto_merge")[1].split(":")[0])
+        self.assertFalse(consent_store.check(self.project, "auto_merge", base_branch="release")[0])
+        self.assertTrue(consent_store.check(self.project, "auto_merge", base_branch="main")[0])
+
     def test_scope_change_denial_and_revoke(self) -> None:
         self.grant()
         allowed, reason = consent_store.check(self.project, "auto_merge", "example/other")
@@ -197,7 +218,8 @@ class ConsentTests(unittest.TestCase):
         self.assertIn("CONSENT_SCOPE_CHANGED", reason)
         self.assertFalse(consent_store.check(self.project, "auto_merge", "example/shop", "release")[0])
         self.grant(decision="deny")
-        self.assertEqual((False, "CONSENT_DENIED: auto_merge"), consent_store.check(self.project, "auto_merge"))
+        self.assertEqual((False, "CONSENT_DENIED: auto_merge"),
+                         consent_store.check(self.project, "auto_merge", base_branch="main"))
         self.assertTrue(consent_store.revoke(self.project, "auto_merge"))
         self.assertFalse(consent_store.check(self.project, "auto_merge")[0])
 

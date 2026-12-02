@@ -23,6 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import SCOPES, ConfigError, _git, load, config_path, main_checkout, write_atomic  # noqa: E402
 
 EVIDENCE_SOURCES = ("terminal", "user-message")
+# A consent for these acts on one base branch; a grant must name it and a check must match it.
+BRANCH_SCOPES = ("auto_merge", "push_base")
 
 
 def store_dir() -> Path:
@@ -74,6 +76,8 @@ def grant(project: str, scope: str, decision: str, target: str, base_branch: str
         raise ConfigError("evidence must quote the user's own words (2 to 1000 characters)")
     if not target:
         raise ConfigError("target is required (repository, wiki path or schedule)")
+    if scope in BRANCH_SCOPES and not base_branch:
+        raise ConfigError(f"{scope} acts on one base branch: pass --base-branch")
     records = read_records(project)
     records[scope] = {
         "decision": decision, "project_id": project, "target": target, "base_branch": base_branch,
@@ -111,7 +115,12 @@ def check(project: str, scope: str, target: str | None = None, base_branch: str 
         return False, f"CONSENT_WITHOUT_USER_EVIDENCE: {scope}"
     if target and record.get("target") != target:
         return False, f"CONSENT_SCOPE_CHANGED: {scope} was given for {record.get('target')}"
-    if base_branch and record.get("base_branch") not in (None, base_branch):
+    if scope in BRANCH_SCOPES:
+        if not base_branch or not record.get("base_branch"):
+            return False, f"CONSENT_BRANCH_REQUIRED: {scope} is bound to one base branch"
+        if record.get("base_branch") != base_branch:
+            return False, f"CONSENT_SCOPE_CHANGED: {scope} was given for branch {record.get('base_branch')}"
+    elif base_branch and record.get("base_branch") not in (None, base_branch):
         return False, f"CONSENT_SCOPE_CHANGED: {scope} was given for branch {record.get('base_branch')}"
     return True, f"CONSENT_ALLOWED: {scope}"
 

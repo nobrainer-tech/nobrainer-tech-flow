@@ -59,18 +59,31 @@ def _git(cwd: Path, *args: str) -> str | None:
     return done.stdout.strip() if done.returncode == 0 else None
 
 
+def _common_dir(cwd: Path) -> Path | None:
+    common = _git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return Path(common) if common else None
+
+
 def main_checkout(cwd: Path) -> Path:
     """The main checkout's root, also from inside a linked worktree; cwd outside Git."""
-    common = _git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if common:
-        common_path = Path(common)
-        if common_path.name == ".git":
-            return common_path.parent
+    common = _common_dir(cwd)
+    if common is not None:
+        if common.name == ".git":
+            return common.parent
+        configured = _git(common, "config", "--get", "core.worktree")
+        if configured:
+            return (common / configured).resolve()
     top = _git(cwd, "rev-parse", "--show-toplevel")
     return Path(top) if top else cwd.resolve()
 
 
 def state_dir(cwd: Path) -> Path:
+    """`.nobrainer/` in the main checkout; with a separate Git directory that a linked
+    worktree cannot trace back to its main checkout, `nobrainer/` inside that Git
+    directory, the one place every worktree resolves the same way."""
+    common = _common_dir(cwd)
+    if common is not None and common.name != ".git" and not _git(common, "config", "--get", "core.worktree"):
+        return common / "nobrainer"
     return main_checkout(cwd) / ".nobrainer"
 
 
