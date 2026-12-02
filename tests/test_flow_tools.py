@@ -78,6 +78,25 @@ class EvidenceTests(RepoCase):
         self.assertIn("exit 3", report)
         self.assertNotIn("STATUS: done", report)  # a failed check never pre-fills done
 
+    def test_secret_arguments_are_stored_redacted(self) -> None:
+        secret = "example-secret-value"
+        command = [sys.executable, "-c", "pass", "--token", secret, f"--api-key={secret}",
+                   f"Authorization: Bearer {secret}", f"https://user:{secret}@example.invalid/x?token={secret}"]
+        code, entry = flow_evidence.record(self.repo, "secret", command)
+        self.assertEqual(0, code)
+        stored = (flow_config.state_dir(self.repo) / "evidence" / "log.jsonl").read_text(encoding="utf-8")
+        self.assertNotIn(secret, stored)
+        self.assertNotIn(secret, flow_evidence.report(self.repo))
+        self.assertIn("<redacted>", " ".join(entry["command"]))
+
+    def test_report_is_not_done_when_the_tree_changed_after_the_evidence(self) -> None:
+        flow_evidence.record(self.repo, "ok", [sys.executable, "-c", "pass"])
+        self.assertIn("STATUS: done", flow_evidence.report(self.repo))
+        (self.repo / "README.md").write_text("changed\n", encoding="utf-8")
+        report = flow_evidence.report(self.repo)
+        self.assertNotIn("STATUS: done", report)
+        self.assertIn("does not cover", report)
+
 
 class DodTests(RepoCase):
     GOOD = textwrap.dedent("""\
@@ -104,6 +123,11 @@ class DodTests(RepoCase):
     def test_a_dirty_tree_cannot_pass(self) -> None:
         (self.repo / "README.md").write_text("changed\n", encoding="utf-8")
         self.assertEqual("DIRTY_TREE", flow_dod.check(self.repo, "issue-6", self.GOOD, True, 60)["verdict"])
+
+    def test_an_untracked_input_cannot_pass(self) -> None:
+        (self.repo / "uncommitted.py").write_text("x = 1\n", encoding="utf-8")
+        dod = "## DoD\n- [ ] the file exists `$ test -f uncommitted.py`\n"
+        self.assertEqual("DIRTY_TREE", flow_dod.check(self.repo, "issue-7", dod, True, 60)["verdict"])
 
     def test_inline_dod_line_is_parsed(self) -> None:
         items = flow_dod.parse("DoD: build is green `$ make build`\n")
@@ -215,9 +239,20 @@ class GateTests(RepoCase):
         self.assertIn("delete", flow_gates.consent_gate("git push origin --delete old", str(self.repo)))
         self.assertIsNone(flow_gates.consent_gate("git push -u origin feature", str(self.repo)))
         project = consent_store.project_identity(self.repo)
-        consent_store.grant(project, "auto_merge", "allow", "example/repo", None, "user-message",
+        here = flow_gates.repo_of("gh pr merge 5", str(self.repo))
+        consent_store.grant(project, "auto_merge", "allow", here, "main", "user-message",
                             "yes, merge it yourself after CI", "user")
         self.assertIsNone(flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo)))
+
+    def test_consent_is_checked_against_the_commands_own_repository(self) -> None:
+        self.configure_v2()
+        project = consent_store.project_identity(self.repo)
+        consent_store.grant(project, "issues", "allow", "owner/allowed", None, "user-message",
+                            "tak, zakładaj issues w owner/allowed", "user")
+        denied = flow_gates.consent_gate("gh issue create --repo owner/other --title t --body b", str(self.repo))
+        self.assertIn("CONSENT_SCOPE_CHANGED", denied)
+        self.assertIsNone(flow_gates.consent_gate("gh issue create -R owner/allowed -t t -b b", str(self.repo)))
+        self.assertIn("CONSENT_SCOPE_CHANGED", flow_gates.consent_gate("gh issue create -t t", str(self.repo)))
 
     def test_guard_hook_denies_through_the_installed_entry_point(self) -> None:
         self.configure_v2()

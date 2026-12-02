@@ -9,7 +9,7 @@ backticks that starts with `$ `, for example: - [ ] tests pass `$ python3 -m uni
 Verdicts: PASS (every item has a command and each exits 0 on a clean tree), FAIL,
 NEEDS_MANUAL (commands pass but some items need a person), BLOCKED (no DoD: write one
 first), UNTRUSTED (issue text from someone without write access: commands not run),
-DIRTY_TREE (uncommitted changes: a pass would not describe a commit). A pass on an old
+DIRTY_TREE (uncommitted or untracked changes: a pass would not describe a commit). A pass on an old
 commit counts for nothing: `status` reports STALE when HEAD moved.
 """
 
@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from flow_config import _git, state_dir, write_atomic  # noqa: E402
+from flow_config import _git, state_dir, tree_changes, write_atomic  # noqa: E402
 
 HEADING = re.compile(r"^\s{0,3}#{1,6}\s*(?:dod|definition of done|done when|acceptance)\b.*$", re.I)
 INLINE = re.compile(r"^\s*(?:\*\*)?(?:dod|definition of done|done when)(?:\*\*)?\s*:\s*(.*)$", re.I)
@@ -75,7 +75,7 @@ def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dir
     items = parse(text)
     result = {"key": key, "head": head, "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
               "items": items, "verdict": None}
-    dirty = bool(_git(cwd, "status", "--porcelain", "--untracked-files=no"))
+    dirty = bool(tree_changes(cwd))  # untracked inputs count: a pass must describe the commit
     if not items:
         result["verdict"] = "BLOCKED"
     elif not trusted and any(item["command"] for item in items):

@@ -103,6 +103,24 @@ def _push_to_base(part: str, cwd: str | None, base: str) -> bool:
     return bool(current) and current.strip() == base
 
 
+def repo_of(command_part: str, cwd: str | None) -> str | None:
+    """`owner/name` a gh command acts on: its --repo/-R value, else the origin remote's."""
+    try:
+        words = shlex.split(command_part)
+    except ValueError:
+        words = command_part.split()
+    for index, word in enumerate(words):
+        if word in ("-R", "--repo") and index + 1 < len(words):
+            return words[index + 1].lower().removesuffix(".git").split("github.com/")[-1]
+        if word.startswith("--repo="):
+            return word.split("=", 1)[1].lower().removesuffix(".git").split("github.com/")[-1]
+    remote = _run(cwd, "git", "remote", "get-url", "origin")
+    if not remote:
+        return None
+    parts = remote.strip().removesuffix(".git").replace(":", "/").split("/")
+    return "/".join(parts[-2:]).lower() if len(parts) >= 2 else None
+
+
 def consent_gate(command: str, cwd: str | None) -> str | None:
     """A deny reason when a gated action lacks the user's recorded consent."""
     try:
@@ -119,17 +137,19 @@ def consent_gate(command: str, cwd: str | None) -> str | None:
     for part in segments(command):
         for pattern, scope in GATED:
             if pattern.search(part):
-                needed.append(scope)
+                needed.append((scope, repo_of(part, cwd)))
         if _push_to_base(part, cwd, base):
-            needed.append("push_base")
+            needed.append(("push_base", repo_of(part, cwd)))
     if not needed:
         return None
     project = consent_store.project_identity(folder)
-    for scope in dict.fromkeys(needed):
-        allowed, reason = consent_store.check(project, scope, base_branch=base if scope == "push_base" else None)
+    for scope, target in dict.fromkeys(needed):
+        allowed, reason = consent_store.check(project, scope, target=target,
+                                              base_branch=base if scope in consent_store.BRANCH_SCOPES else None)
         if not allowed:
             return (f"Flow consent gate: {reason} for {project}. Ask the user once; if they agree, record "
-                    f"their words with consent_store.py grant --scope {scope} --target <repo> "
+                    f"their words with consent_store.py grant --scope {scope} --target {target or '<repo>'} "
+                    f"{'--base-branch ' + base + ' ' if scope in consent_store.BRANCH_SCOPES else ''}"
                     "--evidence-source user-message --evidence-text '<their words>', then retry. "
                     "Meanwhile continue other work.")
     return None
