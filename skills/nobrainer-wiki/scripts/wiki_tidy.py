@@ -35,11 +35,19 @@ LOG_FIX = re.compile(r"^[-+] (\S.*)$")
 
 
 def write_atomic(path: Path, text: str) -> None:
+    """Replace `path` atomically, keeping its permission bits (mkstemp creates 0600)."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        mode = path.stat().st_mode & 0o7777
+    else:
+        umask = os.umask(0)
+        os.umask(umask)
+        mode = 0o666 & ~umask
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             stream.write(text)
+        os.chmod(temporary, mode)
         os.replace(temporary, path)
     finally:
         if os.path.exists(temporary):

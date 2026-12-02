@@ -171,6 +171,13 @@ class TidyTests(InitCase):
         self.assertLess(log.index("* **Tidy**"), log.index("## 2026-11-20"))
         self.assertEqual(page_before, (self.wiki / "pages" / "cadence.md").read_bytes())
 
+    def test_mechanical_mode_keeps_file_permissions(self) -> None:
+        index = self.wiki / "index.md"
+        os.chmod(index, 0o644)
+        wiki_tidy.run(self.wiki, "mechanical")
+        self.assertIn("* [Cadence]", index.read_text(encoding="utf-8"))  # it was rewritten
+        self.assertEqual(0o644, index.stat().st_mode & 0o777)
+
     def test_fenced_code_is_never_normalized_or_flagged(self) -> None:
         fenced = "# Log\n\n## 2026-11-20\n* **Update**: diff below.\n\n```diff\n- Authorization: old\n+ Authorization: new\n```\n"
         (self.wiki / "log.md").write_text(fenced, encoding="utf-8")
