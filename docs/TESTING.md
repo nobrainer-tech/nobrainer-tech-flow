@@ -207,9 +207,12 @@ paid runs; they are planned outside this repository and are not approved or run.
 ## Release gate
 
 `scripts/check_release_gates.py` runs the deterministic release gates in one command
-(see [releasing](RELEASING.md), step 0). The clean-client behaviour gate needs a
-recorded run: a fresh session with Flow and can-do installed, a small task that hits a
-precedence conflict, an init and a consent denial, and the line
+(see [releasing](RELEASING.md), step 0). Its `versions` and `packages` gates
+(`scripts/check_tool_packages.py`) fail when a plugin, extension or package version
+differs from the release version, or when a tool package Flow claims is missing from
+the npm package, the plugin ZIP or the tracked tree. The clean-client behaviour gate
+needs a recorded run: a fresh session with Flow and can-do installed, a small task that
+hits a precedence conflict, an init and a consent denial, and the line
 `CLEAN_CLIENT_BEHAVIOUR: PASS` with the client version in the record.
 
 A releasable commit requires:

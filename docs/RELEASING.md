@@ -10,8 +10,11 @@ when each channel reads back that version, or the gap is reported:
    is not the previous release): the companion lock and hashes, can-do changed by
    additions only against the previous release, v1 to v2 migration and its idempotence,
    consent denials, the scripts on good and broken samples, scheduler deduplication
-   (tidy lock and queue claims), a clean-home install, and the recorded clean-client
-   behaviour run. Any FAIL or NOT_RUN stops the release.
+   (tidy lock and queue claims), a clean-home install, every plugin, extension and
+   package version equal to the release version (`--version X.Y.Z` before the tag
+   exists), every tool package Flow claims present in the npm package, the plugin ZIP
+   or the tracked tree (`scripts/check_tool_packages.py`), and the recorded
+   clean-client behaviour run. Any FAIL or NOT_RUN stops the release.
 1. GitHub release from the annotated `vX.Y.Z` tag, with
    `nobrainer-tech-flow-X.Y.Z-plugin.zip` (`scripts/build_plugin.py`) and the
    `npm pack` tarball built from the merge commit; download each asset and compare its
