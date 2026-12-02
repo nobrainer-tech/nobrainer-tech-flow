@@ -44,10 +44,30 @@ overwritten.
 | `tracker.priorities` | `false` | Priority labels; only with `issues`. |
 | `pr.open` | `ask` | `ask`, `allowed` or `off` for opening pull requests. |
 | `pr.auto_merge` | `false` | A wish only; see consents below. |
-| `context.*_tokens` | `null` | `null` follows the host's policy. A larger window is set by the launcher or the user before a run, never by the agent mid-run. |
+| `context.safety_window_tokens` | `400000` | The compaction window for ordinary tasks. |
+| `context.large_task_window_tokens` | `600000` | The window for a large task, chosen before launch. |
+| `context.compact_after_task_tokens` | `200000` | Above this, compact at the next task boundary. |
 | `workers.series`, `max_parallel` | `reuse`, `1` | One standing worker per series; raise parallelism only for file-disjoint work. |
 | `decisions` | `null` | The optional-decisions profile; `null` until the user answers once. |
 | `consents` | `{}` | Always empty here. |
+
+## Context window
+
+The `context` values are Flow's policy; any of them may be changed per project, or set
+to `null` to follow the host's own policy. They must keep `compact_after_task_tokens <
+safety_window_tokens <= large_task_window_tokens`. The window is a **launch** setting:
+the launcher or the user applies it before a run, and the agent never changes the
+window of a running session. Before launch, Flow decides the task size: `large` only
+when a work packet cannot be split to fit the ordinary window.
+
+```sh
+python3 <flow-skill-dir>/scripts/flow_launch.py window --task-size large            # per tool
+eval "$(python3 <flow-skill-dir>/scripts/flow_launch.py window --tool claude-code --apply)"
+python3 <flow-skill-dir>/scripts/flow_launch.py run --task-size large -- codex exec "..."
+```
+
+A tool with no verified setting reports `UNKNOWN`; there, compact at a task boundary.
+The per-tool settings are in the adapters (`adapters/<tool>/`).
 
 The configured tracker is the canonical task state. A host's native goal or todo list
 mirrors it; a handoff is the tracker link plus the project's `AGENTS.md`.

@@ -5,7 +5,7 @@
   "bootstrap": "none",
   "hooks": [],
   "scheduler": "Codex automations, UNKNOWN for routines; the 48-hour tidy can run as wiki_tidy.py due/run at session start",
-  "compaction": "UNKNOWN (a model_auto_compact_token_limit key is reported in user configs, not verified here)",
+  "compaction": "-c model_auto_compact_token_limit=<tokens> at launch (key present in codex-cli 0.169.0; firing not observed); see context-and-compaction.md",
   "background": "UNKNOWN",
   "notes": "Native skill discovery; no hook entry. Module names may be listed under the plugin name ($nobrainer-tech-flow:nobrainer-tech-flow)."
 }
