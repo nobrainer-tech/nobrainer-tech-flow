@@ -35,9 +35,9 @@ NEW_FILE_BLOCKED = (
     (re.compile(r"(^|/)\.env(\.(?!example$|sample$|template$)[^/]+)?$"), "environment files hold secrets"),
 )
 GATED = (
-    (re.compile(r"^gh\s+(?:-\S+\s+\S+\s+)*pr\s+merge\b"), "auto_merge"),
-    (re.compile(r"^gh\s+(?:-\S+\s+\S+\s+)*issue\s+create\b"), "issues"),
-    (re.compile(r"^gh\s+(?:-\S+\s+\S+\s+)*repo\s+delete\b"), "delete"),
+    (re.compile(r"^gh\s+(?:--\S+=\S+\s+|-\S+\s+\S+\s+)*pr\s+merge\b"), "auto_merge"),
+    (re.compile(r"^gh\s+(?:--\S+=\S+\s+|-\S+\s+\S+\s+)*issue\s+create\b"), "issues"),
+    (re.compile(r"^gh\s+(?:--\S+=\S+\s+|-\S+\s+\S+\s+)*repo\s+delete\b"), "delete"),
     (re.compile(r"^git\s+(?:-\S+\s+\S+\s+)*push\b.*(?:\s--delete\b|\s-d\b|\s:\S+)"), "delete"),
     (re.compile(r"^git\s+(?:-\S+\s+\S+\s+)*branch\s+(?:.*\s)?-D\b"), "delete"),
 )
@@ -116,7 +116,8 @@ def _push_to_base(part: str, cwd: str | None, base: str, base_configured: bool) 
 
 
 def repo_of(command_part: str, cwd: str | None) -> str | None:
-    """`owner/name` a gh command acts on: its --repo/-R value, else the origin remote's."""
+    """`owner/name` a gh command acts on: its --repo/-R value, else GH_REPO, else origin's."""
+    assigned, command_part = flow_targets.env_prefix(command_part)
     try:
         words = shlex.split(command_part)
     except ValueError:
@@ -131,6 +132,8 @@ def repo_of(command_part: str, cwd: str | None) -> str | None:
             return words[index + 1].lower().removesuffix(".git").split("github.com/")[-1]
         if word.startswith("--repo="):
             return word.split("=", 1)[1].lower().removesuffix(".git").split("github.com/")[-1]
+    if assigned.get("GH_REPO"):
+        return assigned["GH_REPO"].lower().removesuffix(".git").split("github.com/")[-1]
     remote = _run(cwd, "git", "remote", "get-url", "origin")
     if not remote:
         return None
@@ -172,7 +175,7 @@ def consent_gate(command: str, cwd: str | None) -> str | None:
     needed = []
     for part in segments(command):
         for pattern, scope in GATED:
-            if pattern.search(part):
+            if pattern.search(flow_targets.env_prefix(part)[1]):
                 target = push_destination(part, cwd) if part.startswith("git") and " push" in part else repo_of(part, cwd)
                 branch = base
                 if scope == "auto_merge":  # the PR's own base and repository, not the configured ones

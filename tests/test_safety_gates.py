@@ -117,6 +117,23 @@ class MergeBaseTests(GateCase):  # finding 4
                 "gh", "pr", "view") else flow_gates._run(cwd, *a)):
             self.assertIsNone(flow_gates.consent_gate("gh pr merge 6 --squash", str(self.repo)))
 
+    def test_a_repository_named_before_the_subcommand_is_the_one_checked(self) -> None:
+        self.v2()
+        self.grant("auto_merge", "owner/repo", "main")
+
+        def view(cwd, *args, **kwargs):
+            if args[:3] != ("gh", "pr", "view"):
+                return flow_gates._run(cwd, *args)
+            other = any(arg.endswith("other/repo") for arg in args)
+            return json.dumps({"baseRefName": "main",
+                               "url": f"https://github.com/{'other/repo' if other else 'owner/repo'}/pull/5"})
+
+        with mock.patch.object(flow_targets, "run", side_effect=view):
+            for command in ("gh -R other/repo pr merge 5 --squash", "gh --repo=other/repo pr merge 5",
+                            "GH_REPO=other/repo gh pr merge 5 --squash"):
+                self.assertIn("other/repo", flow_gates.consent_gate(command, str(self.repo)) or "", command)
+            self.assertIsNone(flow_gates.consent_gate("gh -R owner/repo pr merge 5 --squash", str(self.repo)))
+
 
 class PushDestinationTests(GateCase):  # finding 5
     def test_a_branch_whose_upstream_is_main_needs_push_base(self) -> None:
@@ -196,6 +213,12 @@ class QuotedTextTests(GateCase):  # finding 16
         self.assertIsNone(flow_gates.consent_gate('echo "then; gh issue create"', str(self.repo)))
         self.assertIn("issues", flow_gates.consent_gate('echo "$(gh issue create -t y)"', str(self.repo)))
         self.assertIn("issues", flow_gates.consent_gate("true && gh issue create -t y", str(self.repo)))
+
+    def test_commands_chained_inside_a_substitution_are_each_checked(self) -> None:
+        self.v2()
+        for command in ('echo "$(true; gh pr merge 5 --squash)"', "echo `true && gh pr merge 5`",
+                        'x="$(echo a | gh pr merge 5)"'):
+            self.assertIn("auto_merge", flow_gates.consent_gate(command, str(self.repo)) or "", command)
 
 
 if __name__ == "__main__":

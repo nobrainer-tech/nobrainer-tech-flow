@@ -23,9 +23,16 @@ and pass after the fix.
 
 `nobrainer-tech-flow` references: `tools.md` (guards), `config.md` (consents).
 
+Bot review of the first push found two gaps in these fixes, each with a failing test
+first: `gh -R other/repo pr merge 5` (repository before the subcommand), `--repo=` and
+`GH_REPO=` were checked against the checkout's repository, and commands chained inside
+a substitution (`"$(true; gh pr merge 5)"`) were one segment the anchored patterns
+missed. The PR lookup now takes the repository from anywhere in the command or
+`GH_REPO`, and substitutions are split recursively.
+
 ## Results
 
-SAFETY_GATES_RESULT: PASS (9 new tests failed before and pass after; `tests/test_flow_tools.py` unchanged in intent, label tests now mock the consent)
+SAFETY_GATES_RESULT: PASS (11 new tests failed before and pass after; `tests/test_flow_tools.py` unchanged in intent, label tests now mock the consent)
 
 Not checked here: a live `gh pr view` against GitHub inside the hook (mocked), and
 Windows locking (`msvcrt`) in CI.

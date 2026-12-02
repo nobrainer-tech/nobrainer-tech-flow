@@ -57,8 +57,16 @@ def segments(command: str) -> list[str]:
     inner = []
     for part in parts:
         unquoted = re.sub(r"'[^']*'", "''", part)  # single quotes never run anything
-        inner += re.findall(r"\$\(([^()]*)\)", unquoted) + re.findall(r"`([^`]*)`", unquoted)
-    return [part.strip() for part in parts + inner if part.strip()]
+        for body in re.findall(r"\$\(([^()]*)\)", unquoted) + re.findall(r"`([^`]*)`", unquoted):
+            inner += segments(body)  # a substitution can chain commands of its own
+    return [part.strip() for part in parts if part.strip()] + inner
+
+
+def env_prefix(part: str) -> tuple[dict[str, str], str]:
+    """Leading `NAME=value` assignments (optionally after `env`) and the command after them."""
+    match = re.match(r"^\s*(?:env\s+)?((?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*)", part)
+    assigned = dict(word.split("=", 1) for word in match.group(1).split()) if match else {}
+    return assigned, part[match.end():] if match else part
 
 
 def words_after(part: str, verb: str) -> list[str] | None:
@@ -140,25 +148,31 @@ def push_branches(part: str, cwd: str | None, base: str) -> list[str] | None:
 
 
 def pr_base(part: str, cwd: str | None) -> tuple[str, str] | None:
-    """(base branch, owner/name) of the PR that `gh pr merge` names, or None."""
-    rest = words_after(part, "merge") or []
-    command = ["gh", "pr", "view"]
-    skip = False
-    for index, word in enumerate(rest):
+    """(base branch, owner/name) of the PR that `gh pr merge` names, or None. The
+    repository comes from `-R`/`--repo` anywhere in the command, else `GH_REPO`."""
+    assigned, part = env_prefix(part)
+    try:
+        words = shlex.split(part)
+    except ValueError:
+        return None
+    after = words.index("merge") + 1 if "merge" in words else len(words)
+    selector, repository, skip = [], [], False
+    for index, word in enumerate(words):
         if skip:
             skip = False
             continue
-        if word in ("-R", "--repo") and index + 1 < len(rest):
-            command += [word, rest[index + 1]]
-            skip = True
+        if word in ("-R", "--repo") and index + 1 < len(words):
+            repository, skip = [word, words[index + 1]], True
         elif word.startswith("--repo="):
-            command.append(word)
+            repository = [word]
         elif word in ("-b", "--body", "-F", "--body-file", "-t", "--subject", "-A", "--author-email",
                       "--match-head-commit"):
             skip = True
-        elif not word.startswith("-") and len(command) == 3:
-            command.append(word)
-    raw = run(cwd, *command, "--json", "baseRefName,url", timeout=8)
+        elif index >= after and not word.startswith("-") and not selector:
+            selector = [word]
+    if not repository and assigned.get("GH_REPO"):
+        repository = ["-R", assigned["GH_REPO"]]
+    raw = run(cwd, "gh", "pr", "view", *selector, *repository, "--json", "baseRefName,url", timeout=8)
     try:
         data = json.loads(raw) if raw else None
     except ValueError:
