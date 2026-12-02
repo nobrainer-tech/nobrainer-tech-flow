@@ -12,7 +12,7 @@ import sys
 import time
 import urllib.request
 
-from decision_config import read
+from decision_config import default_config, read
 
 
 def finite(value, low, high):
@@ -228,7 +228,8 @@ def main():
             print(json.dumps({"error": "PROVIDER_UNAVAILABLE"}))
             return 2
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=Path(".nobrainer/flow.json"))
+    parser.add_argument("--config", type=Path, default=None,
+                        help="default: <main checkout>/.nobrainer/flow.json")
     parser.add_argument("--request", type=Path, help="JSON array of requests; otherwise stdin")
     parser.add_argument("--approved-data", action="store_true", help="Only with existing approval for this data and provider")
     parser.add_argument("--key-stdin", action="store_true",
@@ -248,7 +249,7 @@ def main():
         if not isinstance(data, list) or len(data) > 100:
             raise ValueError("batch")
         call = functools.partial(invoke, key=key)
-        print(json.dumps(evaluate(data, read(args.config), args.approved_data, call), ensure_ascii=False))
+        print(json.dumps(evaluate(data, read(args.config or default_config()), args.approved_data, call), ensure_ascii=False))
         return 0
     except (OSError, ValueError, TypeError):
         print(json.dumps({"status": "CORE_FALLBACK", "reason": "INVALID_INPUT"}))

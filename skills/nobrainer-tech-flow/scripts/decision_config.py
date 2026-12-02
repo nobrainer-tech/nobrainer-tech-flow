@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 
 
@@ -38,37 +39,84 @@ def validate(value):
     return value
 
 
+def _flow_config():
+    """The sibling v2 helper; decision_config alone still reads and writes a v1 file."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import flow_config
+    except ImportError:
+        return None
+    return flow_config
+
+
+def default_config():
+    flow = _flow_config()
+    return flow.config_path(Path.cwd()) if flow else Path(".nobrainer/flow.json")
+
+
+def _profile(decisions):
+    return {"schema_version": 1, **decisions}
+
+
 def read(path):
+    """The decisions profile from a v1 or v2 file; never writes."""
     if not path.exists():
         return {"status": "DEFAULT_CORE", "configured": False, "config": dict(DEFAULT)}
     try:
-        value = validate(json.loads(path.read_text(encoding="utf-8")))
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(document, dict) and document.get("schema_version") == 2:
+            flow = _flow_config()
+            if flow is None:
+                raise ValueError("schema version 2 needs flow_config.py")
+            flow.validate(document)
+            if document["decisions"] is None:
+                # Configured project, but the decisions question was never answered.
+                return {"status": "DEFAULT_CORE", "configured": False, "config": dict(DEFAULT)}
+            return {"status": "CONFIGURED", "configured": True, "config": validate(_profile(document["decisions"]))}
+        value = validate(document)
         return {"status": "CONFIGURED", "configured": True, "config": value}
     except (OSError, ValueError, TypeError):
         return {"status": "INVALID_CONFIG_CORE_FALLBACK", "configured": True, "config": dict(DEFAULT)}
 
 
-def configure(path, provider, mode, model, timeout, calls):
-    value = validate({"schema_version": 1, "provider": provider, "mode": mode,
-                      "model": model, "timeout_seconds": timeout, "max_calls_per_run": calls})
+def _write(path, text):
     if path.is_symlink():
         raise ValueError("Refusing to replace a symlink configuration")
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".flow-config-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(value, stream, indent=2)
-            stream.write("\n")
+            stream.write(text)
         os.replace(temporary, path)
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
+
+
+def configure(path, provider, mode, model, timeout, calls):
+    """Record the decisions profile atomically; a v1 file is upgraded to v2 on the way."""
+    value = validate({"schema_version": 1, "provider": provider, "mode": mode,
+                      "model": model, "timeout_seconds": timeout, "max_calls_per_run": calls})
+    flow = _flow_config()
+    if flow is None:
+        _write(path, json.dumps(value, indent=2) + "\n")
+        return read(path)
+    status, document = flow.load(path)
+    if status == "INVALID":
+        raise ValueError("Existing configuration is invalid; left unchanged")
+    if status == "V1":
+        document = flow.migrate(document)
+        flow.backup_v1(path)
+    document = dict(document) if document is not None else json.loads(json.dumps(flow.DEFAULT))
+    document["decisions"] = {key: value[key] for key in flow.DECISION_KEYS}
+    _write(path, flow.dump(flow.validate(document)))
     return read(path)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", type=Path, default=Path(".nobrainer/flow.json"))
+    parser.add_argument("--config", type=Path, default=None,
+                        help="default: <main checkout>/.nobrainer/flow.json, shared by every worktree")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("show")
     setup = sub.add_parser("setup")
@@ -80,11 +128,11 @@ def main():
     setter.add_argument("--timeout", type=int, default=10)
     setter.add_argument("--max-calls", type=int, default=0)
     args = parser.parse_args()
+    args.config = args.config or default_config()
     try:
         if args.command == "setup":
             result = read(args.config)
             if not result["configured"]:
-                import sys
                 choice = "core"
                 if not args.non_interactive and sys.stdin.isatty():
                     choice = input("Optional decisions: enter core (default), jev (remote), or laya (local): ").strip().lower() or "core"

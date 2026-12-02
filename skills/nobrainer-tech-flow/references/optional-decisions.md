@@ -8,8 +8,9 @@ Do not route ordinary coding or exact lookups through a classifier.
 
 During explicit first setup only, offer core (recommended when unsure), Jev
 remote or Laya local. Reuse an existing explicit preference without asking.
-Store it in project `.nobrainer/flow.json`. A decline is an explicit core/off
-configuration. In unattended setup choose core/off. If writing is unavailable,
+Store it in the `decisions` field of the project's `.nobrainer/flow.json` (schema v2,
+see [config](config.md)); `null` there means the question is still open. A decline is
+an explicit core/off configuration. In unattended setup choose core/off. If writing is unavailable,
 record the choice in the existing project tracker; do not repeatedly prompt.
 Ordinary tasks never wait on optional setup. A later owner request or config
 edit changes the choice; upgrades do not reset it.

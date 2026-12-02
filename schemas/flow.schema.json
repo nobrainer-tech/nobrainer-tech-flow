@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nobrainer-tech/nobrainer-tech-flow/schemas/flow.schema.json",
+  "title": "NoBrainer.Tech Flow project configuration, version 2",
+  "description": "The file .nobrainer/flow.json in the main checkout. It stays out of Git through .git/info/exclude. skills/nobrainer-tech-flow/scripts/flow_config.py is the reference validator; this schema documents the same rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "init", "project", "wiki", "tracker", "pr", "context", "workers", "decisions", "consents"],
+  "properties": {
+    "schema_version": {"const": 2},
+    "init": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": {"enum": ["pending", "ready", "deferred"], "description": "pending: setup has not run; ready: saved and read back; deferred: the user postponed it."}
+      }
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "base_branch"],
+      "properties": {
+        "id": {"type": ["string", "null"], "maxLength": 400, "description": "Stable project identity used by the consent store; null derives it from the origin URL."},
+        "base_branch": {"type": ["string", "null"], "maxLength": 400, "description": "null means the repository's default branch."}
+      }
+    },
+    "wiki": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "state", "okf_version", "tidy"],
+      "properties": {
+        "path": {"type": ["string", "null"], "maxLength": 400},
+        "state": {"enum": ["pending", "connected", "declined"]},
+        "okf_version": {"type": "string"},
+        "tidy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "interval_hours"],
+          "properties": {
+            "mode": {"enum": ["off", "audit", "mechanical"], "description": "mechanical also needs the wiki_write consent."},
+            "interval_hours": {"type": "integer", "minimum": 1, "maximum": 720}
+          }
+        }
+      }
+    },
+    "tracker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "priorities"],
+      "properties": {
+        "mode": {"enum": ["files", "issues", "off"], "description": "files: .nobrainer/tasks/ in the main checkout, never in Git; issues: needs the issues consent; off: the conversation only."},
+        "priorities": {"type": "boolean", "description": "true only with mode issues and the priorities consent."}
+      }
+    },
+    "pr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["open", "auto_merge"],
+      "properties": {
+        "open": {"enum": ["ask", "allowed", "off"]},
+        "auto_merge": {"type": "boolean", "description": "A wish only; merging also needs the auto_merge consent, DoD on the current head, green CI, required reviews and resolved threads."}
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["compact_after_task_tokens", "safety_window_tokens"],
+      "properties": {
+        "compact_after_task_tokens": {"type": ["integer", "null"], "minimum": 100000, "maximum": 1000000, "description": "null follows the host policy."},
+        "safety_window_tokens": {"type": ["integer", "null"], "minimum": 100000, "maximum": 1000000, "description": "null follows the host policy; set by the launcher, never by the agent mid-run."}
+      }
+    },
+    "workers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["series", "max_parallel"],
+      "properties": {
+        "series": {"enum": ["reuse", "new"]},
+        "max_parallel": {"type": "integer", "minimum": 1, "maximum": 16}
+      }
+    },
+    "decisions": {
+      "description": "Optional decision profile; null until the user answers once.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider", "mode", "model", "timeout_seconds", "max_calls_per_run"],
+          "properties": {
+            "provider": {"enum": ["core", "jev", "laya"]},
+            "mode": {"enum": ["off", "shadow"]},
+            "model": {"type": ["string", "null"]},
+            "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 120},
+            "max_calls_per_run": {"type": "integer", "minimum": 0, "maximum": 100}
+          }
+        }
+      ]
+    },
+    "consents": {
+      "type": "object",
+      "maxProperties": 0,
+      "description": "Always empty. Consent records live in the user's consent store outside the repository (scripts/consent_store.py)."
+    }
+  }
+}
