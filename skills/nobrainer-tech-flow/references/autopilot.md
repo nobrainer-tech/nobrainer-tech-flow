@@ -3,7 +3,9 @@
 Read when the owner asks for autopilot, execution of an approved plan, or work
 through the whole outcome. This is the active agent's execution loop, not a
 separate skill or a promise of an unattended process. Keep the host-selected
-MAIN model, effort and existing authorization.
+MAIN model, effort and existing authorization. When the work source is the issue
+queue, also follow [issue autopilot](issue-autopilot.md); standing PR and issue review
+runs as [routines](routines.md).
 
 ## Bind the finish line
 

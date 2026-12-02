@@ -1,0 +1,71 @@
+# Issue-queue autopilot
+
+Read when the project's tracker is `issues` or `files` and the user asks Flow to work
+through the queue on its own ("autopilot", "work the issues"). The work source is the
+queue instead of one approved plan; the [approved-plan loop](autopilot.md) still owns
+how each item is executed and checked.
+
+## Start record
+
+Before the first item, write these answers to the tracker (one comment or one task
+file). They are the run's contract; without them the run does not start.
+
+```text
+DONE: each item's DoD passes on its PR's head commit (flow_dod.py)
+SELF-CHECK: <the project's test and lint commands>
+MAY TOUCH: <repository, branches matching <prefix>/*, the tracker>
+CAPS: max_turns <n per item>, budget <amount per run>, 3 failed rounds per item
+MERGE: off | on with the auto_merge consent recorded for <repo> and <base>
+HUMAN DECISIONS: money, secrets, publishing, messages to people, legal, production
+REPORTS GO TO: <issue comments | task files>, one notification per gate
+```
+
+The caps are hard limits. Set turn and budget caps in the launcher when the host
+offers them (for example a maximum-turns or maximum-budget flag); a cap that only
+lives in this text is a wish.
+
+## Loop
+
+1. **Pick.** `flow_queue.py next --claim-label in-progress` returns one item
+   (priority, then oldest; blocked, needs-decision, `in-progress`, `ready-to-merge` and
+   claimed items skipped) and labels it, so other runners see the claim. The label is
+   not a lock: run one autopilot per repository at a time. An item that already has a PR is resumed on that PR's branch, never started
+   again. An item without a DoD gets one proposed first (see [routines](routines.md))
+   and waits until the DoD is in the issue body.
+2. **Branch.** Fetch, then create a worktree from fresh `origin/<base>` under
+   `.claude/worktrees/<item>`. Push only to this branch; never to the base branch.
+3. **Work.** Implement through Build; run the self-check; record evidence with
+   `flow_evidence.py record`.
+4. **PR.** When `pr.open` allows it, open one PR that names the item (`Fixes #N`), with
+   Testing, Risk and How to revert.
+5. **Wait.** CI and bot review run as background jobs without a model; the session
+   wakes on their result instead of polling.
+6. **Fix.** Address review findings, reply on each thread, rerun checks. Stop after
+   3 failed rounds on the same check: mark the item `blocked` with the evidence and
+   move on.
+7. **DoD.** `flow_dod.py check` on the PR head. `PASS` is required for done.
+8. **Merge only with consent.** With `pr.auto_merge` true **and** the `auto_merge`
+   consent recorded for this repository and base branch, merge after DoD `PASS`,
+   green CI, the required reviews and zero unresolved threads. Otherwise leave the PR
+   ready, label the item `ready-to-merge` (task file: `STATUS: IN_REVIEW`) so the queue
+   skips it, remove `in-progress`, and say so on the item. An agent's approval never
+   counts as a human review.
+9. **Close the loop.** Close the item with the evidence (or leave it for the merge to
+   close), remove the claim label, prune this item's merged worktree
+   (`flow_worktrees.py prune --apply` keeps any worktree a process still uses), compact
+   at this task boundary, then pick the next item.
+
+## At a gate, notify once and move on
+
+When an item needs a human decision (money, a secret, publishing, a message to
+people, a legal or production call), prepare everything allowed, write one
+recommendation on the item, send one notification through the channel the user
+chose, label the item `needs-decision`, release its claim and take the next item.
+Never wait idle for an answer and never ask twice for the same gate.
+
+## Stop
+
+Stop the run when the queue is empty, a cap is reached, the same failure repeats
+across items, or the user says stop. End with the result template from
+[delivery](delivery.md#operations-who-does-the-work): items done with evidence, items
+waiting for a decision, items blocked, and the cost if known.
