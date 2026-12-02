@@ -1,0 +1,40 @@
+# Task close and temporary files — 2026-12-02
+
+The question: in tracker mode `files`, does closing a task archive its file and delete
+the temporary paths registered when the task made them, exactly those paths, for good
+(never a trash folder), and never anything unregistered or unsafe?
+
+What changed:
+
+- `nobrainer-tech-flow` `scripts/flow_tasks.py`: `new --title T [--dod ...] [--temp
+  PATH]` creates `.nobrainer/tasks/<id>.md` (a queue item for `flow_queue.py`);
+  `register <id> PATH...` records more temporary paths in `<id>.temp.json`;
+  `close <id> [--dry-run]` deletes the recorded paths, moves the task file to
+  `tasks/archive/` with `STATUS: DONE` and `CLOSED:`, and reads both back.
+- Registration refuses, and close keeps with the reason, a path that is a filesystem
+  root, the home folder, the repository or a folder above it, Git metadata, Flow state
+  outside `.nobrainer/tmp/`, a path holding tracked files, or a checkout with
+  uncommitted work. A symbolic link is removed, never followed.
+- `references/tools.md`, `references/worktrees.md` (Repository hygiene),
+  `references/config.md`.
+
+## Method
+
+`tests/test_flow_tasks.py` runs against a temporary repository:
+
+- a new task is a queue item with a DoD; `close --dry-run` changes nothing; `close`
+  deletes the registered scratch folder and a path under `.nobrainer/tmp/`, keeps an
+  unregistered folder and the repository's files, archives the task and takes it out
+  of the queue;
+- the repository, its parent, home, `.git`, `.nobrainer`, a tracked file and `/` cannot
+  be registered, and a refused `new` leaves no task file;
+- a link is removed while its target stays; a checkout that gained uncommitted work
+  after registration is kept; a path already gone is reported;
+- an unknown id exits 4 and a path-like id exits 2.
+
+## Results
+
+TASK_CLOSE_RESULT: PASS (deterministic, 4 tests)
+
+Not checked here: a real agent session that registers its temporary paths and closes
+its task through this helper.

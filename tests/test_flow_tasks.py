@@ -1,0 +1,111 @@
+"""Task files in tracker mode `files`: create, register temporary paths, close and archive."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / "skills" / "nobrainer-tech-flow" / "scripts"
+TASKS = SCRIPTS / "flow_tasks.py"
+sys.path.insert(0, str(SCRIPTS))
+
+import flow_queue  # noqa: E402
+import flow_tasks  # noqa: E402
+
+IDENTITY = ("-c", "user.name=t", "-c", "user.email=t@example.invalid")
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(cwd), *IDENTITY, *args], check=True, capture_output=True,
+                          text=True).stdout
+
+
+class TaskCloseTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(os.path.realpath(self.tmp.name))
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        git(self.repo, "init", "-q", "-b", "main")
+        (self.repo / "app.py").write_text("print(1)\n", encoding="utf-8")
+        git(self.repo, "add", "app.py")
+        git(self.repo, "commit", "-q", "-m", "init")
+        self.scratch = self.root / "scratch"
+        (self.scratch / "db").mkdir(parents=True)
+        (self.scratch / "db" / "data.bin").write_text("x", encoding="utf-8")
+
+    def run_tasks(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(TASKS), "--cwd", str(self.repo), *args], capture_output=True,
+                              text=True, check=False)
+
+    def test_new_task_is_a_queue_item_and_close_deletes_only_registered_paths(self) -> None:
+        unregistered = self.root / "keep-me"
+        unregistered.mkdir()
+        task_id = flow_tasks.new(self.repo, "Add login", "P1", ["tests pass `$ true`"], [str(self.scratch)])
+        folder = self.repo / ".nobrainer" / "tasks"
+        items = flow_queue.from_files(folder)
+        self.assertEqual([task_id], [item["id"] for item in items])
+        self.assertTrue(items[0]["has_dod"])
+        extra = self.repo / ".nobrainer" / "tmp" / "render"
+        extra.mkdir(parents=True)
+        flow_tasks.register(self.repo, task_id, [str(extra)])
+        preview = self.run_tasks("close", task_id, "--dry-run")
+        self.assertIn(f"WOULD_DELETE: {self.scratch}", preview.stdout)
+        self.assertTrue(self.scratch.exists())
+        done = self.run_tasks("close", task_id)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn(f"DELETED: {self.scratch}", done.stdout)
+        self.assertFalse(self.scratch.exists())
+        self.assertFalse(extra.exists())
+        self.assertTrue(unregistered.exists())
+        archived = folder / "archive" / f"{task_id}.md"
+        self.assertIn("STATUS: DONE", archived.read_text(encoding="utf-8"))
+        self.assertIn("CLOSED: ", archived.read_text(encoding="utf-8"))
+        self.assertFalse((folder / f"{task_id}.md").exists())
+        self.assertEqual([], flow_queue.from_files(folder))
+        self.assertTrue((self.repo / "app.py").exists())
+        self.assertEqual("", git(self.repo, "status", "--porcelain", "--untracked-files=no"))
+
+    def test_protected_paths_cannot_be_registered(self) -> None:
+        task_id = flow_tasks.new(self.repo, "Guarded", "P2", [], [])
+        for path in (self.repo, self.repo.parent, Path.home(), self.repo / ".git", self.repo / ".nobrainer",
+                     self.repo / "app.py", Path("/")):
+            with self.subTest(path=path):
+                with self.assertRaises(flow_tasks.TaskError):
+                    flow_tasks.register(self.repo, task_id, [str(path)])
+        refused = self.run_tasks("new", "--title", "Bad", "--temp", str(self.repo))
+        self.assertEqual(2, refused.returncode)
+        self.assertEqual(1, len(list((self.repo / ".nobrainer" / "tasks").glob("*.md"))))
+
+    def test_close_keeps_a_path_that_became_unsafe_and_never_follows_links(self) -> None:
+        task_id = flow_tasks.new(self.repo, "Links", "P2", [], [])
+        target = self.root / "real-data"
+        target.mkdir()
+        (target / "keep.txt").write_text("keep", encoding="utf-8")
+        link = self.root / "link-to-data"
+        link.symlink_to(target)
+        checkout = self.root / "work-copy"
+        git(self.root, "init", "-q", str(checkout))
+        flow_tasks.register(self.repo, task_id, [str(link), str(checkout), str(self.root / "never-made")])
+        (checkout / "draft.txt").write_text("unsaved", encoding="utf-8")
+        done = self.run_tasks("close", task_id)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertFalse(os.path.lexists(link))
+        self.assertTrue((target / "keep.txt").exists())
+        self.assertIn("KEEP: " + str(checkout), done.stdout)
+        self.assertTrue((checkout / "draft.txt").exists())
+        self.assertIn("ALREADY_GONE", done.stdout)
+
+    def test_unknown_task_and_bad_ids_change_nothing(self) -> None:
+        self.assertEqual(4, self.run_tasks("close", "missing").returncode)
+        self.assertEqual(2, self.run_tasks("close", "../escape").returncode)
+
+
+if __name__ == "__main__":
+    unittest.main()
