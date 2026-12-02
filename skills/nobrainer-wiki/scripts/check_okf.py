@@ -29,23 +29,27 @@ LOG_HEADING = re.compile(r"^## (\d{4}-\d{2}-\d{2})\s*$")
 SKIP_DIRS = {".git", ".obsidian", "node_modules", ".okf", ".trash"}
 
 
-FENCE = re.compile(r"^\s{0,3}(```|~~~)")
+FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})(.*)$")
 
 
 def outside_fences(lines: list[str]) -> list[bool]:
-    """For each line, False when it is a fence line or inside a fenced code block."""
+    """For each line, False when it is a fence line or inside a fenced code block.
+
+    A block closes only on a fence of the same character that is at least as long as
+    the opening one and carries no info string (CommonMark)."""
     flags, fence = [], None
     for line in lines:
         match = FENCE.match(line)
-        if fence is None and match:
-            fence = match.group(1)
-            flags.append(False)
-        elif fence is not None:
-            flags.append(False)
-            if line.strip().startswith(fence):
-                fence = None
-        else:
-            flags.append(True)
+        if fence is None:
+            if match:
+                fence = match.group(1)
+                flags.append(False)
+            else:
+                flags.append(True)
+            continue
+        flags.append(False)
+        if match and match.group(1)[0] == fence[0] and len(match.group(1)) >= len(fence) and not match.group(2).strip():
+            fence = None
     return flags
 
 

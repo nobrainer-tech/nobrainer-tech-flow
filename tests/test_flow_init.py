@@ -179,6 +179,21 @@ class TidyTests(InitCase):
         self.assertTrue(result["okf_conformant"], result["conformance"])
         self.assertIn("- Authorization: old\n+ Authorization: new", (self.wiki / "log.md").read_text(encoding="utf-8"))
 
+    def test_longer_fences_and_fenced_headings_are_respected(self) -> None:
+        from datetime import date as _date  # noqa: PLC0415
+
+        today = _date.today().isoformat()
+        log = ("# Log\n\n````markdown\n```\n- old\n+ new\n```\n## " + today + "\n````\n\n"
+               "## 2026-11-20\n- **Creation**: one.\n")
+        (self.wiki / "log.md").write_text(log, encoding="utf-8")
+        wiki_tidy.run(self.wiki, "mechanical")
+        text = (self.wiki / "log.md").read_text(encoding="utf-8")
+        self.assertIn("```\n- old\n+ new\n```", text)  # inside the four-backtick block
+        self.assertIn("* **Creation**: one.", text)  # the real entry was fixed
+        inner = text.index("````markdown")
+        tidy = text.index("* **Tidy**")
+        self.assertFalse(inner < tidy < text.index("````\n", inner + 5))  # not inside the example
+
     def test_wiki_write_consent_is_bound_to_the_wiki(self) -> None:
         import consent_store  # noqa: PLC0415
 

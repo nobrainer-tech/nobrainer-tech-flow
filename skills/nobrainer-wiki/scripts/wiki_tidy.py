@@ -119,11 +119,13 @@ def add_log_entry(root: Path, text: str) -> None:
         return
     today = f"## {date.today().isoformat()}"
     lines = log.read_text(encoding="utf-8").splitlines()
+    plain = check_okf.outside_fences(lines)  # a heading inside a code example is not a heading
     entry = f"* **Tidy**: {text}"
-    if today in lines:
-        lines.insert(lines.index(today) + 1, entry)
+    heading = next((i for i, line in enumerate(lines) if plain[i] and line.strip() == today), None)
+    if heading is not None:
+        lines.insert(heading + 1, entry)
     else:
-        first = next((i for i, line in enumerate(lines) if line.startswith("## ")), len(lines))
+        first = next((i for i, line in enumerate(lines) if plain[i] and line.startswith("## ")), len(lines))
         lines[first:first] = [today, entry, ""]
     write_atomic(log, "\n".join(lines) + "\n")
 
