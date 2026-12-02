@@ -36,7 +36,7 @@ TEST_GATES = {
     "consent-denial": ["tests.test_flow_config.ConsentTests", "tests.test_flow_tools.GateTests"],
     "tools": ["tests.test_flow_tools"],
     "scheduler-dedupe": ["tests.test_flow_init.TidyTests", "tests.test_flow_tools.QueueTests",
-                         "tests.test_flow_routines.SetupTests"],
+                         "tests.test_flow_routines.SetupTests", "tests.test_routine_review_fixes.NoOverwriteTests"],
     "clean-install": ["tests.test_companions", "tests.test_can_do_wiring"],
 }
 

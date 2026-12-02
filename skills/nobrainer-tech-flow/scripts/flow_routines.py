@@ -13,7 +13,8 @@ consent for this repository, and reads every write back. Targets:
 - `cron`: a crontab line for any other tool: the deterministic checks only.
 
 One routine per repository and kind, whatever the target: an existing one (a workflow
-or crontab line carrying `flow-routine: <kind>`) is reused, never doubled.
+or crontab line carrying `flow-routine: <kind>`, or any file already at the workflow's
+path) is kept, never doubled or replaced.
 Exit codes: 0 done, 2 error or failed readback, 3 consent missing.
 """
 
@@ -66,11 +67,10 @@ def existing(repo: Path, project: str) -> list[dict]:
     found = []
     folder = repo / ".github" / "workflows"
     for path in sorted(folder.glob("*.y*ml")) if folder.is_dir() else ():
-        head = path.read_text(encoding="utf-8", errors="replace").splitlines()[:3]
+        text = path.read_text(encoding="utf-8", errors="replace")
         for kind in templates.KINDS:
-            if any(f"{templates.MARKER} {kind}" in line for line in head):
-                found.append({"kind": kind, "target": "github", "location": str(path),
-                              "content": path.read_text(encoding="utf-8")})
+            if f"{templates.MARKER} {kind}" in text or path == templates.workflow_path(repo, kind):
+                found.append({"kind": kind, "target": "github", "location": str(path), "content": text})
     for line in read_crontab():
         for kind in templates.KINDS:
             if line.rstrip().endswith(f"{templates.MARKER} {kind} {project}"):
@@ -79,11 +79,16 @@ def existing(repo: Path, project: str) -> list[dict]:
     return found
 
 
+def comments_allowed(project: str) -> bool:
+    """A workflow may comment only when the `issues` consent is recorded at install."""
+    return consent_store.check(project, "issues", project)[0]
+
+
 def desired(kind: str, target: str, agent: str, repo: Path, project: str) -> tuple[str, str]:
     """(location, content) of the routine to install."""
     if target == "github":
         path = templates.workflow_path(repo, kind)
-        return str(path), templates.workflow(kind, flow_version(), agent)
+        return str(path), templates.workflow(kind, flow_version(), agent, comments_allowed(project))
     log = flow_config.state_dir(repo) / "routines" / f"{kind}.log"
     runner_agent = target if target in ("claude-code", "codex") else "none"
     return "crontab", templates.cron_line(kind, project, repo, runner_agent, HERE / "routine_run.py", log)
@@ -97,7 +102,8 @@ def plan(cwd: Path, target: str, kinds: list[str], agent: str) -> dict:
     have = existing(repo, project)  # every target: one routine per repository and kind
     entries = []
     for kind in kinds:
-        entry = {"kind": kind, "target": target, "notes": templates.describe(target, agent)}
+        entry = {"kind": kind, "target": target,
+                 "notes": templates.describe(target, agent, target == "github" and comments_allowed(project))}
         if kind == "issue-review" and tracker != "issues":
             entry.update(state="SKIPPED", reason=f"tracker.mode is {tracker}; issue review needs issues")
         elif target == "github" and not project.startswith("github.com/"):
@@ -128,6 +134,9 @@ def apply(result: dict) -> list[str]:
     for entry in new:
         if entry["location"] != "crontab":
             path = Path(entry["location"])
+            if path.exists():  # appeared since the plan: never replaced
+                entry.update(state="EXISTS_DIFFERENT", reason="the file appeared after the plan; kept as it is")
+                continue
             path.parent.mkdir(parents=True, exist_ok=True)
             flow_config.write_atomic(path, entry["content"])
     if cron:
@@ -136,6 +145,8 @@ def apply(result: dict) -> list[str]:
     problems = []
     current = read_crontab() if cron else []
     for entry in new:
+        if entry["state"] != "NEW":
+            continue
         if entry["location"] == "crontab":
             ok = entry["content"] in current
         else:

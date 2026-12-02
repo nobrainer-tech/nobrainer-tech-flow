@@ -44,9 +44,17 @@ the binary, `--max-budget-usd`, `--permission-mode auto`), `codex exec --help` 0
 (`--sandbox workspace-write`, `-c`; the binary carries
 `sandbox_workspace_write.network_access`). Neither CLI has a scheduler subcommand.
 
+Bot review of the first push found three gaps, each with a failing test first
+(`tests/test_routine_review_fixes.py`, 5 tests): a workflow already at the path without
+the marker in its first lines was overwritten; `--comment` posted without the `issues`
+consent; `--issue N` read a list capped at 200 issues. Now the file is kept
+(`EXISTS_DIFFERENT`), comments need the consent (a workflow comments only when it was
+recorded at install, otherwise it asks for read permission only), and a named issue is
+read directly.
+
 ## Results
 
-ROUTINES_SETUP_RESULT: PASS (deterministic, 9 tests, fake gh, crontab and claude)
+ROUTINES_SETUP_RESULT: PASS (deterministic, 14 tests, fake gh, crontab and claude)
 
 Not checked here: the workflow running on GitHub, a real crontab firing, and a real
 Claude Code or Codex routine run. Those stay `NOT_VERIFIED` until a recorded run.
