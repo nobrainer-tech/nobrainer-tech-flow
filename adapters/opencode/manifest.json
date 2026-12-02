@@ -1,0 +1,11 @@
+{
+  "tool": "opencode",
+  "evidence": "REPOSITORY_CHECKED",
+  "skills": "package skills registration (.opencode/plugins)",
+  "bootstrap": "plugin",
+  "hooks": [],
+  "scheduler": "UNKNOWN; run wiki_tidy.py due/run from cron or at session start",
+  "compaction": "UNKNOWN",
+  "background": "UNKNOWN",
+  "notes": "Bootstrap is prefixed once to the first user message; not verified in a live session."
+}

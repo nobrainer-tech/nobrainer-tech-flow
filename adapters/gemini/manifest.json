@@ -1,0 +1,11 @@
+{
+  "tool": "gemini",
+  "evidence": "REPOSITORY_CHECKED",
+  "skills": "gemini-extension.json",
+  "bootstrap": "context-file",
+  "hooks": [],
+  "scheduler": "UNKNOWN",
+  "compaction": "UNKNOWN",
+  "background": "UNKNOWN",
+  "notes": "Extension-owned context file; global instructions are not changed."
+}

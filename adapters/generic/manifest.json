@@ -1,0 +1,11 @@
+{
+  "tool": "generic",
+  "evidence": "SOURCE_VALIDATED",
+  "skills": "copy or link skills/<name>/ into the tool's skills folder",
+  "bootstrap": "none",
+  "hooks": [],
+  "scheduler": "cron or launchd running wiki_tidy.py due/run and the routine prompts",
+  "compaction": null,
+  "background": null,
+  "notes": "Gets the portable Markdown only. Rules that need a hook stay as written rules there."
+}

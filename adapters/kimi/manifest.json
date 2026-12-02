@@ -1,0 +1,11 @@
+{
+  "tool": "kimi",
+  "evidence": "REPOSITORY_CHECKED",
+  "skills": ".kimi-plugin manifest",
+  "bootstrap": "plugin",
+  "hooks": [],
+  "scheduler": "UNKNOWN",
+  "compaction": "UNKNOWN",
+  "background": "UNKNOWN",
+  "notes": "A hidden subagent is not proof of visible cross-session transport."
+}

@@ -1,0 +1,14 @@
+{
+  "tool": "claude-code",
+  "evidence": "RUNTIME_VERIFIED_EXPLICIT",
+  "skills": "plugin from this repository's marketplace, or scripts/install.py --client claude (~/.claude/skills)",
+  "bootstrap": "hook",
+  "hooks": [
+    "SessionStart bootstrap (hooks/claude-hooks.json)",
+    "opt-in guards: pre-tool (commit guard, consent gate), pre-edit, stop, session (re-inject after compaction), wiki-tidy (scripts/install_guards.py)"
+  ],
+  "scheduler": "desktop scheduled task or cloud routine for review routines; the 48-hour wiki tidy runs from the startup hook",
+  "compaction": "autoCompactWindow setting, --autocompact at launch, CLAUDE_CODE_AUTO_COMPACT_WINDOW; /autocompact is a user command",
+  "background": "Bash run_in_background, claude --bg, Monitor",
+  "notes": "See README.md in this folder. Model and effort guidance is a dated snapshot."
+}

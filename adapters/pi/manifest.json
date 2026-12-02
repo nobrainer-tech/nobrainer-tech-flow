@@ -1,0 +1,11 @@
+{
+  "tool": "pi",
+  "evidence": "CLIENT_LOADED",
+  "skills": "package resources (package.json pi.skills)",
+  "bootstrap": "plugin",
+  "hooks": [],
+  "scheduler": "UNKNOWN; cron with wiki_tidy.py",
+  "compaction": "UNKNOWN",
+  "background": "UNKNOWN",
+  "notes": "Resource loader 0.87.1 loaded the skills; no session verified."
+}

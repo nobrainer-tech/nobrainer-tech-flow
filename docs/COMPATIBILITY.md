@@ -105,6 +105,25 @@ Consult the current release record for new probes. There is deliberately no blan
 badge: an unknown harness gets portable skill folders, then needs its own
 discovery/bootstrap proof before promotion.
 
+### Per-tool adapter folders (2026-12-02)
+
+Each tool now has `adapters/<tool>/manifest.json` naming how it loads skills, runs
+hooks, schedules work and sets its context window; `tests/test_adapter_manifests.py`
+checks that no manifest claims a level above the row in the table above. The new
+Flow helpers (config v2, consent store, queue, DoD, worktree pruning, evidence, OKF
+check, init, 48-hour wiki tidy) are Python standard-library scripts:
+
+| Capability | Claude Code | Codex | OpenCode, Pi, Cursor, Gemini, Kimi, Copilot | Generic |
+|---|---|---|---|---|
+| Scripts run from the skill folder | `REPOSITORY_CHECKED` | `REPOSITORY_CHECKED` | `REPOSITORY_CHECKED` | `REPOSITORY_CHECKED` |
+| Guards: commit guard, consent gate, compaction re-inject, wiki tidy at startup | `REPOSITORY_CHECKED` (opt-in hooks, `install_guards.py`) | `NOT_SUPPORTED`: no hook entry | `NOT_SUPPORTED` | `NOT_SUPPORTED` |
+| Context-window setting | documented knobs, see `adapters/claude-code/context-and-compaction.md` | `UNKNOWN` | `UNKNOWN` | none |
+| Scheduler for review routines | desktop task or cloud routine, `NOT_VERIFIED` here | automations, `NOT_VERIFIED` | `UNKNOWN` | cron or launchd |
+| can-do loaded beside Flow in a clean session | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_VERIFIED` |
+
+Where a tool has no hooks, the same rules stay as written rules in the skills and the
+scripts are run by the agent; nothing here claims that a client enforces them.
+
 ## Distribution channels
 
 `DISTRIBUTED` means the release can be installed from a public channel and that install

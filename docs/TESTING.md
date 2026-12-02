@@ -206,6 +206,12 @@ paid runs; they are planned outside this repository and are not approved or run.
 
 ## Release gate
 
+`scripts/check_release_gates.py` runs the deterministic release gates in one command
+(see [releasing](RELEASING.md), step 0). The clean-client behaviour gate needs a
+recorded run: a fresh session with Flow and can-do installed, a small task that hits a
+precedence conflict, an init and a consent denial, and the line
+`CLEAN_CLIENT_BEHAVIOUR: PASS` with the client version in the record.
+
 A releasable commit requires:
 
 - all deterministic checks green on the exact commit;
