@@ -12,12 +12,13 @@ review.
   net, at an odd minute rather than on the hour.
 - One routine per repository and kind, whatever the tool. Before creating one, list
   the existing scheduled tasks of every tool the user runs and reuse a matching one.
-- The queue lock and claims in `.nobrainer/queue/` protect one checkout only. When a
-  repository has more than one runner (two machines, or a local and a cloud routine),
-  every run claims on the issue with `flow_queue.py next --claim-label in-progress`, and
-  the PR routine edits a branch only when its issue carries no other run's
-  `in-progress` label. Otherwise run one routine per repository, either local or
-  cloud, never both. A routine in the cloud sees only committed files and the
+- Run one runner per repository at a time. The queue lock and claims in
+  `.nobrainer/queue/` serialize runs inside one checkout only, and the `in-progress`
+  label (`flow_queue.py next --claim-label in-progress`) is a visible hint, not a lock:
+  two checkouts that pick at the same moment can still take the same issue. So a
+  repository gets either a local routine or a cloud routine, never both, and two
+  machines never run the same routine for it. Where more than one runner is
+  unavoidable, start them from one scheduler that runs them one after another. A routine in the cloud sees only committed files and the
   tracker: keep what it needs in the issue, not in `.nobrainer/`.
 - Protect the base branch with a rule the routine cannot bypass. A routine pushes only
   to its own branches.

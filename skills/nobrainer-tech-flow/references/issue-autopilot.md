@@ -28,8 +28,8 @@ lives in this text is a wish.
 
 1. **Pick.** `flow_queue.py next --claim-label in-progress` returns one item
    (priority, then oldest; blocked, needs-decision, `in-progress`, `ready-to-merge` and
-   claimed items skipped) and labels it, so other checkouts and cloud runs skip it
-   too. An item that already has a PR is resumed on that PR's branch, never started
+   claimed items skipped) and labels it, so other runners see the claim. The label is
+   not a lock: run one autopilot per repository at a time. An item that already has a PR is resumed on that PR's branch, never started
    again. An item without a DoD gets one proposed first (see [routines](routines.md))
    and waits until the DoD is in the issue body.
 2. **Branch.** Fetch, then create a worktree from fresh `origin/<base>` under

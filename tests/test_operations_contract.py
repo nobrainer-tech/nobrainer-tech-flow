@@ -44,6 +44,7 @@ class OperationsContractTests(unittest.TestCase):
         routines = text(REFS / "routines.md")
         for rule in ("Prefer an event", "One routine per repository and kind", "flow_dod.py check",
                      "<!-- flow-dod-proposal -->", "Never post a second proposal", "never both",
+                     "Run one runner per repository at a time", "not a lock",
                      "flow_worktrees.py prune", "Never merge without the `auto_merge` consent",
                      "sees only committed files"):
             self.assertIn(rule, routines)
