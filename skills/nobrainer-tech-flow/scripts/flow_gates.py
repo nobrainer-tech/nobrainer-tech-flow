@@ -97,10 +97,15 @@ def _push_to_base(part: str, cwd: str | None, base: str) -> bool:
     if words[:1] != ["git"] or "push" not in words:
         return False
     rest = [w for w in words[words.index("push") + 1:] if not w.startswith("-")]
+    current = (_run(cwd, "git", "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
     if len(rest) >= 2:
-        return any(ref.split(":")[-1].removeprefix("refs/heads/").lstrip("+") == base for ref in rest[1:])
-    current = _run(cwd, "git", "rev-parse", "--abbrev-ref", "HEAD")
-    return bool(current) and current.strip() == base
+        destinations = []
+        for ref in rest[1:]:
+            destination = ref.lstrip("+").split(":")[-1].removeprefix("refs/heads/")
+            # HEAD (or @) as the destination means the current branch.
+            destinations.append(current if destination in ("HEAD", "@") else destination)
+        return base in destinations
+    return current == base
 
 
 def repo_of(command_part: str, cwd: str | None) -> str | None:
@@ -109,6 +114,11 @@ def repo_of(command_part: str, cwd: str | None) -> str | None:
         words = shlex.split(command_part)
     except ValueError:
         words = command_part.split()
+    if words[:3] == ["gh", "repo", "delete"] or (len(words) > 3 and words[0] == "gh" and "repo" in words
+                                                   and words[words.index("repo") + 1:words.index("repo") + 2] == ["delete"]):
+        named = [w for w in words[words.index("delete") + 1:] if not w.startswith("-")]
+        if named:  # gh repo delete <owner/name> names its target positionally
+            return named[0].lower().removesuffix(".git").split("github.com/")[-1]
     for index, word in enumerate(words):
         if word in ("-R", "--repo") and index + 1 < len(words):
             return words[index + 1].lower().removesuffix(".git").split("github.com/")[-1]

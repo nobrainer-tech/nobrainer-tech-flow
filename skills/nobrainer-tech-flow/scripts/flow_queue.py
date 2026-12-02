@@ -7,7 +7,7 @@ files in `.nobrainer/tasks/` when it is `files`. Order: priority (labels P0-P3 o
 labelled or marked blocked, needs-decision or wontfix, items another runner claimed in
 the last `--claim-hours`, and items without a DoD (listed as "write DoD first"). The
 picked item is claimed under a lock in `.nobrainer/queue/`, so two runners never take
-the same item. `release N` drops a claim. The lock and claims are local to one checkout: when several
+the same item. `release N [--claim-label in-progress]` drops a claim, and the label with it. The lock and claims are local to one checkout: when several
 checkouts or cloud runs share a queue, pass `--claim-label in-progress` so the claim also
 lives on the issue, where every run sees it. Items labelled `in-progress` or
 `ready-to-merge` (files: `STATUS: IN_REVIEW`) are skipped. Exit 0 with one item, 4 when
@@ -136,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
                      "checkouts and cloud runs skip it; needs the issues consent")
     release = sub.add_parser("release")
     release.add_argument("id")
+    release.add_argument("--claim-label", help="also remove this label from the issue")
     args = parser.parse_args(argv)
     folder = state_dir(args.cwd) / "queue"
     try:
@@ -144,6 +145,12 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "release":
                 claims.pop(args.id, None)
                 write_atomic(folder / "claims.json", json.dumps(claims) + "\n")
+                if args.claim_label:
+                    removed = subprocess.run(["gh", "issue", "edit", args.id, "--remove-label", args.claim_label],
+                                             cwd=args.cwd, capture_output=True, text=True, check=False)
+                    if removed.returncode != 0:
+                        print(f"CLAIM_LABEL_NOT_REMOVED: {removed.stderr.strip()[:200]}", file=sys.stderr)
+                        return 2
                 print(f"RELEASED: {args.id}")
                 return 0
             source = args.source

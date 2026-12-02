@@ -180,6 +180,17 @@ class QueueTests(RepoCase):
                    "--issues-json", str(self.issues_file(issues)))
         self.assertEqual(4, done.returncode)
 
+    def test_release_removes_the_shared_label(self) -> None:
+        calls = []
+
+        def fake_run(argv, **kwargs):
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        with mock.patch.object(flow_queue.subprocess, "run", side_effect=fake_run):
+            self.assertEqual(0, flow_queue.main(["--cwd", str(self.repo), "release", "9", "--claim-label", "in-progress"]))
+        self.assertIn(["gh", "issue", "edit", "9", "--remove-label", "in-progress"], calls)
+
     def test_broken_queue_reports_nothing_ready(self) -> None:
         path = self.issues_file([self.ISSUES[2], self.ISSUES[3]])
         done = run(SCRIPTS / "flow_queue.py", "--cwd", str(self.repo), "next", "--source", "issues",
@@ -305,6 +316,17 @@ class GateTests(RepoCase):
                             "yes, push main to origin", "user")
         self.assertIsNone(flow_gates.consent_gate("git push origin main", str(self.repo)))
         self.assertIn("CONSENT_SCOPE_CHANGED", flow_gates.consent_gate("git push other main", str(self.repo)))
+
+    def test_positional_delete_targets_and_head_refspecs_are_resolved(self) -> None:
+        self.configure_v2()
+        project = consent_store.project_identity(self.repo)
+        here = flow_gates.repo_of("gh pr list", str(self.repo))
+        consent_store.grant(project, "delete", "allow", here, None, "user-message", "yes, you may delete here", "user")
+        self.assertIsNone(flow_gates.consent_gate(f"gh repo delete {here} --yes", str(self.repo)))
+        self.assertIn("CONSENT_SCOPE_CHANGED", flow_gates.consent_gate("gh repo delete owner/other --yes", str(self.repo)))
+        # On main, HEAD as the destination is main: needs push_base.
+        self.assertIn("push_base", flow_gates.consent_gate("git push origin HEAD", str(self.repo)))
+        self.assertIn("push_base", flow_gates.consent_gate("git push origin HEAD:main", str(self.repo)))
 
     def test_consent_is_checked_against_the_commands_own_repository(self) -> None:
         self.configure_v2()
