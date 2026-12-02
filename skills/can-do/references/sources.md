@@ -67,6 +67,13 @@ them. Section numbers refer to the shared `SKILL.md` body.
 | 16. Communication | Fable/Mythos writing blocks and official Fable tone guidance | Deliver a self-contained answer in the user's language. Retain useful clarity while removing rigid word-count, punctuation and code-reference limits. |
 | Final completion check | [Autonomy][autonomy] and full-scope delivery | Before ending, execute any remaining requested, authorized step; otherwise state the exact unfinished scope and real dependency. |
 
+Authored additions, 2026-12-02 (second set): ask workers for verifiable
+specifics (section 11); treat an old caution as conditional on its reason
+(section 14); progress lines while a person follows, no private terms in
+reports, and no invitation to stop while work remains (section 16). They came
+from a review of agent instruction files against current vendor prompting
+guidance and use original wording; no third-party text was copied.
+
 Core operational ranges in the assembled snapshots: Fable lines 15-155,
 Mythos lines 27-129, and Opus lines 13-121. The Fable/Opus material following
 `Session context` contains publisher-supplied environment and user material;
