@@ -176,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
         rest = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
         final, env, note = command(result, rest, dict(os.environ))
         print(f"FLOW_LAUNCH: {note}", file=sys.stderr)
-        return subprocess.run(final, env=env, check=False).returncode
+        return subprocess.run(final, env=env, cwd=args.cwd, check=False).returncode  # in the project whose config set it
     except LaunchError as exc:
         print(f"LAUNCH_NOT_SET: {exc}", file=sys.stderr)
         return 2

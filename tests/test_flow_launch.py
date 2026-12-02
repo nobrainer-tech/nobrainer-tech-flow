@@ -22,6 +22,7 @@ import flow_launch  # noqa: E402
 FAKE_CLI = """#!/bin/sh
 printf 'ARGS:%s\\n' "$*"
 printf 'WINDOW:%s\\n' "${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-unset}"
+printf 'CWD:%s\\n' "$(pwd -P)"
 """
 
 
@@ -108,6 +109,14 @@ class LaunchWindowTests(unittest.TestCase):
                    env={**self.env, "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "300000"})
         self.assertIn("WINDOW:300000", kept.stdout)
         self.assertIn("kept CLAUDE_CODE_AUTO_COMPACT_WINDOW", kept.stderr)
+
+    def test_run_starts_the_tool_in_the_project_it_read_the_config_from(self) -> None:
+        fake = self.fake_cli("claude")
+        elsewhere = self.root / "elsewhere"
+        elsewhere.mkdir()
+        done = subprocess.run([sys.executable, str(LAUNCH), "--cwd", str(self.root), "run", "--", str(fake)],
+                              capture_output=True, text=True, env=self.env, cwd=elsewhere, check=False)
+        self.assertIn(f"CWD:{os.path.realpath(self.root)}", done.stdout)
 
     def test_run_inserts_the_codex_override_after_the_program(self) -> None:
         fake = self.fake_cli("codex")
