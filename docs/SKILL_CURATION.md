@@ -56,6 +56,28 @@ admission or eval record here; its proof is the lock hash and the reviewed upstr
 |---|---|---|
 | `can-do` | [github.com/nobrainer-tech/can-do](https://github.com/nobrainer-tech/can-do), `SKILL.md` and `references/sources.md` only | Owner request, 2026-12-01: every Flow install also gets the can-do operating guide and it updates when Flow updates. It is a companion because it is a general operating guide with its own repository and release cycle, not a Flow lifecycle boundary. |
 
+### Who owns what: can-do and Flow
+
+Decision, 2026-12-02 (owner-approved spec for this change): **can-do wins on
+behaviour, beneath the user's and the host's instructions.**
+
+| Layer | Owner | Examples |
+|---|---|---|
+| 1 | The user's instructions and the host's rules | System prompt, permissions, project `AGENTS.md`/`CLAUDE.md`, an explicit request |
+| 2 | `can-do` (working behaviour) | Reading the request, judgment, resolving uncertainty, using authority, recovery, verification, communication |
+| 3 | Flow modules (procedure) | Stages, gates, tracker and config, evidence records, handoff block, scripts and hooks |
+
+- Flow references can-do where both say the same thing and keeps only its procedural
+  contracts (stage names, status codes, report formats, numbered budgets that its
+  scripts and tests check). Where a Flow line restates behaviour, can-do's wording wins.
+- Flow keeps a short fallback for the moments can-do is absent (a user's own install
+  that is skipped, a client that loads only one skill), so behaviour never depends on
+  can-do being present. The wording in Flow says "when can-do is installed".
+- can-do grows only by additions upstream. Tool mechanics (hooks, settings,
+  compaction knobs) live in Flow adapters, never in can-do.
+- A foreign `can-do` that a client already lists is used as is. Flow never loads two
+  copies and never overwrites the user's.
+
 Update it in a branch, review the upstream diff, then commit the result:
 
 ```sh

@@ -1,5 +1,8 @@
 # Default communication
 
+When `can-do` is installed, it owns reply language and report shape for the user;
+this page adds the agent-to-agent contract and the format rules Flow needs.
+
 State the task or result, decisive evidence and conditions that change the next
 action. Small messages need no extra skill call, report form or stage announcement.
 Use Writing for material prose, not every short reply.
