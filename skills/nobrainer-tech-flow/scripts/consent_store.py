@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -101,6 +102,14 @@ def revoke(project: str, scope: str) -> bool:
     return True
 
 
+def same_target(recorded: str, given: str) -> bool:
+    """Repository names (owner/name) compare without case; filesystem paths exactly."""
+    path_like = re.compile(r"^(?:[/~.]|[A-Za-z]:[\\/])")
+    if path_like.match(recorded) or path_like.match(given):
+        return recorded == given
+    return recorded.lower() == given.lower()
+
+
 def check(project: str, scope: str, target: str | None = None, base_branch: str | None = None) -> tuple[bool, str]:
     """(allowed, reason). Missing, denied or out-of-scope records deny."""
     try:
@@ -115,7 +124,7 @@ def check(project: str, scope: str, target: str | None = None, base_branch: str 
         return False, f"CONSENT_WITHOUT_USER_EVIDENCE: {scope}"
     if not target:
         return False, f"CONSENT_TARGET_REQUIRED: {scope} is bound to one target; pass it"
-    if str(record.get("target", "")).lower() != target.lower():
+    if not same_target(str(record.get("target", "")), target):
         return False, f"CONSENT_SCOPE_CHANGED: {scope} was given for {record.get('target')}"
     if scope in BRANCH_SCOPES:
         if not base_branch or not record.get("base_branch"):

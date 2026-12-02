@@ -225,6 +225,13 @@ class ConsentTests(unittest.TestCase):
         self.assertEqual("CONSENT_TARGET_REQUIRED",
                          consent_store.check(self.project, "auto_merge", base_branch="main")[1].split(":")[0])
 
+    def test_paths_compare_exactly_and_repositories_without_case(self) -> None:
+        self.grant(scope="wiki_write", target="/wiki/Approved", base_branch=None)
+        self.assertTrue(consent_store.check(self.project, "wiki_write", "/wiki/Approved")[0])
+        self.assertFalse(consent_store.check(self.project, "wiki_write", "/wiki/approved")[0])
+        self.grant(scope="issues", target="Example/Shop", base_branch=None)
+        self.assertTrue(consent_store.check(self.project, "issues", "example/shop")[0])
+
     def test_scope_change_denial_and_revoke(self) -> None:
         self.grant()
         allowed, reason = consent_store.check(self.project, "auto_merge", "example/other")
