@@ -45,7 +45,8 @@ def load(name: str, path: Path):
 
 SKILLS_MODULE = load("install_skills_for_shell_tests", ROOT / "scripts" / "install_skills.py")
 PERSONALIZATION_MODULE = load("personalization_for_shell_tests", PERSONALIZATION)
-SKILLS = sorted(SKILLS_MODULE.CURATED_SKILLS)
+# Every skill a setup links: the 18 modules and the companions (scripts/companions.json).
+SKILLS = sorted(SKILLS_MODULE.INSTALLED_SKILLS)
 
 DEFAULT_BLOCK = PERSONALIZATION_MODULE.build_block(None, True, False, None)
 # The block an earlier version wrote: the same, with one sentence worded differently.
@@ -243,7 +244,8 @@ class ShellInstallerTests(unittest.TestCase):
             return set(match.group(1).split())
 
         legacy = {old for old, new in SKILLS_MODULE.LEGACY_TO_CANONICAL.items() if old != new}
-        self.assertEqual(set(SKILLS), names("SKILLS"))
+        self.assertEqual(set(SKILLS_MODULE.CURATED_SKILLS), names("SKILLS"))
+        self.assertEqual(set(SKILLS_MODULE.COMPANION_SKILLS), names("COMPANIONS"))
         self.assertEqual(legacy | set(SKILLS_MODULE.UNMAPPED_LEGACY), names("LEGACY"))
         self.assertEqual(set(SKILLS_MODULE.RETIRED_LEGACY), names("RETIRED"))
 
@@ -2309,7 +2311,7 @@ class ShellInstallerTests(unittest.TestCase):
 
                 preview = run("--undo")
                 self.assertEqual(0, preview.returncode, preview.stdout + preview.stderr)
-                self.assertIn("unlink 18 skills", preview.stdout)
+                self.assertIn(f"unlink {len(SKILLS)} skills", preview.stdout)
                 undone = run("--undo", "--apply")
                 self.assertEqual(0, undone.returncode, undone.stdout + undone.stderr)
                 self.assertFalse(skills.exists())

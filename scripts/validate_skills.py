@@ -94,6 +94,11 @@ LEGACY = {
 }
 
 ACTIVE = set(SUITE)
+# Companion skills ship beside the modules but come byte-exact from an upstream repo,
+# pinned in scripts/companions.json. They keep the portable checks (name equals the
+# directory, frontmatter with only name and description) and must match their lock
+# hashes; the module-only rules (nb-* alias, "Use when" wording) do not apply to them.
+COMPANIONS = set(json.loads((ROOT / "scripts" / "companions.json").read_text(encoding="utf-8"))["companions"])
 
 PUBLIC_FORBIDDEN = (
     "/Users/",
@@ -345,10 +350,18 @@ def validate(suite_only: bool) -> list[str]:
         return errors
 
     active_names = {path.parent.name for path in active_skill_files()}
-    if active_names != ACTIVE:
-        missing = sorted(ACTIVE - active_names)
-        extra = sorted(active_names - ACTIVE)
+    if active_names != ACTIVE | COMPANIONS:
+        missing = sorted((ACTIVE | COMPANIONS) - active_names)
+        extra = sorted(active_names - ACTIVE - COMPANIONS)
         errors.append(f"active inventory mismatch: missing={missing}, extra={extra}")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from sync_companions import check as check_companions, load_lock
+
+    errors.extend(f"companion {problem}" for problem in check_companions(load_lock()))
+    for name in sorted(COMPANIONS):
+        path = SKILLS / name / "SKILL.md"
+        if path.is_file() and set(parse_frontmatter(path)[0]) != PORTABLE_FRONTMATTER:
+            errors.append(f"{path.relative_to(ROOT)}: companion frontmatter must contain only name and description")
 
     for name, alias in SUITE.items():
         path = SKILLS / name / "SKILL.md"

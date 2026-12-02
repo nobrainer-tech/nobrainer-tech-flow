@@ -63,7 +63,10 @@ class NpmDistributionTests(unittest.TestCase):
         result = self.install("--apply")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         skills = self.home / ".agents/skills"
-        self.assertEqual(18, len(list(skills.glob("*/SKILL.md"))))
+        # 18 modules and the can-do companion, byte for byte as pinned.
+        self.assertEqual(19, len(list(skills.glob("*/SKILL.md"))))
+        for relative in ("can-do/SKILL.md", "can-do/references/sources.md"):
+            self.assertEqual((ROOT / "skills" / relative).read_bytes(), (skills / relative).read_bytes())
         # The release is kept beside ~/.nobrainer-tech-flow, where a Git clone may live, not in it.
         retained = (self.home / ".nobrainer-tech-flow-npm" / self.version()).resolve()
         self.assertEqual(retained / "skills" / "nobrainer-tech-flow", (skills / "nobrainer-tech-flow").resolve())
@@ -169,7 +172,9 @@ class NpmDistributionTests(unittest.TestCase):
             self.assertFalse(any(p.startswith("docs/evals/") or p.endswith((".zip", ".tgz", ".tar", ".gz")) for p in archive.namelist()))
             self.assertNotIn("hooks", json.loads(archive.read(".claude-plugin/plugin.json")))
             skills = [name for name in archive.namelist() if name.startswith("skills/") and name.endswith("/SKILL.md")]
-            self.assertEqual(18, len(skills))
+            self.assertEqual(19, len(skills))
+            self.assertIn("skills/can-do/SKILL.md", skills)
+            self.assertIn("skills/can-do/references/sources.md", archive.namelist())
             for name in skills:
                 self.assertEqual((ROOT / name).read_bytes(), archive.read(name))
             manifest = json.loads(archive.read("plugin.json"))
