@@ -13,8 +13,10 @@ What changed:
   `tasks/archive/` with `STATUS: DONE` and `CLOSED:`, and reads both back.
 - Registration refuses, and close keeps with the reason, a path that is a filesystem
   root, the home folder, the repository or a folder above it, Git metadata, Flow state
-  outside `.nobrainer/tmp/`, a path holding tracked files, or a checkout with
-  uncommitted work. A symbolic link is removed, never followed.
+  outside `.nobrainer/tmp/`, a path holding tracked files, or a folder holding a Git
+  checkout (at any depth) with uncommitted work or commits no remote has. A symbolic
+  link is removed, never followed; the folders above a path are resolved when it is
+  registered, and a path whose folders above now point elsewhere is kept.
 - `references/tools.md`, `references/worktrees.md` (Repository hygiene),
   `references/config.md`.
 
@@ -32,9 +34,14 @@ What changed:
   after registration is kept; a path already gone is reported;
 - an unknown id exits 4 and a path-like id exits 2.
 
+Bot review of the first push found two gaps, each reproduced by a failing test first:
+a checkout nested inside a registered folder was deleted with its uncommitted file, and
+a link in the folders above a registered path, retargeted before close, redirected the
+delete to another folder. Both are kept now.
+
 ## Results
 
-TASK_CLOSE_RESULT: PASS (deterministic, 4 tests)
+TASK_CLOSE_RESULT: PASS (deterministic, 6 tests)
 
 Not checked here: a real agent session that registers its temporary paths and closes
 its task through this helper.

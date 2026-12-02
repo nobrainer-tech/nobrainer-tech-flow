@@ -102,6 +102,31 @@ class TaskCloseTests(unittest.TestCase):
         self.assertTrue((checkout / "draft.txt").exists())
         self.assertIn("ALREADY_GONE", done.stdout)
 
+    def test_a_checkout_nested_in_a_registered_folder_keeps_the_folder(self) -> None:
+        task_id = flow_tasks.new(self.repo, "Nested", "P2", [], [str(self.scratch)])
+        nested = self.scratch / "deep" / "checkout"
+        git(self.root, "init", "-q", str(nested))
+        (nested / "draft.txt").write_text("unsaved", encoding="utf-8")
+        done = self.run_tasks("close", task_id)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("KEEP: " + str(self.scratch), done.stdout)
+        self.assertTrue((nested / "draft.txt").exists())
+
+    def test_a_folder_above_that_was_redirected_is_not_followed(self) -> None:
+        first, second = self.root / "a", self.root / "b"
+        for folder in (first, second):
+            (folder / "output").mkdir(parents=True)
+            (folder / "output" / "file.txt").write_text(folder.name, encoding="utf-8")
+        alias = self.root / "alias"
+        alias.symlink_to(first)
+        task_id = flow_tasks.new(self.repo, "Alias", "P2", [], [str(alias / "output")])
+        alias.unlink()
+        alias.symlink_to(second)
+        done = self.run_tasks("close", task_id)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertTrue((second / "output" / "file.txt").exists())
+        self.assertFalse((first / "output").exists())
+
     def test_unknown_task_and_bad_ids_change_nothing(self) -> None:
         self.assertEqual(4, self.run_tasks("close", "missing").returncode)
         self.assertEqual(2, self.run_tasks("close", "../escape").returncode)

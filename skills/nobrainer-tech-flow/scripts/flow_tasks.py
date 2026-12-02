@@ -78,12 +78,32 @@ def protected_reason(path: Path, cwd: Path) -> str | None:
                                 capture_output=True, text=True, check=False)
         if listed.stdout.strip():
             return "it holds files tracked by Git"
-    if target.is_dir() and not target.is_symlink() and (target / ".git").exists():
-        dirty = subprocess.run(["git", "-C", str(target), "status", "--porcelain"], capture_output=True, text=True,
-                               check=False)
-        if dirty.returncode != 0 or dirty.stdout.strip():
-            return "a Git checkout with uncommitted work"
+    if target.is_dir() and not target.is_symlink():
+        for folder, names, _ in os.walk(target):  # links are not followed
+            if ".git" in names or os.path.lexists(os.path.join(folder, ".git")):
+                names[:] = [name for name in names if name != ".git"]
+                work = unsaved_work(Path(folder))
+                if work:
+                    return f"{work} in {folder}"
     return None
+
+
+def unsaved_work(checkout: Path) -> str | None:
+    """Uncommitted changes, or commits no remote has (only when the checkout has a remote)."""
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(checkout), *args], capture_output=True, text=True, check=False)
+    status = git("status", "--porcelain")
+    if status.returncode != 0 or status.stdout.strip():
+        return "a Git checkout with uncommitted work"
+    if git("remote").stdout.strip() and git("log", "--branches", "--not", "--remotes", "--oneline").stdout.strip():
+        return "a Git checkout with commits no remote has"
+    return None
+
+
+def pinned(raw: str) -> str:
+    """PATH with the folders above it resolved, so a later link change cannot redirect it."""
+    target = os.path.abspath(Path(raw).expanduser())
+    return os.path.join(os.path.realpath(os.path.dirname(target)), os.path.basename(target))
 
 
 def read_registry(path: Path) -> dict:
@@ -101,7 +121,7 @@ def register(cwd: Path, task_id: str, paths: list[str]) -> list[str]:
         raise FileNotFoundError(task_id)
     registry = read_registry(registry_path)
     for raw in paths:
-        target = os.path.abspath(Path(raw).expanduser())
+        target = pinned(raw)
         reason = protected_reason(Path(target), cwd)
         if reason:
             raise TaskError(f"refusing to register {target}: {reason}")
@@ -151,6 +171,8 @@ def close(cwd: Path, task_id: str, dry_run: bool) -> dict:
             plan.append({"path": raw, "action": "ALREADY_GONE"})
             continue
         reason = protected_reason(target, cwd)
+        if not reason and pinned(raw) != raw:
+            reason = "a folder above it now points elsewhere than when it was registered"
         plan.append({"path": raw, "action": "KEEP", "reason": reason} if reason else {"path": raw, "action": "DELETE"})
     result = {"task": task_id, "paths": plan, "archived": None, "dry_run": dry_run}
     if dry_run:
