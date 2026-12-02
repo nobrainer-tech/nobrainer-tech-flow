@@ -91,13 +91,16 @@ def upstream_files(repository: str, ref: str, paths: list[str]) -> dict[str, str
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def ref_exists(ref: str) -> bool:
+    return subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+                          capture_output=True, text=True, check=False).returncode == 0
+
+
 def companion_additions(base_ref: str | None, baselines: dict[str, str] | None = None) -> tuple[str, str]:
     """FAIL on a removed line; NOT_RUN when a companion had nothing to compare with."""
     if base_ref is None:
         return "FAIL", "no previous release tag found; pass --base-ref <previous release>"
-    verified = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "--quiet", f"{base_ref}^{{commit}}"],
-                              capture_output=True, text=True, check=False)
-    if verified.returncode != 0:
+    if not ref_exists(base_ref):
         return "FAIL", f"base ref {base_ref!r} cannot be read; nothing was compared"
     problems, uncompared, compared = [], [], 0
     for name, entry in sync_companions.load_lock().items():

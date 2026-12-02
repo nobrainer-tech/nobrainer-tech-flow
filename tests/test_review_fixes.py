@@ -150,7 +150,8 @@ class ReleaseGateTests(unittest.TestCase):
         lock = sync_companions.load_lock()
         files = {f"{name}/{rel}": (ROOT / "skills" / name / rel).read_text(encoding="utf-8")
                  for name, entry in lock.items() for rel in entry["files"]}
-        with mock.patch.object(check_release_gates, "git_show", return_value=None):
+        with mock.patch.object(check_release_gates, "git_show", return_value=None), \
+                mock.patch.object(check_release_gates, "ref_exists", return_value=True):  # also without .git
             self.assertEqual("NOT_RUN", check_release_gates.companion_additions("HEAD")[0])
             same = {rel: files[f"can-do/{rel}"] for rel in lock["can-do"]["files"]}
             with mock.patch.object(check_release_gates, "upstream_files", return_value=same):
