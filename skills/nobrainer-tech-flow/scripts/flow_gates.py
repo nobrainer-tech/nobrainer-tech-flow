@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Deterministic gates that flow_guard.py's PreToolUse and SessionStart hooks call.
+
+- Commit guard: `git commit` is denied when the staged change adds a file under
+  `.nobrainer/`, a log file or an environment file, or adds a line that looks like a
+  credential. Already tracked files are the project's choice and pass.
+- Consent gate, only in a project with a v2 `.nobrainer/flow.json`: `gh pr merge` needs
+  the `auto_merge` consent, `gh issue create` needs `issues`, a push to the base branch
+  needs `push_base`, and deleting a remote branch, a repository or an unmerged local
+  branch needs `delete`. Consents come from the user's store (consent_store.py), never
+  from the repository.
+- Compaction state: one line with the branch, the commit, the tracker and the DoD
+  verdict for this commit, re-injected after compaction.
+
+Like flow_guard.py this reads command text: `sh -c`, variables or aliases can hide a
+command. Every function fails open (returns None) on input it cannot read.
+"""
+
+from __future__ import annotations
+
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+SEGMENT = re.compile(r"[;&|\n]")
+NEW_FILE_BLOCKED = (
+    (re.compile(r"(^|/)\.nobrainer/"), "Flow working state (.nobrainer/) stays out of Git"),
+    (re.compile(r"\.log$"), "log files stay out of Git"),
+    (re.compile(r"(^|/)\.env(\.(?!example$|sample$|template$)[^/]+)?$"), "environment files hold secrets"),
+)
+GATED = (
+    (re.compile(r"^gh\s+(?:-\S+\s+\S+\s+)*pr\s+merge\b"), "auto_merge"),
+    (re.compile(r"^gh\s+(?:-\S+\s+\S+\s+)*issue\s+create\b"), "issues"),
+    (re.compile(r"^gh\s+(?:-\S+\s+\S+\s+)*repo\s+delete\b"), "delete"),
+    (re.compile(r"^git\s+(?:-\S+\s+\S+\s+)*push\b.*(?:\s--delete\b|\s-d\b|\s:\S+)"), "delete"),
+    (re.compile(r"^git\s+(?:-\S+\s+\S+\s+)*branch\s+(?:.*\s)?-D\b"), "delete"),
+)
+
+
+def _run(cwd: str | None, *args: str) -> str | None:
+    try:
+        done = subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def segments(command: str) -> list[str]:
+    return [part.strip() for part in SEGMENT.split(command.replace("\\\n", " ")) if part.strip()]
+
+
+def commit_guard(command: str, cwd: str | None) -> str | None:
+    """A deny reason when a `git commit` would add blocked files or credentials."""
+    if not any(re.match(r"^git\s+(?:-\S+\s+\S+\s+)*commit\b", part) for part in segments(command)):
+        return None
+    added = _run(cwd, "git", "diff", "--cached", "--name-only", "--diff-filter=A")
+    if added is None:
+        return None
+    reasons = []
+    for name in added.splitlines():
+        for pattern, why in NEW_FILE_BLOCKED:
+            if pattern.search(name):
+                reasons.append(f"{name}: {why}")
+                break
+    diff = _run(cwd, "git", "diff", "--cached", "--unified=0", "--no-color") or ""
+    try:
+        from flow_guard import CREDENTIALS  # noqa: PLC0415 - one list of credential shapes
+    except ImportError:
+        CREDENTIALS = ()
+    for line in diff.splitlines():
+        if line.startswith("+") and not line.startswith("+++") and any(p.search(line) for p in CREDENTIALS):
+            reasons.append("a staged line looks like a credential")
+            break
+    if not reasons:
+        return None
+    return ("Flow commit guard: " + "; ".join(reasons[:5]) + ". Unstage it (git restore --staged <path>), "
+            "keep working state in .nobrainer/ and secrets in the credential store, then commit again.")
+
+
+def _base_branch(cwd: str | None, document: dict) -> str:
+    configured = document["project"]["base_branch"]
+    if configured:
+        return configured
+    head = _run(cwd, "git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    return head.strip().removeprefix("origin/") if head else "main"
+
+
+def _push_to_base(part: str, cwd: str | None, base: str) -> bool:
+    try:
+        words = shlex.split(part)
+    except ValueError:
+        return False
+    if words[:1] != ["git"] or "push" not in words:
+        return False
+    rest = [w for w in words[words.index("push") + 1:] if not w.startswith("-")]
+    if len(rest) >= 2:
+        return any(ref.split(":")[-1].removeprefix("refs/heads/").lstrip("+") == base for ref in rest[1:])
+    current = _run(cwd, "git", "rev-parse", "--abbrev-ref", "HEAD")
+    return bool(current) and current.strip() == base
+
+
+def consent_gate(command: str, cwd: str | None) -> str | None:
+    """A deny reason when a gated action lacks the user's recorded consent."""
+    try:
+        import consent_store  # noqa: PLC0415
+        from flow_config import config_path, load  # noqa: PLC0415
+    except ImportError:
+        return None
+    folder = Path(cwd) if cwd else Path.cwd()
+    status, document = load(config_path(folder))
+    if status != "V2":
+        return None  # Flow config v2 not set up here: the gate stays out of the way.
+    base = _base_branch(cwd, document)
+    needed = []
+    for part in segments(command):
+        for pattern, scope in GATED:
+            if pattern.search(part):
+                needed.append(scope)
+        if _push_to_base(part, cwd, base):
+            needed.append("push_base")
+    if not needed:
+        return None
+    project = consent_store.project_identity(folder)
+    for scope in dict.fromkeys(needed):
+        allowed, reason = consent_store.check(project, scope, base_branch=base if scope == "push_base" else None)
+        if not allowed:
+            return (f"Flow consent gate: {reason} for {project}. Ask the user once; if they agree, record "
+                    f"their words with consent_store.py grant --scope {scope} --target <repo> "
+                    "--evidence-source user-message --evidence-text '<their words>', then retry. "
+                    "Meanwhile continue other work.")
+    return None
+
+
+def compact_state(cwd: str | None) -> str | None:
+    """One safe line about the current task state, or None outside a v2 project."""
+    try:
+        from flow_config import config_path, load, state_dir  # noqa: PLC0415
+    except ImportError:
+        return None
+    folder = Path(cwd) if cwd else Path.cwd()
+    status, document = load(config_path(folder))
+    if status != "V2":
+        return None
+    safe = re.compile(r"^[A-Za-z0-9._/-]{1,120}$")
+    branch = (_run(cwd, "git", "rev-parse", "--abbrev-ref", "HEAD") or "?").strip()
+    branch = branch if safe.match(branch) else "(name not shown)"
+    head = (_run(cwd, "git", "rev-parse", "HEAD") or "").strip()
+    verdicts = []
+    dod = state_dir(folder) / "dod"
+    if head and dod.is_dir():
+        for path in sorted(dod.glob(f"*-{head}.json"))[:3]:
+            key = path.name[: -len(f"-{head}.json")]
+            try:
+                import json  # noqa: PLC0415
+
+                verdict = json.loads(path.read_text(encoding="utf-8")).get("verdict", "?")
+            except (OSError, ValueError):
+                continue
+            if safe.match(key) and safe.match(str(verdict)):
+                verdicts.append(f"{key} {verdict}")
+    return (f"Flow state: branch {branch} at {head[:12] or '?'}; tracker {document['tracker']['mode']}; "
+            f"DoD for this commit: {', '.join(verdicts) or 'none recorded'}. "
+            "Re-read the tracker entry before continuing.")

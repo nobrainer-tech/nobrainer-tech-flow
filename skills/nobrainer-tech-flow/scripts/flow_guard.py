@@ -7,6 +7,10 @@ shell command. By default it never denies. In strict mode (``NOBRAINER_GUARD_STR
 file in the project) a
 production deploy or publish is denied instead, with the route to approval: the owner
 runs the command, or strict mode is removed for the session.
+Before that check, ``pre-tool`` runs the deterministic gates in ``flow_gates.py``: it denies
+a ``git commit`` that adds Flow state, logs, environment files or credential-like lines,
+and, only in a project with a v2 ``.nobrainer/flow.json``, a merge, issue creation, push
+to the base branch or delete that lacks the user's recorded consent.
 ``pre-edit`` reads a PreToolUse payload for Edit, MultiEdit, Write or NotebookEdit and
 asks before an edit to a path listed in ``.nobrainer/protected-paths`` (one glob per
 line, ``#`` comments, relative to the project root) or to the guard's own files there,
@@ -17,7 +21,8 @@ network, no subprocess.
 edited files or ran commands ends without a proof line. All three fail open: input they
 cannot read is allowed, with a note on stderr.
 ``session`` reads a SessionStart payload and, when the project has active Flow goal
-files, tells the agent to re-read them. It prints only their paths and a known STATUS
+files, tells the agent to re-read them; after compaction in a v2 project it adds one
+line with the branch, commit, tracker and DoD verdicts for that commit. It prints only their paths and a known STATUS
 word, never other goal-file text, and prints nothing at all on any error.
 
 This is a seatbelt, not a security boundary. It reads the command text, so a
@@ -204,6 +209,9 @@ def pre_tool(payload: dict) -> dict | None:
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
     # A backslash line continuation is one command, so join it before splitting.
     command = command.replace("\\\n", " ")
+    gate = gate_reason(command, cwd)
+    if gate:
+        return decision("deny", gate)
     reasons, production = [], []
     for segment in SEPARATOR.split(command):
         if len(segment) > LONGEST_SEGMENT and RISKY_TOOL.search(segment):
@@ -227,6 +235,21 @@ def pre_tool(payload: dict) -> dict | None:
             f"mode for this session ({STRICT_ENV} unset, .nobrainer/{STRICT_FILE} deleted) and retries.",
         )
     return ask(reasons)
+
+
+def gate_reason(command: str, cwd: str | None) -> str | None:
+    """The commit guard and the consent gate from flow_gates.py; None when absent or unsure."""
+
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import flow_gates
+    except ImportError:
+        return None
+    try:
+        return flow_gates.commit_guard(command, cwd) or flow_gates.consent_gate(command, cwd)
+    except Exception as exc:  # a gate that cannot decide stays out of the way
+        note(f"gate skipped ({type(exc).__name__})")
+        return None
 
 
 def decision(kind: str, reason: str) -> dict:
@@ -565,8 +588,19 @@ def session(payload: dict) -> dict | None:
     with os.scandir(folder):
         pass
     goals = active_goals(project_root(folder))
+    state = None
+    if payload.get("source") == "compact":
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import flow_gates
+
+            state = flow_gates.compact_state(str(folder))
+        except Exception:
+            state = None
     if not goals:
-        return None
+        if state is None:
+            return None
+        return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": state}}
     lines = []
     for path, status in goals:
         name = shown_path(path, folder)
@@ -575,7 +609,7 @@ def session(payload: dict) -> dict | None:
         lines.append(f"- {name} (STATUS: {status})" if status in KNOWN_STATUSES else f"- {name} (STATUS not shown)")
     if len(goals) > len(lines):
         lines.append(f"- {len(goals) - len(lines)} more active goal file(s) not listed")
-    context = "\n".join((SESSION_INTRO, *lines))
+    context = "\n".join((SESSION_INTRO, *lines, *([state] if state else [])))
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
 
 

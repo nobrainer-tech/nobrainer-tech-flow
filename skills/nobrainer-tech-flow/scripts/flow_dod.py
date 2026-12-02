@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Check a Definition of Done (DoD) and keep the result keyed by the current commit.
+
+The DoD comes from a GitHub issue (`--issue N`, read with `gh`) or a local task file
+(`--file`). It is the list under a heading named DoD, Definition of Done, Done when or
+Acceptance, or after a `DoD:` line. An item is checkable when it holds a command in
+backticks that starts with `$ `, for example: - [ ] tests pass `$ python3 -m unittest`.
+
+Verdicts: PASS (every item has a command and each exits 0 on a clean tree), FAIL,
+NEEDS_MANUAL (commands pass but some items need a person), BLOCKED (no DoD: write one
+first), UNTRUSTED (issue text from someone without write access: commands not run),
+DIRTY_TREE (uncommitted changes: a pass would not describe a commit). A pass on an old
+commit counts for nothing: `status` reports STALE when HEAD moved.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from flow_config import _git, state_dir, write_atomic  # noqa: E402
+
+HEADING = re.compile(r"^\s{0,3}#{1,6}\s*(?:dod|definition of done|done when|acceptance)\b.*$", re.I)
+INLINE = re.compile(r"^\s*(?:\*\*)?(?:dod|definition of done|done when)(?:\*\*)?\s*:\s*(.*)$", re.I)
+ANY_HEADING = re.compile(r"^\s{0,3}#{1,6}\s")
+ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+)$")
+COMMAND = re.compile(r"`\$ ([^`]+)`")
+TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")
+
+
+def parse(text: str) -> list[dict]:
+    """The DoD items of TEXT: [{text, command}], command None for a manual item."""
+    items, inside = [], False
+    for line in text.splitlines():
+        inline = INLINE.match(line)
+        if HEADING.match(line) or inline:
+            inside = True
+            rest = inline.group(1).strip() if inline else ""
+            if rest:
+                command = COMMAND.search(rest)
+                items.append({"text": rest, "command": command.group(1).strip() if command else None})
+            continue
+        if inside and ANY_HEADING.match(line):
+            inside = False
+        if inside:
+            match = ITEM.match(line)
+            if match:
+                command = COMMAND.search(match.group(1))
+                items.append({"text": match.group(1).strip(), "command": command.group(1).strip() if command else None})
+    return items
+
+
+def issue_source(cwd: Path, number: int) -> tuple[str, bool]:
+    raw = subprocess.run(["gh", "api", f"repos/{{owner}}/{{repo}}/issues/{number}"], cwd=cwd,
+                         capture_output=True, text=True, check=False)
+    if raw.returncode != 0:
+        raise RuntimeError(raw.stderr.strip() or "gh api failed")
+    data = json.loads(raw.stdout)
+    return data.get("body") or "", data.get("author_association") in TRUSTED
+
+
+def result_path(cwd: Path, key: str, head: str) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", key)[:80]
+    return state_dir(cwd) / "dod" / f"{safe}-{head}.json"
+
+
+def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dirty: bool = False) -> dict:
+    head = _git(cwd, "rev-parse", "HEAD") or "no-commit"
+    items = parse(text)
+    result = {"key": key, "head": head, "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+              "items": items, "verdict": None}
+    dirty = bool(_git(cwd, "status", "--porcelain", "--untracked-files=no"))
+    if not items:
+        result["verdict"] = "BLOCKED"
+    elif not trusted and any(item["command"] for item in items):
+        result["verdict"] = "UNTRUSTED"
+    elif dirty and not allow_dirty:
+        result["verdict"] = "DIRTY_TREE"
+    else:
+        for item in items:
+            if item["command"] is None:
+                item["status"] = "MANUAL"
+                continue
+            try:
+                done = subprocess.run(item["command"], shell=True, cwd=cwd, timeout=timeout,
+                                      capture_output=True, text=True, check=False)
+                item["exit"] = done.returncode
+                item["tail"] = (done.stdout + done.stderr)[-400:]
+            except subprocess.TimeoutExpired:
+                item["exit"] = 124
+                item["tail"] = f"timed out after {timeout}s"
+            item["status"] = "PASS" if item["exit"] == 0 else "FAIL"
+        statuses = {item["status"] for item in items}
+        result["verdict"] = "FAIL" if "FAIL" in statuses else "NEEDS_MANUAL" if "MANUAL" in statuses else "PASS"
+    path = result_path(cwd, key, head)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(path, json.dumps(result, indent=2) + "\n")
+    return result
+
+
+def status(cwd: Path, key: str) -> str:
+    head = _git(cwd, "rev-parse", "HEAD") or "no-commit"
+    current = result_path(cwd, key, head)
+    if current.exists():
+        return json.loads(current.read_text(encoding="utf-8"))["verdict"]
+    folder = current.parent
+    prefix = current.name.rsplit("-", 1)[0] + "-"
+    return "STALE" if folder.exists() and any(p.name.startswith(prefix) for p in folder.iterdir()) else "NONE"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--cwd", type=Path, default=Path.cwd())
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("check", "parse", "status"):
+        cmd = sub.add_parser(name)
+        source = cmd.add_mutually_exclusive_group(required=True)
+        source.add_argument("--issue", type=int)
+        source.add_argument("--file", type=Path)
+        if name == "check":
+            cmd.add_argument("--timeout", type=int, default=900, help="seconds per command")
+            cmd.add_argument("--allow-dirty", action="store_true")
+    args = parser.parse_args(argv)
+    key = f"issue-{args.issue}" if args.issue else f"file-{args.file.stem}"
+    if args.command == "status":
+        verdict = status(args.cwd, key)
+        print(verdict)
+        return 0 if verdict == "PASS" else 1
+    try:
+        if args.issue:
+            text, trusted = issue_source(args.cwd, args.issue)
+        else:
+            text, trusted = args.file.read_text(encoding="utf-8"), True
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"DOD_SOURCE_UNREADABLE: {exc}", file=sys.stderr)
+        return 2
+    if args.command == "parse":
+        print(json.dumps(parse(text), indent=2))
+        return 0
+    result = check(args.cwd, key, text, trusted, args.timeout, args.allow_dirty)
+    for item in result["items"]:
+        print(f"{item.get('status', '-'):12} {item['text']}")
+    print(f"DOD_{result['verdict']}: {key} at {result['head'][:12]}")
+    if result["verdict"] == "BLOCKED":
+        print("Write the DoD first: a list under a 'DoD' heading, one checkable item per line.")
+    return 0 if result["verdict"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
