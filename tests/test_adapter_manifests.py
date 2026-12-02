@@ -71,6 +71,10 @@ class AdapterManifestTests(unittest.TestCase):
         self.assertTrue(all(re.match(r"https://", url) for url in re.findall(r"\| (https?://\S+)", sources)))
 
 
+HAS_GIT = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "--quiet", "HEAD"],
+                         capture_output=True, check=False).returncode == 0
+
+
 class ReleaseGateTests(unittest.TestCase):
     def test_additions_only_allows_moves_and_flags_removals(self) -> None:
         old = "# Title\n\nRule one.\nRule two.\n"
@@ -82,8 +86,10 @@ class ReleaseGateTests(unittest.TestCase):
     def test_an_unreadable_baseline_fails_instead_of_passing(self) -> None:
         self.assertEqual("FAIL", check_release_gates.companion_additions("this-ref-does-not-exist")[0])
         self.assertEqual("FAIL", check_release_gates.companion_additions(None)[0])
-        self.assertEqual("PASS", check_release_gates.companion_additions("HEAD")[0])
+        if HAS_GIT:  # an archive copy without .git has no HEAD to compare with
+            self.assertEqual("PASS", check_release_gates.companion_additions("HEAD")[0])
 
+    @unittest.skipUnless(HAS_GIT, "needs Git metadata: the additions gate compares with a commit")
     def test_gate_script_reports_each_gate(self) -> None:
         done = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_release_gates.py"), "--skip-tests",
                                "--base-ref", "HEAD"], capture_output=True, text=True, cwd=ROOT)
