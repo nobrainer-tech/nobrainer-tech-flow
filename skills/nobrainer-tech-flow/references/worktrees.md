@@ -155,3 +155,18 @@ No callback/monitor is installed by this helper. A host must invoke it after
 merge; otherwise Flow checks at the next active turn and reports that unattended
 cleanup is not armed. It never merges, pushes, deletes a branch, or prunes other
 worktrees.
+
+## Repository hygiene
+
+- One task, one worktree under `<repo>/.claude/worktrees/<name>` (or the tool's
+  equivalent), never beside the repository or in a temporary folder.
+- Start every task from a fresh `origin/<default>`: fetch, then branch. Before a pull
+  request and before a merge, bring in the fresh base and run the checks again. No
+  force-push to a shared branch.
+- Task files live in the main checkout's `.nobrainer/` and stay out of Git through
+  `.git/info/exclude` ([config](config.md)). The commit guard refuses to commit them.
+- Temporary files are deleted on the exact path recorded when they were made, never
+  moved to a trash folder. Keep only small evidence (logs, JSON, screenshots).
+- After a merge, `flow_worktrees.py prune --apply` removes the clean merged task
+  worktrees and their branches ([tools](tools.md)); a worktree with uncommitted or
+  unpushed work is only reported.

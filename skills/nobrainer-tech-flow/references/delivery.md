@@ -274,6 +274,66 @@ Measure progress by accepted outcomes and elapsed delivery, never by agent count
 or messages sent. Claims about speed, token use or quality require measured
 evidence; dispatch alone proves none of them.
 
+## Operations: who does the work
+
+Choose the first row that fits. The default is the main loop with no delegation.
+
+| Need | Use | Limits |
+|---|---|---|
+| Small step, back-and-forth, shared context | MAIN, no delegation | Default. |
+| Long output that will not be reused (wide search, full log, big read) | One foreground native worker, read-only | Returns a summary that names paths, line numbers and exact errors. |
+| Review with fresh eyes | A worker or routine without the author's context and without edit tools | Independence, not a smarter answer. |
+| A series of similar items (issues, articles, fixes in one area) | One standing worker for the whole series: send it each next item | A new worker only for truly independent parallel work, a clean context, or a full context. |
+| A command that only runs and waits (tests, build, CI, render, bot review) | A background job without a model | Zero model tokens while it runs; start it from MAIN, not from a short-lived worker. |
+| A whole task that can run unseen in its own checkout | A background session in its own worktree and branch | It never merges; it reports to the tracker. |
+| Work while the machine is off, or on an event | A scheduled routine | It sees only committed files and the issue; protect the base branch. |
+| Several agents that must talk to each other | Not now | Experimental team features stay off. |
+
+**One standing worker per series.** Continuing the same worker re-reads its earlier
+context cheaply while the host's prompt cache is warm; a new worker pays again for its
+brief and the context it rebuilds. The worker reports one status line per item. MAIN
+spot-checks: it opens the diff or reruns the DoD command; a summary is never proof.
+
+**Packets sized to the context.** A work packet must fit its inputs, execution and
+verification, with reserve for the answer, in one context. Split a larger task into
+packets along file or feature boundaries, never mid-change.
+
+**Compaction at a task boundary.** After a task closes (tracker updated, evidence
+recorded, no write in flight), compact with a focus line, or start fresh from the
+tracker when the next task is unrelated. Do not compact mid-edit. The context window
+itself is the host's or the launcher's setting; the agent never changes it mid-run.
+
+**Handoff = tracker link + `AGENTS.md`.** The receiver needs no chat history: the
+tracker entry holds goal, DoD, evidence, unfinished scope and the next action.
+
+**Three times becomes a script.** A step that ran the same way three times with the
+same inputs and outputs becomes a script or a hook ([tools](tools.md)); the model
+keeps the judgment.
+
+Brief template (one self-contained message; the worker sees no history):
+
+```text
+GOAL: <outcome, one sentence> | BUYER/USER EFFECT: <one line>
+REPO/CWD/BRANCH: <exact> | TRACKER: <issue URL or task file> | read first: AGENTS.md
+DONE WHEN (checkable): <commands that must pass, with expected output>
+MAY TOUCH: <paths/tools>; MUST NOT: <exact risky actions only>
+HUMAN DECISIONS (stop and report with one recommendation): <list>
+LIMITS: max turns <n>, budget <amount>, 3 failed rounds then stop
+LOAD: can-do (when installed)
+```
+
+Result template (the worker's last message; also written to the tracker; the
+skeleton comes from `flow_evidence.py report`):
+
+```text
+STATUS: done | blocked | failed | needs-decision
+WHAT/WHERE: <branch, PR, file paths>
+EVIDENCE: <command + result, tied to commit <sha>>
+NOT VERIFIED: <honest gaps>
+NEXT: <one action> | DECISION NEEDED: <one recommendation>
+COST: <tokens or amount, if known>
+```
+
 ## GDD: goal-driven delivery through milestones
 
 The [approved-plan autopilot loop](autopilot.md) owns select, execute, check,

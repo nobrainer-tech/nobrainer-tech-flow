@@ -93,6 +93,20 @@ override it.
 `task_complete` is not `RUNTIME_RELEASE`; require owned-worker readback where
 the host supports it.
 
+## Standing workers and task-boundary compaction
+
+- Run a series of similar or dependent items in one session or one standing worker;
+  send it each next item. Start a new worker only for independent parallel work, a
+  clean context (verbose reading, independent review) or a full context, and then
+  from a short written handoff.
+- Size each packet so inputs, execution and verification fit one context with
+  reserve. Compact or start fresh only at a task boundary: tracker updated, evidence
+  recorded, no write in flight. The window size is a launch setting, not a mid-run
+  action.
+- A handoff is the tracker link plus the project's `AGENTS.md`; the receiver must not
+  need the chat history. The brief and result templates are in Flow's
+  [delivery](../nobrainer-tech-flow/references/delivery.md#operations-who-does-the-work).
+
 ## Startup care
 
 Flow invokes [automatic start and observation](references/session-restart.md#automatic-start-and-observation)
