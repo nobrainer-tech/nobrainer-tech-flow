@@ -38,7 +38,7 @@ overwritten.
 |---|---|---|
 | `init.state` | `pending` | `ready` after setup saved and read back; `deferred` when the user postponed it. |
 | `project.id`, `project.base_branch` | `null` | `null` derives the identity from the origin URL and uses the default branch. |
-| `wiki.path`, `wiki.state` | `null`, `pending` | The wiki this project uses; `declined` is remembered. |
+| `wiki.path`, `wiki.state` | `null`, `pending` | The wiki this project uses (by default `~/wiki`, or beside the repository; see [init](init.md#wiki-place)); `declined` is remembered. |
 | `wiki.tidy.mode`, `interval_hours` | `audit`, `48` | `mechanical` fixes also need the `wiki_write` consent. |
 | `tracker.mode` | `files` | `files`: task files in `.nobrainer/tasks/`; `issues`: needs the `issues` consent; `off`: the conversation only. |
 | `tracker.priorities` | `false` | Priority labels; only with `issues`. |

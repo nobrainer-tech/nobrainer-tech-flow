@@ -54,8 +54,10 @@ class InitCase(unittest.TestCase):
         git(self.repo, "commit", "-q", "--allow-empty", "-m", "init")
         self.wiki = base / "wiki"
         write(self.wiki, GOOD_WIKI)
+        self.home = base / "home"
+        self.home.mkdir()
         self.env = mock.patch.dict(os.environ, {"NOBRAINER_CONSENT_DIR": str(base / "consents"),
-                                                "NOBRAINER_WIKI_ROOTS": ""})
+                                                "NOBRAINER_WIKI_ROOTS": "", "HOME": str(self.home)})
         self.env.start()
 
     def tearDown(self) -> None:
@@ -73,6 +75,8 @@ class ContractTests(InitCase):
             with self.subTest(question["id"]):
                 self.assertIn(question["default"], question["choices"])
                 self.assertIsNone((question["consent"] or {}).get(question["default"]))
+                if question["key"] is None:  # the wiki place decides a path, not a config value
+                    continue
                 key = question["key"].split(".")
                 node = flow_config.DEFAULT
                 for part in key:
@@ -121,7 +125,8 @@ class WikiDetectionTests(InitCase):
         explicit = Path(self.tmp.name) / "explicit"
         write(explicit, {"WIKI.md": "x"})
         sources = [c["source"] for c in flow_init.detect_wiki(self.repo, str(explicit))]
-        self.assertEqual(["user path", "project instructions (AGENTS.md)", "repository docs/wiki"], sources)
+        self.assertEqual(["user path", "project instructions (AGENTS.md)", "beside the repository", "home wiki",
+                          "inside the repository (docs/wiki)"], sources)
         flow_config.set_values(flow_config.config_path(self.repo), [f'wiki.path="{self.wiki}"'])
         sources = [c["source"] for c in flow_init.detect_wiki(self.repo)]
         self.assertEqual("saved wiki.path", sources[0])
@@ -135,7 +140,7 @@ class WikiDetectionTests(InitCase):
         self.assertEqual((self.repo / "knowledge").resolve(), Path(document["wiki"]["path"]))
 
     def test_missing_wiki_is_reported_not_invented(self) -> None:
-        self.assertEqual([], flow_init.detect_wiki(self.repo))
+        self.assertEqual([], [c for c in flow_init.detect_wiki(self.repo) if c["exists"]])
         saved = self.init("apply", "--defaults", "--yes")
         self.assertEqual(0, saved.returncode, saved.stderr)
         _, document = flow_config.load(flow_config.config_path(self.repo))

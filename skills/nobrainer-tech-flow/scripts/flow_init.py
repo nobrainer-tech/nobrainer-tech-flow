@@ -15,13 +15,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flow_config  # noqa: E402
+import flow_wiki  # noqa: E402
 
 # Each question: the config key, the safe default, the choices, the plain-language
 # consequence, and the consent the "on" answer needs. Chat and terminal read this list.
@@ -29,6 +28,9 @@ QUESTIONS = (
     {"id": "wiki", "key": "wiki.state", "default": "connected", "choices": ["connected", "declined"],
      "label": "Wiki", "says": "Read and update the project's knowledge wiki (found automatically).",
      "consent": None},
+    {"id": "wiki_location", "key": None, "default": "home", "choices": ["home", "beside", "custom"],
+     "label": "Wiki place", "says": "For a new wiki: home = one wiki for all your projects (~/wiki); beside = "
+     "next to this repository (<repo>-wiki); custom = a folder you name.", "consent": None},
     {"id": "tidy", "key": "wiki.tidy.mode", "default": "audit", "choices": ["off", "audit", "mechanical"],
      "label": "Wiki tidy", "says": "Every 48 hours: check the wiki; 'mechanical' also fixes list formats.",
      "consent": {"mechanical": "wiki_write"}},
@@ -50,36 +52,7 @@ QUESTIONS = (
 
 def detect_wiki(cwd: Path, explicit: str | None = None) -> list[dict]:
     """Wiki candidates in the detection order; the first existing one is the recommendation."""
-    candidates: list[tuple[str, Path]] = []
-    if explicit:
-        candidates.append(("user path", (cwd / Path(explicit).expanduser()).resolve()))
-    status, document = flow_config.load(flow_config.config_path(cwd))
-    if status == "V2" and document["wiki"]["path"]:
-        saved = Path(document["wiki"]["path"]).expanduser()
-        candidates.append(("saved wiki.path", (flow_config.main_checkout(cwd) / saved).resolve()))
-    checkout = flow_config.main_checkout(cwd)
-    for name in ("AGENTS.md", "CLAUDE.md"):
-        path = checkout / name
-        if path.is_file():
-            text = path.read_text(encoding="utf-8", errors="replace")
-            for match in re.finditer(r"`([^`\n]+?)/WIKI\.md`|Knowledge root: `([^`\n]+)`", text):
-                found = Path(match.group(1) or match.group(2)).expanduser()
-                candidates.append((f"project instructions ({name})", (checkout / found).resolve()))
-    for relative in ("", "docs/wiki", "wiki"):
-        folder = checkout / relative if relative else checkout
-        if (folder / "WIKI.md").is_file() or (relative and (folder / "index.md").is_file()):
-            candidates.append((f"repository {relative or 'root'}", folder))
-    for root in filter(None, os.environ.get("NOBRAINER_WIKI_ROOTS", "").split(os.pathsep)):
-        candidates.append(("configured root", Path(root).expanduser().resolve()))
-    found, seen = [], set()
-    for source, path in candidates:
-        key = str(path.resolve()) if path.exists() else str(path)
-        if key in seen:
-            continue
-        seen.add(key)
-        exists = path.is_dir() and ((path / "WIKI.md").is_file() or (path / "index.md").is_file())
-        found.append({"source": source, "path": str(path), "exists": exists})
-    return found
+    return flow_wiki.detect(cwd, explicit)
 
 
 def answers_to_assignments(answers: dict, wiki_path: str | None) -> list[str]:
@@ -88,7 +61,8 @@ def answers_to_assignments(answers: dict, wiki_path: str | None) -> list[str]:
         value = answers.get(question["id"], question["default"])
         if value not in question["choices"]:
             raise flow_config.ConfigError(f"{question['id']}: choose one of {question['choices']}")
-        assignments.append(f"{question['key']}={json.dumps(value)}")
+        if question["key"]:
+            assignments.append(f"{question['key']}={json.dumps(value)}")
     if answers.get("wiki", "connected") == "connected":
         assignments.append(f"wiki.path={json.dumps(wiki_path)}")
         if wiki_path is None:
@@ -113,7 +87,8 @@ def show(value) -> str:
     return "ON" if value is True else "OFF" if value is False else str(value).upper()
 
 
-def preview(answers: dict, wiki_path: str | None, project: str) -> str:
+def preview(answers: dict, wiki_path: str | None, project: str, project_root: Path | None = None,
+            new_wiki: bool = False) -> str:
     rule = "+" + "-" * 66 + "+"
     lines = [rule, f"| {'NoBrainer.Tech Flow - project setup':<45}{'config v2':>19} |",
              f"| {project[:64]:<64} |", rule]
@@ -124,7 +99,10 @@ def preview(answers: dict, wiki_path: str | None, project: str) -> str:
         lines.append(f" {number}/{len(QUESTIONS)}  {question['label']:<13} [{show(value):<10}] {note}")
         lines.append(f"      {question['says']}")
         if question["id"] == "wiki":
-            lines.append(f"      found: {wiki_path or 'none yet (you can add one later)'}")
+            lines.append(f"      wiki: {wiki_path or 'none yet (you can add one later)'}"
+                         + (" (new: created only after you agree)" if wiki_path and new_wiki else ""))
+            if wiki_path and project_root and flow_wiki.inside_repo(Path(wiki_path), project_root):
+                lines.append(f"      {flow_wiki.IN_REPO_NOTE}")
     context = flow_config.DEFAULT["context"]
     lines.append(f" Context: {context['safety_window_tokens'] // 1000}k window, up to "
                  f"{context['large_task_window_tokens'] // 1000}k for a large task (set at launch);")
@@ -143,20 +121,78 @@ def save(cwd: Path, answers: dict, wiki_path: str | None) -> dict:
     return document
 
 
-def wizard(cwd: Path, wiki_path: str | None, project: str) -> dict | None:
-    answers = {}
-    print(preview({}, wiki_path, project))
+YES, NO = ("yes", "y", "tak", "t", "on", "true"), ("no", "n", "nie", "off", "false")
+
+
+def parse_answer(question: dict, raw: str):
+    """The choice RAW names, the default for a blank answer, or None to ask again."""
+    raw = raw.strip().lower()
+    if not raw:
+        return question["default"]
+    for choice in question["choices"]:
+        if raw == show(choice).lower() or (choice is True and raw in YES) or (choice is False and raw in NO):
+            return choice
+    return None
+
+
+def ask(prompt: str, question: dict):
+    while True:
+        value = parse_answer(question, input(prompt))
+        if value is not None:
+            return value
+        print(f"   Please answer one of: {', '.join(show(c).lower() for c in question['choices'])}.")
+
+
+def target_wiki(cwd: Path, answers: dict, explicit: str | None) -> tuple[str | None, bool]:
+    """(wiki path, exists): the user's path, else the first existing wiki, else the chosen place."""
+    candidates = detect_wiki(cwd, explicit)
+    if explicit:
+        return candidates[0]["path"], candidates[0]["exists"]
+    found = next((c["path"] for c in candidates if c["exists"]), None)
+    if found:
+        return found, True
+    path = flow_wiki.location_path(answers.get("wiki_location", "home"), flow_config.main_checkout(cwd))
+    return (str(path), False) if path else (None, False)
+
+
+def create_wiki(cwd: Path, path: str, source: str, words: str) -> None:
+    """Create the skeleton and record the user's answer as the wiki_write consent for it."""
+    import consent_store  # noqa: PLC0415
+
+    created = flow_wiki.create(Path(path))
+    consent_store.grant(consent_store.project_identity(cwd), "wiki_write", "allow", str(Path(path).resolve()),
+                        None, source, words, "user")
+    print(f"WIKI_CREATED: {path} ({', '.join(created) or 'already a wiki'}); wiki_write recorded for it")
+
+
+def wizard(cwd: Path, explicit: str | None, project: str) -> tuple[dict, str | None] | None:
+    answers: dict = {}
+    root = flow_config.main_checkout(cwd)
+    wiki_path, exists = target_wiki(cwd, answers, explicit)
+    print(preview({}, wiki_path, project, root, new_wiki=not exists))
     print("\nPress Enter to keep the recommended answer.")
     for number, question in enumerate(QUESTIONS, start=1):
+        if question["id"] == "wiki_location" and (exists or explicit or answers.get("wiki") == "declined"):
+            continue  # a wiki was found or named: no place to choose
         options = "/".join(show(choice).lower() for choice in question["choices"])
-        raw = input(f"{number}/{len(QUESTIONS)} {question['label']} ({options}) [{show(question['default']).lower()}]: ")
-        raw = raw.strip().lower()
-        match = [c for c in question["choices"] if show(c).lower() == raw]
-        answers[question["id"]] = match[0] if match else question["default"]
-    print("\n" + preview(answers, wiki_path, project))
-    if input("Save this? (yes/no) [yes]: ").strip().lower() not in ("", "y", "yes", "tak", "t"):
+        answers[question["id"]] = ask(f"{number}/{len(QUESTIONS)} {question['label']} ({options}) "
+                                      f"[{show(question['default']).lower()}]: ", question)
+        if question["id"] == "wiki_location":
+            if answers["wiki_location"] == "custom":
+                explicit = input("   Folder for the wiki: ").strip() or None
+            wiki_path, exists = target_wiki(cwd, answers, explicit)
+    print("\n" + preview(answers, wiki_path, project, root, new_wiki=not exists))
+    if input("Save this? (yes/no) [yes]: ").strip().lower() not in ("", *YES):
         return None
-    return answers
+    if answers.get("wiki", "connected") == "connected" and wiki_path and not exists:
+        reply = ""
+        while reply.strip().lower() not in (*YES, *NO):
+            reply = input(f"Create a new wiki at {wiki_path}? (yes/no): ")
+        if reply.strip().lower() in YES:
+            create_wiki(cwd, wiki_path, "terminal", f"{reply.strip()} (create a new wiki at {wiki_path})")
+        else:
+            wiki_path = None
+    return answers, wiki_path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -173,7 +209,9 @@ def main(argv: list[str] | None = None) -> int:
     source = apply.add_mutually_exclusive_group(required=True)
     source.add_argument("--answers", type=Path)
     source.add_argument("--defaults", action="store_true")
-    apply.add_argument("--wiki-path")
+    apply.add_argument("--wiki-path", help="a folder the user named (custom); inside the repository is allowed")
+    apply.add_argument("--create-wiki", action="store_true", help="create the OKF skeleton when no wiki exists there")
+    apply.add_argument("--evidence-text", help="the user's words agreeing to create the wiki, verbatim")
     apply.add_argument("--yes", action="store_true", help="save without the preview pause (the user already agreed)")
     args = parser.parse_args(argv)
     cwd = args.cwd
@@ -189,8 +227,6 @@ def main(argv: list[str] | None = None) -> int:
             state = document["init"]["state"] if status == "V2" else {"MISSING": "missing", "V1": "v1"}.get(status, "invalid")
             print(f"INIT_{'NEEDED' if state in ('missing', 'v1', 'pending') else state.upper()}: {state}")
             return 0
-        candidates = detect_wiki(cwd, getattr(args, "wiki_path", None))
-        wiki_path = next((c["path"] for c in candidates if c["exists"]), None)
         import consent_store  # noqa: PLC0415
 
         project = consent_store.project_identity(cwd)
@@ -198,16 +234,25 @@ def main(argv: list[str] | None = None) -> int:
             if not sys.stdin.isatty():
                 print("INIT_PENDING: no terminal to ask in; nothing saved. Use the chat flow or apply --answers.")
                 return 3
-            answers = wizard(cwd, wiki_path, project)
-            if answers is None:
+            result = wizard(cwd, args.wiki_path, project)
+            if result is None:
                 print("INIT_DEFERRED: nothing saved")
                 return 3
+            answers, wiki_path = result
         else:
             answers = {} if args.defaults else json.loads(args.answers.read_text(encoding="utf-8"))
-            print(preview(answers, wiki_path, project))
+            wiki_path, exists = target_wiki(cwd, answers, args.wiki_path)
+            print(preview(answers, wiki_path, project, flow_config.main_checkout(cwd), new_wiki=not exists))
             if not args.yes:
                 print("PREVIEW: rerun with --yes after the user agreed")
                 return 0
+            if wiki_path and not exists and answers.get("wiki", "connected") == "connected":
+                if args.create_wiki:
+                    if not args.evidence_text:
+                        raise ValueError("--create-wiki needs --evidence-text with the user's words")
+                    create_wiki(cwd, wiki_path, "user-message", args.evidence_text)
+                else:
+                    wiki_path = None  # nothing there yet: connect it later
         document = save(cwd, answers, wiki_path)
         print(f"INIT_SAVED: {flow_config.config_path(cwd)} (read back: init {document['init']['state']})")
         for scope in needed_consents(answers):
