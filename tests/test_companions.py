@@ -76,8 +76,12 @@ class LockTest(unittest.TestCase):
         # must not convert line endings in companion files.
         lock = json.loads((ROOT / "scripts" / "companions.json").read_text(encoding="utf-8"))
         paths = [f"skills/{name}/{relative}" for name, entry in lock["companions"].items() for relative in entry["files"]]
-        checked = subprocess.run(["git", "check-attr", "text", "--", *paths], cwd=ROOT,
-                                 capture_output=True, text=True, check=True).stdout
+        # Check in a scratch repo: the acceptance suite also runs from a copy without .git.
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / ".gitattributes").write_bytes((ROOT / ".gitattributes").read_bytes())
+            subprocess.run(["git", "init", "-q"], cwd=directory, check=True)
+            checked = subprocess.run(["git", "check-attr", "text", "--", *paths], cwd=directory,
+                                     capture_output=True, text=True, check=True).stdout
         for path in paths:
             self.assertIn(f"{path}: text: unset", checked)
 
