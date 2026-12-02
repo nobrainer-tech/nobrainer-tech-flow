@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 import unittest
 from pathlib import Path
 
@@ -19,6 +20,8 @@ def load_personalization():
     )
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
+    # Dataclasses look up their defining module in sys.modules while the module runs.
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
