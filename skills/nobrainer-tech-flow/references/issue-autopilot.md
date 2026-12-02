@@ -20,9 +20,14 @@ python3 <flow-skill-dir>/scripts/flow_autopilot.py status
 Per item it picks and claims (`flow_queue.py`), creates `.claude/worktrees/autopilot-<id>`
 on `autopilot/<id>` from the just-fetched `origin/<base>`, runs the host CLI headless with
 the caps above and the project's launch window, pushes only `autopilot/<id>`, checks the
-DoD on that head, and after 3 failed rounds marks the item blocked. A line
-`NEEDS_DECISION: ...` in the agent's output is a gate: one notification, then the next
-item. State lives in `.nobrainer/autopilot/state.json` in the main checkout.
+DoD on that head, and after 3 failed rounds marks the item blocked. A verdict only a
+person can settle (`NEEDS_MANUAL`, `UNTRUSTED`) ends the rounds at once. Pushed work
+gets a PR whatever the verdict (with `pr.open` `allowed` and the `open_pr` consent); only
+the unattended merge waits for `PASS`, and checks still running are awaited
+`--checks-wait-minutes` and checked again on the next run. Claim and outcome labels need
+the `issues` consent. A line `NEEDS_DECISION: ...` in the agent's output is a gate: one
+notification, then the next item. State lives in `.nobrainer/autopilot/state.json` in
+the main checkout.
 
 ## Start record
 

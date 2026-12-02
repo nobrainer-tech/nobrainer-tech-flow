@@ -50,9 +50,19 @@ bare origin, a fake `claude` and a fake `gh` on `PATH`:
 
 `tests/test_flow_guard.py`: the stop cases now expect a note and no `decision` key.
 
+Bot review of the first push found four gaps, each with a failing test first
+(`tests/test_autopilot_review_fixes.py`, 4 tests): a DoD item whose text held
+`DOD_PASS:` was read as the verdict and merged; the claim label was written without
+the `issues` consent; checks still running handed a mergeable item to a person for
+good; a `NEEDS_MANUAL` verdict never opened the PR. Now the verdict is the one
+`DOD_<verdict>: <key> at <head>` line and PASS also needs exit code 0 (in
+`scripts/autopilot_github.py`), the claim label needs the consent, running checks give
+`CHECKS_PENDING` and are checked again on the next run, and pushed work gets its PR
+whatever the verdict.
+
 ## Results
 
-AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 6 tests, fake CLI and gh)
+AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 10 tests, fake CLI and gh)
 DOD_INFORMS_RESULT: PASS (no hook path denies or blocks on a DoD or a proof line; the unattended merge still needs PASS)
 
 Not checked here: a live run over a sandbox repository's issue queue with a real

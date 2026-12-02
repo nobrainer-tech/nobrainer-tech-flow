@@ -58,7 +58,9 @@ FAKE_GH = textwrap.dedent('''\
         print(json.dumps({"body": issue["body"], "author_association": "OWNER", "user": {"login": "owner"}}))
     elif args[:2] == ["pr", "create"]:
         print("https://github.com/example/demo/pull/42")
-    elif args[:2] in (["pr", "checks"], ["pr", "merge"], ["issue", "edit"]):
+    elif args[:2] == ["pr", "checks"]:
+        sys.exit(int(os.environ.get("FAKE_CHECKS", "0")))
+    elif args[:2] in (["pr", "merge"], ["issue", "edit"]):
         pass
     else:
         sys.exit("fake gh: unsupported " + " ".join(args))
@@ -70,7 +72,7 @@ def git(cwd: Path, *args: str) -> str:
                           text=True).stdout.strip()
 
 
-class AutopilotTests(unittest.TestCase):
+class AutopilotCase(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -111,15 +113,18 @@ class AutopilotTests(unittest.TestCase):
     def state(self) -> dict:
         return json.loads((self.repo / ".nobrainer" / "autopilot" / "state.json").read_text(encoding="utf-8"))
 
-    def grant(self, scope: str, base: str | None = None) -> None:
+    def grant(self, scope: str, base: str | None = None, decision: str = "allow") -> None:
         project = consent_store.project_identity(self.repo)
         old = os.environ.get("NOBRAINER_CONSENT_DIR")
         os.environ["NOBRAINER_CONSENT_DIR"] = self.env["NOBRAINER_CONSENT_DIR"]
         try:
-            consent_store.grant(project, scope, "allow", project, base, "user-message", "yes, do that", "user")
+            consent_store.grant(project, scope, decision, project, base, "user-message", "yes, do that", "user")
         finally:
             os.environ.pop("NOBRAINER_CONSENT_DIR") if old is None else os.environ.update(NOBRAINER_CONSENT_DIR=old)
 
+
+
+class AutopilotTests(AutopilotCase):
     def test_the_default_is_a_dry_run_that_writes_nothing(self) -> None:
         done = self.autopilot(plan={"5": "commit"})
         self.assertEqual(0, done.returncode, done.stderr)
