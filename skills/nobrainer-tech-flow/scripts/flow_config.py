@@ -47,7 +47,7 @@ DEFAULT = {
     "consents": {},
 }
 CONTEXT_KEYS = ("compact_after_task_tokens", "safety_window_tokens", "large_task_window_tokens")
-SCOPES = ("issues", "priorities", "open_pr", "auto_merge", "wiki_write", "wiki_schedule",
+SCOPES = ("issues", "priorities", "open_pr", "auto_merge", "wiki_write", "wiki_schedule", "routines",
           "push_base", "delete")
 
 

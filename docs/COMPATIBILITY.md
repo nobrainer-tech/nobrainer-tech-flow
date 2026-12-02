@@ -118,7 +118,7 @@ check, init, 48-hour wiki tidy) are Python standard-library scripts:
 | Scripts run from the skill folder | `REPOSITORY_CHECKED` | `REPOSITORY_CHECKED` | `REPOSITORY_CHECKED` | `REPOSITORY_CHECKED` |
 | Guards: commit guard, consent gate, compaction re-inject, wiki tidy at startup | `REPOSITORY_CHECKED` (opt-in hooks, `install_guards.py`) | `NOT_SUPPORTED`: no hook entry | `NOT_SUPPORTED` | `NOT_SUPPORTED` |
 | Context-window setting at launch (`flow_launch.py`) | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` / `--autocompact`, flags read from `claude --help` 2.1.334; `REPOSITORY_CHECKED` | `-c model_auto_compact_token_limit`, key present in codex-cli 0.169.0; compaction at the set value not observed | `UNKNOWN`: compact at a task boundary | `UNKNOWN` |
-| Scheduler for review routines | desktop task or cloud routine, `NOT_VERIFIED` here | automations, `NOT_VERIFIED` | `UNKNOWN` | cron or launchd |
+| Review routines (`flow_routines.py`) | crontab line running `claude -p` with `--max-turns` and `--max-budget-usd`; `REPOSITORY_CHECKED` with a fake CLI | crontab line running `codex exec`, time cap only; `REPOSITORY_CHECKED` with a fake CLI | crontab line, deterministic checks only | GitHub Actions workflow for any tool; `REPOSITORY_CHECKED` (not run on GitHub) |
 | can-do loaded beside Flow in a clean session | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_VERIFIED` |
 
 Where a tool has no hooks, the same rules stay as written rules in the skills and the
