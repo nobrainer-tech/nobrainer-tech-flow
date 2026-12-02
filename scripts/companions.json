@@ -2,10 +2,10 @@
   "companions": {
     "can-do": {
       "repository": "https://github.com/nobrainer-tech/can-do",
-      "commit": "b5e72e28ed026e958b81909d2c9a8e0e6a3ff42c",
+      "commit": "6b58f059b9f7765050866a98a51e951e6f26060a",
       "files": {
-        "SKILL.md": "66afc105c17fe73c9d6aeb439a74d9c148dc75b62a4a77488c409b097dacec83",
-        "references/sources.md": "f24ef61476fb85628aede3c6359f4c1abd60809fbc3647e98c5fe44942103566"
+        "SKILL.md": "b9c462bb3ee00b548841f5bd370e26241edef3967fdaf0e6caa7f9900792bace",
+        "references/sources.md": "c1ec3ff53a0603c212b57db70b282bae2ec38a60693357a5168f38dce8379256"
       }
     }
   }

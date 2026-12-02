@@ -9,9 +9,10 @@ and consents in one place, and moves the rules that have no exceptions into scri
 hooks.
 
 - **can-do inside Flow.** Every channel installs [can-do](https://github.com/nobrainer-tech/can-do),
-  now pinned to `b5e72e2` (its additions: a priority header, recommend and act, research
+  now pinned to `6b58f05` (its additions: a priority header, recommend and act, research
   before choosing a path, confirm a brief, one retry rule, report language, verifiable
-  worker results, conditional cautions, progress lines, plain terms, no early stop). The entry
+  worker results, conditional cautions, progress lines, plain terms, no early stop,
+  check a write before retrying it, and keep a user's own hold). The entry
   skill sets one order: user and host instructions, then can-do on behaviour, then Flow on
   procedure. A release fails if can-do loses a line against the previous release (#173).
 - **Project config v2.** `.nobrainer/flow.json` holds init, project, wiki, tracker
