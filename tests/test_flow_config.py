@@ -113,6 +113,17 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(0, subprocess.run(command, capture_output=True).returncode)
         self.assertEqual(before, self.path.read_bytes())
 
+    def test_implicit_upgrades_keep_the_v1_bytes(self) -> None:
+        original = json.dumps(V1, indent=2) + "\n"
+        for writer in (lambda: flow_config.set_values(self.path, ["tracker.mode=off"]),
+                       lambda: decision_config.configure(self.path, "core", "off", None, 10, 0)):
+            with self.subTest(writer=writer):
+                self.path.write_text(original, encoding="utf-8")
+                self.path.with_name("flow.json.v1").unlink(missing_ok=True)
+                writer()
+                self.assertEqual(2, json.loads(self.path.read_text(encoding="utf-8"))["schema_version"])
+                self.assertEqual(original, self.path.with_name("flow.json.v1").read_text(encoding="utf-8"))
+
     def test_invalid_or_unknown_files_are_never_overwritten(self) -> None:
         for content in ('{"schema_version": 1, "provider": "nope"}', '{"schema_version": 9}', "not json"):
             with self.subTest(content=content):
@@ -207,9 +218,12 @@ class ConsentTests(unittest.TestCase):
         with self.assertRaises(flow_config.ConfigError):
             self.grant(base_branch=None)
         self.grant()
-        self.assertEqual("CONSENT_BRANCH_REQUIRED", consent_store.check(self.project, "auto_merge")[1].split(":")[0])
-        self.assertFalse(consent_store.check(self.project, "auto_merge", base_branch="release")[0])
-        self.assertTrue(consent_store.check(self.project, "auto_merge", base_branch="main")[0])
+        target = "example/shop"
+        self.assertEqual("CONSENT_BRANCH_REQUIRED", consent_store.check(self.project, "auto_merge", target)[1].split(":")[0])
+        self.assertFalse(consent_store.check(self.project, "auto_merge", target, base_branch="release")[0])
+        self.assertTrue(consent_store.check(self.project, "auto_merge", target, base_branch="main")[0])
+        self.assertEqual("CONSENT_TARGET_REQUIRED",
+                         consent_store.check(self.project, "auto_merge", base_branch="main")[1].split(":")[0])
 
     def test_scope_change_denial_and_revoke(self) -> None:
         self.grant()
@@ -219,7 +233,7 @@ class ConsentTests(unittest.TestCase):
         self.assertFalse(consent_store.check(self.project, "auto_merge", "example/shop", "release")[0])
         self.grant(decision="deny")
         self.assertEqual((False, "CONSENT_DENIED: auto_merge"),
-                         consent_store.check(self.project, "auto_merge", base_branch="main"))
+                         consent_store.check(self.project, "auto_merge", "example/shop", base_branch="main"))
         self.assertTrue(consent_store.revoke(self.project, "auto_merge"))
         self.assertFalse(consent_store.check(self.project, "auto_merge")[0])
 
@@ -240,11 +254,12 @@ class ConsentTests(unittest.TestCase):
 
     def test_cli_check_exit_codes(self) -> None:
         base = [sys.executable, str(SCRIPTS / "consent_store.py"), "--project", self.project]
-        self.assertEqual(3, subprocess.run(base + ["check", "--scope", "issues"], capture_output=True).returncode)
+        check = base + ["check", "--scope", "issues", "--target", "example/shop"]
+        self.assertEqual(3, subprocess.run(check, capture_output=True).returncode)
         grant = base + ["grant", "--scope", "issues", "--target", "example/shop", "--evidence-source",
                         "user-message", "--evidence-text", "tak, zakładaj issues w tym repo"]
         self.assertEqual(0, subprocess.run(grant, capture_output=True).returncode)
-        self.assertEqual(0, subprocess.run(base + ["check", "--scope", "issues"], capture_output=True).returncode)
+        self.assertEqual(0, subprocess.run(check, capture_output=True).returncode)
 
 
 if __name__ == "__main__":

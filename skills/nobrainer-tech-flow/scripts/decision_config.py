@@ -106,6 +106,7 @@ def configure(path, provider, mode, model, timeout, calls):
         raise ValueError("Existing configuration is invalid; left unchanged")
     if status == "V1":
         document = flow.migrate(document)
+        flow.backup_v1(path)
     document = dict(document) if document is not None else json.loads(json.dumps(flow.DEFAULT))
     document["decisions"] = {key: value[key] for key in flow.DECISION_KEYS}
     _write(path, flow.dump(flow.validate(document)))

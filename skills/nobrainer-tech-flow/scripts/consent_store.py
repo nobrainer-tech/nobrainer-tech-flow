@@ -113,7 +113,9 @@ def check(project: str, scope: str, target: str | None = None, base_branch: str 
         return False, f"CONSENT_DENIED: {scope}"
     if record.get("evidence", {}).get("source") not in EVIDENCE_SOURCES or not record.get("evidence", {}).get("text"):
         return False, f"CONSENT_WITHOUT_USER_EVIDENCE: {scope}"
-    if target and record.get("target") != target:
+    if not target:
+        return False, f"CONSENT_TARGET_REQUIRED: {scope} is bound to one target; pass it"
+    if str(record.get("target", "")).lower() != target.lower():
         return False, f"CONSENT_SCOPE_CHANGED: {scope} was given for {record.get('target')}"
     if scope in BRANCH_SCOPES:
         if not base_branch or not record.get("base_branch"):
@@ -152,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--scope", required=True, choices=SCOPES)
     cmd = sub.add_parser("check")
     cmd.add_argument("--scope", required=True, choices=SCOPES)
-    cmd.add_argument("--target")
+    cmd.add_argument("--target", required=True)
     cmd.add_argument("--base-branch")
     sub.add_parser("list")
     args = parser.parse_args(argv)

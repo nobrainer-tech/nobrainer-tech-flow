@@ -243,6 +243,13 @@ def load(path: Path) -> tuple[str, dict | None]:
         return "INVALID", None
 
 
+def backup_v1(path: Path) -> None:
+    """Keep the original v1 bytes as `flow.json.v1` before anything replaces them."""
+    backup = path.with_name(path.name + ".v1")
+    if not backup.exists():
+        write_atomic(backup, path.read_text(encoding="utf-8"))
+
+
 def migrate_file(path: Path) -> str:
     """Upgrade a v1 file in place, keeping a byte copy beside it; idempotent."""
     status, document = load(path)
@@ -252,9 +259,7 @@ def migrate_file(path: Path) -> str:
         upgraded = migrate(document)
     except ValueError:
         return "INVALID_UNCHANGED"
-    backup = path.with_name(path.name + ".v1")
-    if not backup.exists():
-        write_atomic(backup, path.read_text(encoding="utf-8"))
+    backup_v1(path)
     write_atomic(path, dump(upgraded))
     return "MIGRATED"
 
@@ -264,7 +269,8 @@ def set_values(path: Path, assignments: list[str]) -> dict:
     status, document = load(path)
     if status == "INVALID":
         raise ConfigError("the current file is not valid; it was left unchanged")
-    if status == "V1":
+    upgrading = status == "V1"
+    if upgrading:
         document = migrate(document)
     value = copy.deepcopy(document if document is not None else DEFAULT)
     for assignment in assignments:
@@ -284,7 +290,10 @@ def set_values(path: Path, assignments: list[str]) -> dict:
         if not isinstance(node, dict) or parts[-1] not in node:
             raise ConfigError(f"unknown key {key!r}")
         node[parts[-1]] = parsed
-    write_atomic(path, dump(validate(value)))
+    validated = validate(value)
+    if upgrading:
+        backup_v1(path)
+    write_atomic(path, dump(validated))
     return value
 
 
