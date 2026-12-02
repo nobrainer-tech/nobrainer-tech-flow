@@ -64,7 +64,7 @@ the portfolio.
 
 ## Review
 
-Read [Astra guidance](references/astra.md). When script execution is permitted,
+Read [Astra guidance](references/astra.md) and the [instruction-line checks](references/instruction-lines.md). When script execution is permitted,
 run the reviewed bundled read-only inventory helper from the directory containing
 this SKILL.md: `python3 scripts/audit.py /absolute/target /absolute/prompt.txt`.
 Alternatively resolve that script against the loaded skill directory; never

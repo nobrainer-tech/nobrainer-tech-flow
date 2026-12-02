@@ -160,6 +160,7 @@ PUBLIC_ROOT_DIRS = (
     ROOT / ".pi",
     ROOT / "adapters",
     ROOT / "hooks",
+    ROOT / "schemas",
     ROOT / "scripts",
     ROOT / "tests",
 )

@@ -29,8 +29,7 @@ Read a reference only when its condition holds:
 - [correction hooks](references/correction-hooks.md) when a correction must persist.
 
 Repository work stays in the opened checkout unless the [worktree rule](references/worktrees.md) names a reason for a separate one.
-In Claude Code, the user's `/ship` and `/steward` commands commit, open and watch a
-pull request; when the user runs one, let it own that loop instead of repeating it.
+Tool-specific steps (hooks, commands, settings) live in the adapters (`adapters/<tool>/`).
 
 ## Session care and updates
 

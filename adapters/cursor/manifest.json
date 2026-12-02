@@ -1,0 +1,13 @@
+{
+  "tool": "cursor",
+  "evidence": "REPOSITORY_CHECKED",
+  "skills": ".cursor-plugin manifest",
+  "bootstrap": "hook",
+  "hooks": [
+    "SessionStart bootstrap (hooks/hooks-cursor.json)"
+  ],
+  "scheduler": "UNKNOWN",
+  "compaction": "UNKNOWN",
+  "background": "UNKNOWN",
+  "notes": "Not loaded in a client yet."
+}

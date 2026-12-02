@@ -5,6 +5,12 @@ Every channel below carries the same version from the same tag, and its links
 (homepage, repository, support) lead back here. A stable release is finished only
 when each channel reads back that version, or the gap is reported:
 
+0. Before tagging, run `python3 scripts/check_release_gates.py --release
+   --behaviour-evidence <record>`: the companion lock and hashes, can-do changed by
+   additions only against the previous release, v1 to v2 migration and its idempotence,
+   consent denials, the scripts on good and broken samples, scheduler deduplication
+   (tidy lock and queue claims), a clean-home install, and the recorded clean-client
+   behaviour run. Any FAIL or NOT_RUN stops the release.
 1. GitHub release from the annotated `vX.Y.Z` tag, with
    `nobrainer-tech-flow-X.Y.Z-plugin.zip` (`scripts/build_plugin.py`) and the
    `npm pack` tarball built from the merge commit; download each asset and compare its

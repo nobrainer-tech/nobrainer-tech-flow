@@ -1,0 +1,11 @@
+{
+  "tool": "codex",
+  "evidence": "RUNTIME_VERIFIED_EXPLICIT",
+  "skills": "this repository's Codex marketplace, or scripts/install.py --client codex",
+  "bootstrap": "none",
+  "hooks": [],
+  "scheduler": "Codex automations, UNKNOWN for routines; the 48-hour tidy can run as wiki_tidy.py due/run at session start",
+  "compaction": "UNKNOWN (a model_auto_compact_token_limit key is reported in user configs, not verified here)",
+  "background": "UNKNOWN",
+  "notes": "Native skill discovery; no hook entry. Module names may be listed under the plugin name ($nobrainer-tech-flow:nobrainer-tech-flow)."
+}

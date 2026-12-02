@@ -1,0 +1,11 @@
+{
+  "tool": "copilot",
+  "evidence": "REPOSITORY_CHECKED",
+  "skills": "scripts/install.py --client copilot",
+  "bootstrap": "none",
+  "hooks": [],
+  "scheduler": "UNKNOWN",
+  "compaction": "UNKNOWN",
+  "background": "UNKNOWN",
+  "notes": "Portable skill folders and repository instructions only."
+}

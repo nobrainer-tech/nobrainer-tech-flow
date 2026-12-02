@@ -58,7 +58,9 @@ Repeated lines come from the probe. Contradictions need reading: compare the
 files a client loads together for different commands, package managers, test
 gates, branch rules, languages or tone, and for a file that tells the agent to
 read another file in words instead of importing it. Report each with exact
-`file:line` pairs. This step is report-only.
+`file:line` pairs. A stale fact in an instruction file often wins over the actual
+code in an agent's choices, so report it as a defect, not a nit. This step is
+report-only.
 
 ## 3. Propose one source of truth
 
