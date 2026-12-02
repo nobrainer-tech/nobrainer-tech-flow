@@ -24,5 +24,5 @@ every check resends the whole context.
 
 Set hard caps in the launcher, not in prose: `--max-turns` and `--max-budget-usd` for a
 `claude -p` run, a maximum number of rounds per check (Flow uses 3), and a push target
-limited to the run's own branch. A Stop hook can block a stop that skipped the proof;
-Claude Code caps consecutive Stop-hook blocks (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`).
+limited to the run's own branch. Flow's Stop hook only notes a missing proof line; it
+never blocks a stop.

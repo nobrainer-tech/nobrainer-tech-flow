@@ -21,6 +21,7 @@ from any worktree. Replace `<flow-skill-dir>` with this skill's folder.
 | Evidence | `python3 <flow-skill-dir>/scripts/flow_evidence.py record --name tests -- <cmd>` | Runs the command and records its exit code, commit, branch and dirty state; `report` prints the result template filled from that evidence. |
 | Launch window | `python3 <flow-skill-dir>/scripts/flow_launch.py window --task-size small\|large [--tool T] [--apply]` or `run --task-size large -- <cli> ...` | The context window for the next run from `context` in the config: per-tool setting, `export` lines to eval, or the tool started with it. `UNKNOWN` for a tool with no verified setting. Never changes a running session. |
 | Routines | `python3 <flow-skill-dir>/scripts/flow_routines.py plan\|apply --target github\|claude-code\|codex\|cron` | Installs the PR-review and issue-review routines once per repository and kind (event workflow or crontab), dry run until `apply`, `routines` consent, readback. `routine_run.py` is one run. |
+| Autopilot | `python3 <flow-skill-dir>/scripts/flow_autopilot.py run [--execute] [--tool claude-code\|codex]` | Works the queue unattended: pick, fresh worktree from `origin/<base>`, headless CLI under turn, budget, time and 3-round caps, push only `autopilot/<id>`, DoD on that head, PR, merge only with `pr.auto_merge`, the `auto_merge` consent, DoD `PASS` and green checks; one notification per gate, then the next item. Dry run until `--execute`. |
 | OKF | `python3 <wiki-skill-dir>/scripts/check_okf.py <wiki-root>` | Wiki conformance to OKF v0.3 (exit code) apart from quality findings (report only). |
 
 ## DoD format
@@ -34,7 +35,9 @@ An item is checkable when it carries a command in backticks that starts with `$ 
 ```
 
 The second item has no command, so the verdict is at best `NEEDS_MANUAL` until a person
-or a separate check confirms it. A DoD read from an issue runs its commands only when
+or a separate check confirms it. A verdict informs; it never blocks daily work. Hooks
+show it, scripts and CI may read `flow_dod.py`'s exit code when they ask for one, and
+only an unattended merge (autopilot or a routine, no person present) waits for `PASS`. A DoD read from an issue runs its commands only when
 the issue's author has write access (owner, member or collaborator); otherwise the
 verdict is `UNTRUSTED` and nothing runs. A pass describes one commit: after a new
 commit, check again.

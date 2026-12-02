@@ -1,0 +1,59 @@
+# Issue-queue autopilot runner; the DoD informs — 2026-12-02
+
+Two questions:
+
+1. Does Flow have a driver for the issue queue that picks, branches from a fresh base,
+   launches the host CLI headless under hard caps, pushes only to its own branch,
+   checks the DoD on the pushed head, merges only with consent, and at a gate notifies
+   once and moves on, with state in the main checkout?
+2. Owner decision 2026-12-02: the DoD informs and never blocks daily work ("informujemy
+   że coś niespełnione ale nie blokujemy codziennej pracy"). Does any hook still turn
+   an unmet DoD or a missing proof line into a block, and does the unattended merge
+   still wait for a DoD `PASS`?
+
+What changed:
+
+- `nobrainer-tech-flow` `scripts/flow_autopilot.py` (`run`, dry run until `--execute`;
+  `status`). It reuses `flow_queue.py`, `flow_dod.py`, the headless command and caps of
+  `routine_run.py` and the launch window of `flow_launch.py`. Stacked on the routines
+  and context-window changes.
+- `references/issue-autopilot.md` (Runner; step 7: the verdict informs; step 8: only
+  the unattended merge waits for `PASS`), `routines.md`, `tools.md` (Autopilot row and
+  the DoD paragraph).
+- `scripts/flow_guard.py` `stop`: a missing proof line gives a `systemMessage` note,
+  never `"decision": "block"`. `adapters/claude-code/hooks.md`,
+  `workers-and-background.md`, `docs/INSTALL.md`, `docs/HOW_IT_WORKS.md`,
+  `scripts/install_guards.py` say so.
+
+Audit of the places that could turn a DoD into a block: `flow_guard.py` `pre-tool`
+denies only through the commit guard (secrets, state files) and the consent gate
+(writes outside the working copy); neither reads a DoD. `flow_gates.compact_state`
+only reports verdicts. The `stop` hook blocked on a missing proof line: now a note.
+`flow_dod.py` keeps its exit codes for scripts and CI that ask for them; no hook calls
+it. The routine comment ends with "This informs; it does not block."
+
+## Method
+
+`tests/test_flow_autopilot.py` runs the runner against a temporary repository with a
+bare origin, a fake `claude` and a fake `gh` on `PATH`:
+
+- the default run is a dry run: no worktree, no state, no agent call;
+- a passing item: worktree from `origin/main`, the agent commits, the runner pushes
+  `autopilot/5` (and `main` on the origin is unchanged), the agent got `--max-turns`,
+  `--max-budget-usd` and the 400k window, a PR with `Fixes #5` is opened, no merge
+  without consent, one notification, item `READY_TO_MERGE`;
+- an agent that does nothing: 3 rounds, `BLOCKED`, one notification;
+- `NEEDS_DECISION`: one notification, the next item is done; a second run does not
+  call the agent for the waiting item and does not notify again;
+- `pr.auto_merge` with the `auto_merge` consent and DoD `PASS`: merged with
+  `--match-head-commit`; with the consent but an unmet DoD: no merge.
+
+`tests/test_flow_guard.py`: the stop cases now expect a note and no `decision` key.
+
+## Results
+
+AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 6 tests, fake CLI and gh)
+DOD_INFORMS_RESULT: PASS (no hook path denies or blocks on a DoD or a proof line; the unattended merge still needs PASS)
+
+Not checked here: a live run over a sandbox repository's issue queue with a real
+Claude Code or Codex session (the release-gate evaluation for this contract).

@@ -17,8 +17,8 @@ Install steps are in [INSTALL.md](INSTALL.md), client evidence in
   outside temporary folders, a production deploy or a publish, and before an edit
   to a protected path, credential-looking content, or a test file during a fix.
   A strict mode denies the production deploy patterns outright. A turn that
-  changed files and ends without a proof line or an explicit `UNVERIFIED` is
-  sent back once. After compaction, resume or clear, the agent is pointed back
+  changed files and ends without a proof line or an explicit `UNVERIFIED` gets
+  a note; nothing about a proof line or a DoD blocks the work. After compaction, resume or clear, the agent is pointed back
   to the active goal file. Opt-in, with preview and undo.
 - **One main loop, workers only where they pay.** The main session does the work
   with skills and hands a part to a native worker only for parallel work, context

@@ -63,6 +63,8 @@ For each open pull request:
 1. CI state, merge conflicts, unresolved review threads, age of the last commit.
 2. DoD: `flow_dod.py check --issue <linked issue>` on the PR head; a pass on an older
    commit does not count. A PR without a linked DoD gets the comment "write the DoD".
+   The verdict is reported on the PR (what is unmet, how to check it); it informs and
+   never blocks a person's merge.
 3. Within consents: fix CI or review findings on the PR's own branch, reply on each
    thread, rebase on a fresh base. Never merge without the `auto_merge` consent and
    the full merge conditions in [issue autopilot](issue-autopilot.md).
