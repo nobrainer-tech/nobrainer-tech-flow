@@ -32,33 +32,71 @@ def run(cwd: str | None, *args: str, timeout: float = 5) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
+def _closing(text: str, start: int) -> int:
+    """Index of the `)` that closes the `$(` whose body starts at START (len(text) if none)."""
+    depth, quote, index = 1, None, start
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and quote != "'":
+            index += 2
+            continue
+        if quote:
+            quote = None if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return index
+        index += 1
+    return len(text)
+
+
 def segments(command: str) -> list[str]:
+    """Simple commands, split on unquoted `;`, `&`, `|` and newlines, the way the shell
+    reads quotes: text in single quotes and comments runs nothing; `$(...)` and
+    backticks run outside single quotes (inside double quotes too) and are split again."""
     text = command.replace("\\\n", " ")
-    parts, current, quote, index = [], [], None, 0
+    parts, current, inner, quote, index = [], [], [], None, 0
     while index < len(text):
         char = text[index]
         if char == "\\" and quote != "'" and index + 1 < len(text):
             current.append(text[index:index + 2])
             index += 2
             continue
-        if quote:
-            quote = None if char == quote else quote
-            current.append(char)
+        if quote == "'":
+            quote = None if char == "'" else quote
+        elif char == "$" and text[index + 1:index + 2] == "(":
+            close = _closing(text, index + 2)
+            inner += segments(text[index + 2:close])
+            current.append(text[index:close + 1])
+            index = close + 1
+            continue
+        elif char == "`":
+            close = text.find("`", index + 1)
+            close = len(text) if close < 0 else close
+            inner += segments(text[index + 1:close])
+            current.append(text[index:close + 1])
+            index = close + 1
+            continue
+        elif quote == '"':
+            quote = None if char == '"' else quote
         elif char in "'\"":
             quote = char
-            current.append(char)
+        elif char == "#" and (not current or current[-1][-1:].isspace()):
+            newline = text.find("\n", index)
+            index = len(text) if newline < 0 else newline  # a comment runs nothing
+            continue
         elif char in ";&|\n":
             parts.append("".join(current))
             current = []
-        else:
-            current.append(char)
+            index += 1
+            continue
+        current.append(char)
         index += 1
     parts.append("".join(current))
-    inner = []
-    for part in parts:
-        unquoted = re.sub(r"'[^']*'", "''", part)  # single quotes never run anything
-        for body in re.findall(r"\$\(([^()]*)\)", unquoted) + re.findall(r"`([^`]*)`", unquoted):
-            inner += segments(body)  # a substitution can chain commands of its own
     return [part.strip() for part in parts if part.strip()] + inner
 
 
@@ -95,6 +133,8 @@ def commit_scope(part: str) -> tuple[bool, list[str]]:
         elif re.match(r"^-[A-Za-z]", word):  # a bundle such as -am or -qmtext
             for position, flag in enumerate(word[1:], start=1):
                 every |= flag == "a"
+                if flag == "S":  # -S[<keyid>]: the rest is the key, never more flags
+                    break
                 if flag in "mFCct":  # takes a value: the rest of the bundle, else the next word
                     skip = position == len(word) - 1
                     break

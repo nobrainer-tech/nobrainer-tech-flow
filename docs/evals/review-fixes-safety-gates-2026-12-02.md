@@ -30,9 +30,18 @@ a substitution (`"$(true; gh pr merge 5)"`) were one segment the anchored patter
 missed. The PR lookup now takes the repository from anywhere in the command or
 `GH_REPO`, and substitutions are split recursively.
 
+
+The second bot review found three more, again each with a failing test first: a shell
+comment with an apostrophe (`# Don't merge`) opened a quote that hid the next line's
+merge; apostrophes inside double quotes were taken for single quotes and dropped a live
+`$(...)`; and `git commit -S<key>` with an `a` in the key was read as `-a`. `segments`
+is now one scanner that follows the shell's quote context (comments run nothing,
+substitutions are found inside double quotes and split again), and `-S` ends a flag
+bundle.
+
 ## Results
 
-SAFETY_GATES_RESULT: PASS (11 new tests failed before and pass after; `tests/test_flow_tools.py` unchanged in intent, label tests now mock the consent)
+SAFETY_GATES_RESULT: PASS (13 new tests failed before and pass after; `tests/test_flow_tools.py` unchanged in intent, label tests now mock the consent)
 
 Not checked here: a live `gh pr view` against GitHub inside the hook (mocked), and
 Windows locking (`msvcrt`) in CI.
