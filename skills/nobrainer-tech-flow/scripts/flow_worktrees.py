@@ -9,7 +9,8 @@ and the PR's head commit equals the worktree's HEAD (squash merges). Removal use
 -d` and runs `git worktree prune`. Dirty, unpushed, detached or locked worktrees, and the
 main checkout, are only reported, and so is any worktree outside `.claude/worktrees/`
 unless `--any-location` is given. A worktree at exactly the base tip (a new task with
-no commits yet) is kept. Nothing is moved to a trash folder.
+no commits yet) is kept, and so is one that a running process still uses (checked with
+`lsof`; when that check cannot run, the worktree is kept). Nothing is moved to a trash folder.
 """
 
 from __future__ import annotations
@@ -39,6 +40,19 @@ def worktrees(repo: Path) -> list[dict]:
         key, _, value = line.partition(" ")
         current[key] = value or True
     return blocks
+
+
+def active_writer(path: Path) -> str | None:
+    """A reason when a process may still use PATH, else None. Unknown counts as in use."""
+    try:
+        done = subprocess.run(["lsof", "-t", "+D", str(path)], capture_output=True, text=True,
+                              timeout=30, check=False)
+    except FileNotFoundError:
+        return "cannot check for running processes (lsof is missing)"
+    except subprocess.TimeoutExpired:
+        return "process check timed out"
+    pids = [pid for pid in done.stdout.split() if pid.isdigit()]
+    return f"in use by process {', '.join(pids[:3])}" if pids else None
 
 
 def merged_pr_head(repo: Path, branch: str) -> str | None:
@@ -85,6 +99,10 @@ def prune(repo: Path, base: str, apply: bool, use_gh: bool, any_location: bool =
     results = []
     for tree in worktrees(repo):
         action, reason = classify(repo, tree, base, use_gh, any_location)
+        if action == "REMOVE":
+            busy = active_writer(Path(tree["worktree"]))
+            if busy:
+                action, reason = "REPORT", f"{reason}, but {busy}"
         entry = {"path": tree["worktree"], "branch": str(tree.get("branch", "")).removeprefix("refs/heads/"),
                  "action": action, "reason": reason}
         if action == "REMOVE" and apply:

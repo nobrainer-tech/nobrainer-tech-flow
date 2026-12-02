@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -159,6 +160,13 @@ class QueueTests(RepoCase):
                      "--issues-json", str(path))
         self.assertEqual("7", json.loads(second.stdout.splitlines()[-1])["next"])  # 9 is claimed
 
+    def test_claimed_and_waiting_issues_are_skipped_by_label(self) -> None:
+        issues = [dict(self.ISSUES[1], labels=[{"name": "P0"}, {"name": "in-progress"}]),
+                  dict(self.ISSUES[0], labels=[{"name": "P3"}, {"name": "ready-to-merge"}])]
+        done = run(SCRIPTS / "flow_queue.py", "--cwd", str(self.repo), "next", "--source", "issues",
+                   "--issues-json", str(self.issues_file(issues)))
+        self.assertEqual(4, done.returncode)
+
     def test_broken_queue_reports_nothing_ready(self) -> None:
         path = self.issues_file([self.ISSUES[2], self.ISSUES[3]])
         done = run(SCRIPTS / "flow_queue.py", "--cwd", str(self.repo), "next", "--source", "issues",
@@ -197,6 +205,9 @@ class WorktreeTests(RepoCase):
         fresh = self.add("fresh")
         import flow_worktrees  # noqa: PLC0415
 
+        idle = mock.patch.object(flow_worktrees, "active_writer", return_value=None)
+        idle.start()
+        self.addCleanup(idle.stop)
         preview = {Path(e["path"]).name: e["action"] for e in flow_worktrees.prune(self.repo, "main", False, False)}
         self.assertEqual("REMOVE", preview["merged"])
         self.assertEqual("REPORT", preview["dirty"])
@@ -208,6 +219,31 @@ class WorktreeTests(RepoCase):
         for kept in (dirty, unpushed, fresh):
             self.assertTrue(kept.exists())
         self.assertNotIn("merged", git(self.repo, "branch", "--list", "merged"))
+
+
+    @unittest.skipUnless(shutil.which("lsof"), "lsof is not installed")
+    def test_a_worktree_in_use_is_kept(self) -> None:
+        merged = self.add("busy")
+        git(merged, "commit", "-q", "--allow-empty", "-m", "b")
+        git(self.repo, "merge", "-q", "--no-ff", "busy", "-m", "merge")
+        git(self.repo, "push", "-q", "origin", "main")
+        import flow_worktrees  # noqa: PLC0415
+
+        holder = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], cwd=merged)
+        try:
+            [entry] = [e for e in flow_worktrees.prune(self.repo, "main", True, False) if Path(e["path"]).name == "busy"]
+        finally:
+            holder.kill()
+            holder.wait()
+        self.assertEqual("REPORT", entry["action"])
+        self.assertIn("in use by process", entry["reason"])
+        self.assertTrue(merged.exists())
+
+    def test_a_missing_process_check_keeps_the_worktree(self) -> None:
+        import flow_worktrees  # noqa: PLC0415
+
+        with mock.patch.object(flow_worktrees.subprocess, "run", side_effect=FileNotFoundError):
+            self.assertIn("cannot check", flow_worktrees.active_writer(self.repo))
 
 
 class GateTests(RepoCase):

@@ -7,7 +7,11 @@ files in `.nobrainer/tasks/` when it is `files`. Order: priority (labels P0-P3 o
 labelled or marked blocked, needs-decision or wontfix, items another runner claimed in
 the last `--claim-hours`, and items without a DoD (listed as "write DoD first"). The
 picked item is claimed under a lock in `.nobrainer/queue/`, so two runners never take
-the same item. `release N` drops a claim. Exit 0 with one item, 4 when nothing is ready.
+the same item. `release N` drops a claim. The lock and claims are local to one checkout: when several
+checkouts or cloud runs share a queue, pass `--claim-label in-progress` so the claim also
+lives on the issue, where every run sees it. Items labelled `in-progress` or
+`ready-to-merge` (files: `STATUS: IN_REVIEW`) are skipped. Exit 0 with one item, 4 when
+nothing is ready.
 """
 
 from __future__ import annotations
@@ -26,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import load, config_path, state_dir, write_atomic  # noqa: E402
 from flow_dod import parse  # noqa: E402
 
-SKIP = {"blocked", "needs-decision", "wontfix", "duplicate", "on-hold"}
+SKIP = {"blocked", "needs-decision", "wontfix", "duplicate", "on-hold", "in-progress", "ready-to-merge"}
 PRIORITY_LABEL = re.compile(r"^(?:p([0-3])|priority[:/ -]?(critical|high|medium|low))$", re.I)
 WORDS = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 FILE_FIELD = re.compile(r"^(PRIORITY|STATUS|CREATED):\s*(\S.*)$", re.M)
@@ -66,7 +70,7 @@ def from_files(folder: Path) -> list[dict]:
         if status in ("complete", "done", "closed"):
             continue
         labels = [f"p{fields['PRIORITY'].lstrip('Pp')}"] if fields.get("PRIORITY") else []
-        if status.replace("_", "-") in SKIP or status == "owner-decision-required":
+        if status.replace("_", "-") in SKIP or status in ("owner-decision-required", "in-review"):
             labels.append("blocked")
         title = next((line.lstrip("# ").strip() for line in text.splitlines() if line.startswith("#")), path.stem)
         items.append({"id": path.stem, "title": title, "labels": labels,
@@ -128,6 +132,8 @@ def main(argv: list[str] | None = None) -> int:
     nxt.add_argument("--issues-json", type=Path, help="read issues from this file instead of gh")
     nxt.add_argument("--claim-hours", type=float, default=12.0)
     nxt.add_argument("--no-claim", action="store_true", help="preview only")
+    nxt.add_argument("--claim-label", help="also label the picked issue (e.g. in-progress) so other "
+                     "checkouts and cloud runs skip it; needs the issues consent")
     release = sub.add_parser("release")
     release.add_argument("id")
     args = parser.parse_args(argv)
@@ -161,6 +167,12 @@ def main(argv: list[str] | None = None) -> int:
             if not args.no_claim:
                 claims[chosen["id"]] = time.time()
                 write_atomic(folder / "claims.json", json.dumps(claims) + "\n")
+                if args.claim_label and source == "issues":
+                    labelled = subprocess.run(["gh", "issue", "edit", chosen["id"], "--add-label", args.claim_label],
+                                              cwd=args.cwd, capture_output=True, text=True, check=False)
+                    if labelled.returncode != 0:
+                        print(f"CLAIM_LABEL_FAILED: {labelled.stderr.strip()[:200]}", file=sys.stderr)
+                        return 2
             print(json.dumps({"next": chosen["id"], "title": chosen["title"], "source": source,
                               "priority": priority(chosen["labels"])}))
             return 0
