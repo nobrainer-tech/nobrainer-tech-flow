@@ -111,12 +111,13 @@ def read_claims(folder: Path) -> dict:
         return {}
 
 
-def pick(items: list[dict], claims: dict, claim_hours: float) -> tuple[dict | None, list[dict]]:
+def pick(items: list[dict], claims: dict, claim_hours: float, extra_skip: str | None = None) -> tuple[dict | None, list[dict]]:
     now = time.time()
     live = {key for key, at in claims.items() if now - at < claim_hours * 3600}
     ready, missing_dod = [], []
     for item in items:
-        if {label.lower() for label in item["labels"]} & SKIP or item["id"] in live:
+        skip = SKIP | ({extra_skip.lower()} if extra_skip else set())
+        if {label.lower() for label in item["labels"]} & skip or item["id"] in live:
             continue
         (ready if item["has_dod"] else missing_dod).append(item)
     ready.sort(key=lambda item: (priority(item["labels"]), item["created"], item["id"]))
@@ -165,21 +166,22 @@ def main(argv: list[str] | None = None) -> int:
                 items = from_issues(args.cwd, raw)
             else:
                 items = from_files(state_dir(args.cwd) / "tasks")
-            chosen, missing = pick(items, claims, args.claim_hours)
+            chosen, missing = pick(items, claims, args.claim_hours, args.claim_label)
             for item in missing:
                 print(f"WRITE_DOD_FIRST: {item['id']} {item['title']}")
             if chosen is None:
                 print("QUEUE_EMPTY: nothing ready")
                 return 4
             if not args.no_claim:
-                claims[chosen["id"]] = time.time()
-                write_atomic(folder / "claims.json", json.dumps(claims) + "\n")
                 if args.claim_label and source == "issues":
+                    # The shared claim first: a failure leaves no local claim behind.
                     labelled = subprocess.run(["gh", "issue", "edit", chosen["id"], "--add-label", args.claim_label],
                                               cwd=args.cwd, capture_output=True, text=True, check=False)
                     if labelled.returncode != 0:
                         print(f"CLAIM_LABEL_FAILED: {labelled.stderr.strip()[:200]}", file=sys.stderr)
                         return 2
+                claims[chosen["id"]] = time.time()
+                write_atomic(folder / "claims.json", json.dumps(claims) + "\n")
             print(json.dumps({"next": chosen["id"], "title": chosen["title"], "source": source,
                               "priority": priority(chosen["labels"])}))
             return 0

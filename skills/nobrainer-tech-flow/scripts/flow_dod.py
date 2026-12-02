@@ -29,9 +29,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import _git, state_dir, tree_changes, write_atomic  # noqa: E402
 from flow_evidence import redact_text  # noqa: E402
 
-HEADING = re.compile(r"^\s{0,3}#{1,6}\s*(?:dod|definition of done|done when|acceptance)\b.*$", re.I)
+HEADING = re.compile(r"^\s{0,3}(#{1,6})\s*(?:dod|definition of done|done when|acceptance)\b.*$", re.I)
 INLINE = re.compile(r"^\s*(?:\*\*)?(?:dod|definition of done|done when)(?:\*\*)?\s*:\s*(.*)$", re.I)
-ANY_HEADING = re.compile(r"^\s{0,3}#{1,6}\s")
+ANY_HEADING = re.compile(r"^\s{0,3}(#{1,6})\s")
 ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+)$")
 COMMAND = re.compile(r"`\$ ([^`]+)`")
 TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")
@@ -39,18 +39,21 @@ TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")
 
 def parse(text: str) -> list[dict]:
     """The DoD items of TEXT: [{text, command}], command None for a manual item."""
-    items, inside = [], False
+    items, inside, level = [], False, 7
     for line in text.splitlines():
         inline = INLINE.match(line)
-        if HEADING.match(line) or inline:
+        heading = HEADING.match(line)
+        if heading or inline:
             inside = True
+            level = len(heading.group(1)) if heading else 7
             rest = inline.group(1).strip() if inline else ""
             if rest:
                 command = COMMAND.search(rest)
                 items.append({"text": rest, "command": command.group(1).strip() if command else None})
             continue
-        if inside and ANY_HEADING.match(line):
-            inside = False
+        other = ANY_HEADING.match(line)
+        if inside and other and len(other.group(1)) <= level:
+            inside = False  # a sibling or parent heading ends the DoD; subheadings stay inside
         if inside:
             match = ITEM.match(line)
             if match:

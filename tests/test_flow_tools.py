@@ -143,6 +143,12 @@ class DodTests(RepoCase):
         stored = flow_dod.result_path(self.repo, "issue-9", result["head"]).read_text(encoding="utf-8")
         self.assertNotIn(secret, stored)
 
+    def test_subheadings_stay_inside_the_dod(self) -> None:
+        dod = "## DoD\n- [ ] fast `$ true`\n### Required safety checks\n- [ ] safety `$ false`\n## Notes\n- not a check\n"
+        items = flow_dod.parse(dod)
+        self.assertEqual(["true", "false"], [item["command"] for item in items])
+        self.assertEqual("FAIL", flow_dod.check(self.repo, "issue-10", dod, True, 60)["verdict"])
+
     def test_inline_dod_line_is_parsed(self) -> None:
         items = flow_dod.parse("DoD: build is green `$ make build`\n")
         self.assertEqual([{"text": "build is green `$ make build`", "command": "make build"}], items)
@@ -178,6 +184,19 @@ class QueueTests(RepoCase):
                   dict(self.ISSUES[0], labels=[{"name": "P3"}, {"name": "ready-to-merge"}])]
         done = run(SCRIPTS / "flow_queue.py", "--cwd", str(self.repo), "next", "--source", "issues",
                    "--issues-json", str(self.issues_file(issues)))
+        self.assertEqual(4, done.returncode)
+
+    def test_a_failed_shared_claim_leaves_no_local_claim_and_custom_labels_are_skipped(self) -> None:
+        path = self.issues_file([self.ISSUES[1]])
+        failing = subprocess.CompletedProcess([], 1, "", "boom")
+        with mock.patch.object(flow_queue.subprocess, "run", return_value=failing):
+            code = flow_queue.main(["--cwd", str(self.repo), "next", "--source", "issues", "--issues-json", str(path),
+                                    "--claim-label", "claimed"])
+        self.assertEqual(2, code)
+        self.assertEqual({}, flow_queue.read_claims(flow_config.state_dir(self.repo) / "queue"))
+        claimed = self.issues_file([dict(self.ISSUES[1], labels=[{"name": "P0"}, {"name": "claimed"}])])
+        done = run(SCRIPTS / "flow_queue.py", "--cwd", str(self.repo), "next", "--source", "issues",
+                   "--issues-json", str(claimed), "--claim-label", "claimed", "--no-claim")
         self.assertEqual(4, done.returncode)
 
     def test_release_removes_the_shared_label(self) -> None:
