@@ -175,9 +175,9 @@ Then start with `$nobrainer-tech-flow:nobrainer-tech-flow` or say "Use nobrainer
 **npm** (Node 18+ and Python 3.11+); `--client` is `codex`, `claude`, `opencode` or `copilot`:
 
 ```sh
-npx nobrainer-tech-flow@2.13.1 --client codex            # preview: changes nothing
-npx nobrainer-tech-flow@2.13.1 --client codex --apply    # install
-npx nobrainer-tech-flow@2.13.1 --client codex --undo --apply
+npx nobrainer-tech-flow@2.14.0 --client codex            # preview: changes nothing
+npx nobrainer-tech-flow@2.14.0 --client codex --apply    # install
+npx nobrainer-tech-flow@2.14.0 --client codex --undo --apply
 ```
 
 **Any coding agent** (Git install with preview and undo; macOS, Linux and Windows, no
@@ -302,6 +302,14 @@ flowchart TD
 [`nobrainer-review`](skills/nobrainer-review/).
 What each one owns and its trigger aliases:
 [skill table](docs/HOW_IT_WORKS.md#eighteen-skills-distinct-ownership).
+
+## What's new in 2.14.0
+
+Flow installs can-do as its working method with one precedence order, keeps project
+settings in a v2 config with consents stored outside the repository, and moves the rules
+that have no exceptions (next task, definition of done, worktree cleanup, commit and
+consent gates, wiki tidy) into scripts and hooks. A shared init works in chat and in the
+terminal with every consent off by default. Details: [release notes](RELEASE-NOTES.md).
 
 ## What's new in 2.13.1
 

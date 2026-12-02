@@ -48,6 +48,7 @@ them. Section numbers refer to the shared `SKILL.md` body.
 
 | Guide section | Source mechanism | Portable treatment |
 |---|---|---|
+| Priority rules | Authored addition, 2026-12-02 | One-line summaries of the most important rules, placed first so that they survive when a client keeps only the start of the skill. |
 | 1. Requested work | [Full scope][full-scope], [lean delivery][lean-delivery], [software task interpretation][software-focus] | Preserve the user's exact outcome and later corrections; interpret shorthand in the current task, including non-code work. |
 | 2. Result and start | [Ambitious tasks][ambitious], [task tracking][task-tracking] | Keep the full outcome, break down substantial work, and use a tracker only when useful and actually available. |
 | 3. Uncertainty | [Autonomy][autonomy], [full scope][full-scope] | Resolve facts yourself, choose reversible defaults, isolate a genuinely blocking decision and continue independent work. |
@@ -70,6 +71,24 @@ Core operational ranges in the assembled snapshots: Fable lines 15-155,
 Mythos lines 27-129, and Opus lines 13-121. The Fable/Opus material following
 `Session context` contains publisher-supplied environment and user material;
 it is not a universal model specification and was not imported.
+
+## 2026-12-02 additions
+
+The guide gained authored rules. They come from the maintainer's working
+practice, not from the sources above:
+
+- the "Priority rules" list at the top;
+- a tool note on the shell-call rules in the opening paragraphs;
+- research of primary sources before choosing a path (section 3);
+- recommend and act, with one prepared recommendation at an approval gate (section 3);
+- a one-sentence confirmation of a brief from another agent (section 11);
+- at most two corrective attempts per observed failure, then diagnosis (section 12);
+- the reply language and the report order (section 16).
+
+No existing rule was removed. The two-attempt limit does not ask the user a
+new question after a fixed count; after it, the agent diagnoses and chooses a
+new path or reports the blocked operation. The length measurements below
+describe the 2026-11-04 revision and do not include these additions.
 
 ## Deliberate changes required for portability
 
