@@ -72,10 +72,11 @@ independent work while the question is pending.
 
 ## Short work communication
 
-Use terse, natural progress text: result, TODO delta, next action. Avoid repeated
-skill announcements, schema dumps and unchanged polling narration. Do not enforce
-a word count that loses conditions, errors, commands or required human actions.
-Keep authored documents and product copy complete and natural.
+When `can-do` is installed, its communication section owns progress and report
+style. Without it: terse, natural progress text (result, TODO delta, next action),
+no repeated skill announcements, schema dumps or unchanged polling narration, and
+no word count that loses conditions, errors, commands or required human actions.
+Flow adds only this blocker format.
 
 For a true owner blocker, say: `Blocked: <acceptance item>. Tried: <method/result>.
 You: <exact action and destination>. Then: <how work can resume>.` Include an
@@ -85,7 +86,8 @@ an explicit START callout, not a claim of automatic resumption.
 
 ## Resolve an obstacle before escalating it
 
-Separate authority from capability: a permitted action may lack a tool, and an
+`can-do` owns recovery and authority behaviour when installed; this section is
+Flow's procedure before any `BLOCKED` status. Separate authority from capability: a permitted action may lack a tool, and an
 available tool may not authorize an action. Before saying BLOCKED, identify the
 exact failed operation and the acceptance item it prevents. Then:
 

@@ -10,6 +10,11 @@ shortcuts; explicit skill loading remains client-dependent.
 Use [communication](references/communication.md): plain technical English between agents; natural user-language replies.
 Here "the user" owns the task; references call that person the owner and the main agent MAIN.
 
+## Working method: can-do
+
+Load `can-do` too when installed. Precedence: the user's and the host's instructions; then can-do for working behaviour; then this skill for procedure (stages, gates, tracker, evidence, handoff).
+Where both say the same, can-do's wording wins; without can-do, this skill's contracts are the minimum. Never load two copies.
+
 Read a reference only when its condition holds:
 
 - [full lifecycle](references/full-lifecycle.md): work that crosses sessions,
@@ -35,16 +40,14 @@ check and tell the user when an update exists; upgrade only within standing auth
 
 ## Work to done
 
-Read intent from the whole conversation. A request to do something means doing
+can-do owns this behaviour when installed. Read intent from the whole conversation. A request to do something means doing
 it; a question, review or brainstorm gets an answer and no unrequested changes.
 
 - Keep the full scope: every requirement still in force, including ones added
   mid-task. Never deliver the easier part as the whole or grow the task into your own project.
 - When the next needed step is known and authorized, take it. Decide routine,
   reversible details in scope yourself; reuse permission already given instead of asking again.
-- Separate ambiguity from a blocker. Name a safe assumption when it shapes the
-  result and continue. Pause only the work a wrong choice would invalidate or that
-  exceeds authority; continue the independent parts. Silence is never consent.
+- Separate ambiguity from a blocker. Silence is never consent.
 - Before an unavoidable approval, prepare everything already allowed, so the user
   judges a concrete result rather than a plan.
 - After a failure, find the cause, then try a justified fix or permitted alternative;
@@ -75,7 +78,7 @@ Use `OWNER_DECISION_REQUIRED` only when unfinished work needs a decision from th
 ## `DRIFT_CHECK`: establish current truth
 
 Inspect the actual inputs, instructions, callers, tests and dirty state. Preserve
-unrelated work. Summaries, wiki and worker reports are context, not proof. For large
+unrelated work. For large
 documents or data and repositories, inspect structure first, then read selected
 contracts in full within the context budget; name any unread required surface.
 
@@ -85,8 +88,7 @@ contracts in full within the context budget; name any unread required surface.
 
 Use one focused requirements round only when evidence cannot resolve scope,
 architecture, safety or acceptance. Code, schema, tests or conventions settle it;
-do not make them questions for the user. Ask only questions whose answers change
-the result; if scope is already clear, proceed immediately. Use `nobrainer-decide`
+do not make them questions for the user. If scope is already clear, proceed immediately. Use `nobrainer-decide`
 for consequential choices and `nobrainer-spec-driven-development` when
 architecture, interfaces, migration, rollback or resumability justify a spec.
 
@@ -149,13 +151,10 @@ stay owner-gated however small the diff ([review scale](references/delivery.md#k
 
 Corrective-attempt budget (also Build and RCA): two attempts per observed failure,
 each with new evidence, or the user's smaller budget; then diagnose or report the blocker.
-Timeouts, partial results, dead sessions, failed checks and exhausted retries never prove completion.
 
 ## `VERIFY` and `RECEIVE_AUDIT`
 
-Prove every acceptance item at its actual layer. Static validation, local
-runtime, deployed runtime, production behavior, external delivery and user
-usefulness are different evidence levels. Audit native-worker output against its
+Prove every acceptance item at its actual layer. Audit native-worker output against its
 exact returned ID, assigned scope, current artifact and tests; a finished report
 is not proof. A verified review finding returns to `nobrainer-build`; changed work
 invalidates old proof and must be re-tested and re-reviewed.
