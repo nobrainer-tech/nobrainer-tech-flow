@@ -2,13 +2,16 @@
 """Deterministic gates that flow_guard.py's PreToolUse and SessionStart hooks call.
 
 - Commit guard: `git commit` is denied when the staged change adds a file under
-  `.nobrainer/`, a log file or an environment file, or adds a line that looks like a
-  credential. Already tracked files are the project's choice and pass.
+  `.nobrainer/`, a log file or an environment file, or when the commit would add a line
+  that looks like a credential (with `-a` or pathspecs, the unstaged changes count too).
+  Already tracked files are the project's choice and pass.
 - Consent gate, only in a project with a v2 `.nobrainer/flow.json`: `gh pr merge` needs
   the `auto_merge` consent, `gh issue create` needs `issues`, a push to the base branch
   needs `push_base`, and deleting a remote branch, a repository or an unmerged local
-  branch needs `delete`. Consents come from the user's store (consent_store.py), never
-  from the repository.
+  branch needs `delete`. A merge is checked against the PR's own base and repository,
+  a push against the branches it would write (flow_targets.py); an unresolved push is
+  denied only when `project.base_branch` is set. Consents come from the user's store
+  (consent_store.py), never from the repository.
 - Compaction state: one line with the branch, the commit, the tracker and the DoD
   verdict for this commit, re-injected after compaction.
 
@@ -25,8 +28,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-SEGMENT = re.compile(r"[;&|\n]")
+import flow_targets  # noqa: E402
 NEW_FILE_BLOCKED = (
     (re.compile(r"(^|/)\.nobrainer/"), "Flow working state (.nobrainer/) stays out of Git"),
     (re.compile(r"\.log$"), "log files stay out of Git"),
@@ -50,16 +52,23 @@ def _run(cwd: str | None, *args: str) -> str | None:
 
 
 def segments(command: str) -> list[str]:
-    return [part.strip() for part in SEGMENT.split(command.replace("\\\n", " ")) if part.strip()]
+    return flow_targets.segments(command)
 
 
 def commit_guard(command: str, cwd: str | None) -> str | None:
     """A deny reason when a `git commit` would add blocked files or credentials."""
-    if not any(re.match(r"^git\s+(?:-\S+\s+\S+\s+)*commit\b", part) for part in segments(command)):
+    commits = [part for part in segments(command) if re.match(r"^git\s+(?:-\S+\s+\S+\s+)*commit\b", part)]
+    if not commits:
         return None
     added = _run(cwd, "git", "diff", "--cached", "--name-only", "--diff-filter=A")
     if added is None:
         return None
+    # `-a` and pathspecs commit working-tree changes the index does not hold yet.
+    extra = []
+    for part in commits:
+        every, paths = flow_targets.commit_scope(part)
+        if every or paths:
+            extra.append(["--", *paths] if paths else [])
     reasons = []
     for name in added.splitlines():
         for pattern, why in NEW_FILE_BLOCKED:
@@ -67,13 +76,15 @@ def commit_guard(command: str, cwd: str | None) -> str | None:
                 reasons.append(f"{name}: {why}")
                 break
     diff = _run(cwd, "git", "diff", "--cached", "--unified=0", "--no-color") or ""
+    for spec in extra:
+        diff += _run(cwd, "git", "diff", "HEAD", "--unified=0", "--no-color", *spec) or ""
     try:
         from flow_guard import CREDENTIALS  # noqa: PLC0415 - one list of credential shapes
     except ImportError:
         CREDENTIALS = ()
     for line in diff.splitlines():
         if line.startswith("+") and not line.startswith("+++") and any(p.search(line) for p in CREDENTIALS):
-            reasons.append("a staged line looks like a credential")
+            reasons.append("a line this commit would add looks like a credential")
             break
     if not reasons:
         return None
@@ -89,23 +100,19 @@ def _base_branch(cwd: str | None, document: dict) -> str:
     return head.strip().removeprefix("origin/") if head else "main"
 
 
-def _push_to_base(part: str, cwd: str | None, base: str) -> bool:
+def _push_to_base(part: str, cwd: str | None, base: str, base_configured: bool) -> bool:
+    """True when this push writes the base branch, or cannot be resolved while the project
+    names a protected base. An unresolved push in a project without one stays allowed."""
     try:
         words = shlex.split(part)
     except ValueError:
         return False
     if words[:1] != ["git"] or "push" not in words:
         return False
-    rest = [w for w in words[words.index("push") + 1:] if not w.startswith("-")]
-    current = (_run(cwd, "git", "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
-    if len(rest) >= 2:
-        destinations = []
-        for ref in rest[1:]:
-            destination = ref.lstrip("+").split(":")[-1].removeprefix("refs/heads/")
-            # HEAD (or @) as the destination means the current branch.
-            destinations.append(current if destination in ("HEAD", "@") else destination)
-        return base in destinations
-    return current == base
+    branches = flow_targets.push_branches(part, cwd, base)
+    if branches is None:
+        return base_configured
+    return base in branches
 
 
 def repo_of(command_part: str, cwd: str | None) -> str | None:
@@ -167,19 +174,23 @@ def consent_gate(command: str, cwd: str | None) -> str | None:
         for pattern, scope in GATED:
             if pattern.search(part):
                 target = push_destination(part, cwd) if part.startswith("git") and " push" in part else repo_of(part, cwd)
-                needed.append((scope, target))
-        if _push_to_base(part, cwd, base):
-            needed.append(("push_base", push_destination(part, cwd)))
+                branch = base
+                if scope == "auto_merge":  # the PR's own base and repository, not the configured ones
+                    resolved = flow_targets.pr_base(part, cwd)
+                    branch, target = resolved if resolved else (base, target)
+                needed.append((scope, target, branch))
+        if _push_to_base(part, cwd, base, bool(document["project"]["base_branch"])):
+            needed.append(("push_base", push_destination(part, cwd), base))
     if not needed:
         return None
     project = consent_store.project_identity(folder)
-    for scope, target in dict.fromkeys(needed):
-        allowed, reason = consent_store.check(project, scope, target=target,
-                                              base_branch=base if scope in consent_store.BRANCH_SCOPES else None)
+    for scope, target, branch in dict.fromkeys(needed):
+        bound = scope in consent_store.BRANCH_SCOPES
+        allowed, reason = consent_store.check(project, scope, target=target, base_branch=branch if bound else None)
         if not allowed:
             return (f"Flow consent gate: {reason} for {project}. Ask the user once; if they agree, record "
                     f"their words with consent_store.py grant --scope {scope} --target {target or '<repo>'} "
-                    f"{'--base-branch ' + base + ' ' if scope in consent_store.BRANCH_SCOPES else ''}"
+                    f"{'--base-branch ' + branch + ' ' if bound else ''}"
                     "--evidence-source user-message --evidence-text '<their words>', then retry. "
                     "Meanwhile continue other work.")
     return None

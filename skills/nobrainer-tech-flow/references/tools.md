@@ -33,7 +33,8 @@ An item is checkable when it carries a command in backticks that starts with `$ 
 
 The second item has no command, so the verdict is at best `NEEDS_MANUAL` until a person
 or a separate check confirms it. A DoD read from an issue runs its commands only when
-the issue's author has write access (owner, member or collaborator); otherwise the
+GitHub confirms that the issue's author has write, maintain or admin permission on the
+repository (an organization member with read access is not enough); otherwise the
 verdict is `UNTRUSTED` and nothing runs. A pass describes one commit: after a new
 commit, check again.
 
@@ -43,11 +44,16 @@ commit, check again.
 `flow_guard.py`. Its `pre-tool` hook runs these deterministic gates first:
 
 - **Commit guard:** denies a `git commit` that adds a file under `.nobrainer/`, a log,
-  an environment file, or a line that looks like a credential.
+  an environment file, or a line that looks like a credential, also in the unstaged
+  changes that `git commit -a` or `git commit <paths>` would take.
 - **Consent gate:** only in a project with a v2 config; denies `gh pr merge`,
   `gh issue create`, a push to the base branch, and deleting a remote branch, a
   repository or an unmerged local branch until the user's consent is recorded
-  ([consents](config.md#consents)). The denial tells the agent to ask once and to
+  ([consents](config.md#consents)). A merge is checked against the pull request's own
+  base and repository (`gh pr view`); a push against the branches it would really
+  write (refspecs, `remote.<name>.push`, `push.default`, the upstream). A push that
+  cannot be resolved locally is denied only when the project names its base branch
+  (`project.base_branch`). Quoted text is not a command; `$(...)` is. The denial tells the agent to ask once and to
   continue with other work meanwhile.
 - **After compaction:** the `session` hook adds one line with the branch, the commit,
   the tracker and the DoD verdicts for that commit, so the task state survives.

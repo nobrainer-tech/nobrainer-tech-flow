@@ -1,0 +1,31 @@
+# Independent review fixes: safety and consent gates — 2026-12-02
+
+Source: an independent review of `v2.13.1..41a8ea1` (22 findings). This record covers
+the gates that protect people: secrets, consent for writes outside the working copy,
+and the merge and push base checks. The DoD and the other non-security gates are not
+made stricter here.
+
+Each finding got a test in `tests/test_safety_gates.py` first. All nine tests failed on
+`origin/main` (run in a detached worktree with only the test file and the two new
+helper modules copied in: 5 failures, 4 errors where the old gate returned no denial),
+and pass after the fix.
+
+| Finding | Scenario that failed | Fix |
+|---|---|---|
+| 1 (P0) | an issue by a `MEMBER` with read access had its DoD commands run | `flow_dod.issue_source` asks GitHub for the author's repository permission; only write, maintain or admin is trusted |
+| 3 (P0) | a grant saved an old snapshot over a concurrent revoke | `consent_store` holds an OS lock on a per-project file across each read-modify-write (`flow_lock.py`) |
+| 4 (P0) | merge consent for `main` let a PR into `release` through | the gate reads the PR's own base and repository with `gh pr view` |
+| 5 (P0) | a feature branch whose upstream is `main` pushed without `push_base` | `flow_targets.push_branches` resolves refspecs, `remote.<name>.push`, `push.default` and the upstream; `--all` counts as the base; an unresolved push is denied only when `project.base_branch` is set |
+| 6 (P0) | `git commit -am` committed a credential that was not staged | the guard also scans `git diff HEAD` for `-a` and for pathspecs |
+| 7 (P0) | `curl -u user:password` was stored in plain text | `-u`/`-U` after `curl`, `--user`, `--proxy-user` and their inline forms are redacted |
+| 9 (P0) | a claim label was written without the `issues` consent | labels need the consent; without it the claim stays local and a note says so |
+| 16 (P1) | a quoted example `echo '...; gh issue create'` was denied | quote-aware splitting; `$(...)` and backticks outside single quotes still count |
+
+`nobrainer-tech-flow` references: `tools.md` (guards), `config.md` (consents).
+
+## Results
+
+SAFETY_GATES_RESULT: PASS (9 new tests failed before and pass after; `tests/test_flow_tools.py` unchanged in intent, label tests now mock the consent)
+
+Not checked here: a live `gh pr view` against GitHub inside the hook (mocked), and
+Windows locking (`msvcrt`) in CI.
