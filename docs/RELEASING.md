@@ -6,7 +6,8 @@ Every channel below carries the same version from the same tag, and its links
 when each channel reads back that version, or the gap is reported:
 
 0. Before tagging, run `python3 scripts/check_release_gates.py --release
-   --behaviour-evidence <record>`: the companion lock and hashes, can-do changed by
+   --behaviour-evidence <record>` (add `--base-ref vPREVIOUS` when the latest `v*` tag
+   is not the previous release): the companion lock and hashes, can-do changed by
    additions only against the previous release, v1 to v2 migration and its idempotence,
    consent denials, the scripts on good and broken samples, scheduler deduplication
    (tidy lock and queue claims), a clean-home install, and the recorded clean-client

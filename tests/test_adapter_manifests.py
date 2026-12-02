@@ -79,6 +79,11 @@ class ReleaseGateTests(unittest.TestCase):
         broken = "# Title\n\nRule one, reworded.\nRule two.\n"
         self.assertEqual(["Rule one."], check_release_gates.removed_lines(old, broken))
 
+    def test_an_unreadable_baseline_fails_instead_of_passing(self) -> None:
+        self.assertEqual("FAIL", check_release_gates.companion_additions("this-ref-does-not-exist")[0])
+        self.assertEqual("FAIL", check_release_gates.companion_additions(None)[0])
+        self.assertEqual("PASS", check_release_gates.companion_additions("HEAD")[0])
+
     def test_gate_script_reports_each_gate(self) -> None:
         done = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_release_gates.py"), "--skip-tests",
                                "--base-ref", "HEAD"], capture_output=True, text=True, cwd=ROOT)

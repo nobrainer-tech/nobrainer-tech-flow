@@ -4,7 +4,8 @@
 Gates (each prints `GATE <name>: PASS|FAIL|NOT_RUN`):
 
 - `companion-lock`: the copied companion files match `scripts/companions.json`.
-- `companion-additions`: compared with `--base-ref` (default origin/main), the pinned
+- `companion-additions`: compared with `--base-ref` (default: the latest `v*` release
+  tag; an unreadable ref fails), the pinned
   `can-do` files only gained lines. A removed line passes only when the same line
   still appears elsewhere in the new file (moved, such as the priority header).
 - `config-migration`, `consent-denial`, `tools`, `scheduler-dedupe`, `clean-install`:
@@ -62,7 +63,19 @@ def git_show(ref: str, path: str) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
-def companion_additions(base_ref: str) -> tuple[str, str]:
+def previous_release() -> str | None:
+    done = subprocess.run(["git", "-C", str(ROOT), "describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD"],
+                          capture_output=True, text=True, check=False)
+    return done.stdout.strip() or None if done.returncode == 0 else None
+
+
+def companion_additions(base_ref: str | None) -> tuple[str, str]:
+    if base_ref is None:
+        return "FAIL", "no previous release tag found; pass --base-ref <previous release>"
+    verified = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "--quiet", f"{base_ref}^{{commit}}"],
+                              capture_output=True, text=True, check=False)
+    if verified.returncode != 0:
+        return "FAIL", f"base ref {base_ref!r} cannot be read; nothing was compared"
     problems = []
     for name, entry in sync_companions.load_lock().items():
         for relative in entry["files"]:
@@ -92,7 +105,7 @@ def behaviour(evidence: Path | None) -> tuple[str, str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--base-ref", default="origin/main")
+    parser.add_argument("--base-ref", help="baseline for the additions check (default: the latest v* release tag)")
     parser.add_argument("--behaviour-evidence", type=Path)
     parser.add_argument("--release", action="store_true", help="NOT_RUN gates also fail")
     parser.add_argument("--skip-tests", action="store_true", help=argparse.SUPPRESS)
@@ -100,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     results = []
     lock_problems = sync_companions.check(sync_companions.load_lock())
     results.append(("companion-lock", "FAIL" if lock_problems else "PASS", "; ".join(lock_problems) or "files match the lock"))
-    results.append(("companion-additions", *companion_additions(args.base_ref)))
+    results.append(("companion-additions", *companion_additions(args.base_ref or previous_release())))
     for name, modules in TEST_GATES.items():
         results.append((name, *(("NOT_RUN", "skipped") if args.skip_tests else test_gate(modules))))
     results.append(("clean-client-behaviour", *behaviour(args.behaviour_evidence)))
