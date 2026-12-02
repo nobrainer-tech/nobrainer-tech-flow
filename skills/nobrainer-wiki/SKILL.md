@@ -134,7 +134,12 @@ missing speech from surrounding context.
 
 ## `TIDY_AUDIT` and `TIDY_APPLY`
 
-Start an audit with `python3 <wiki-skill-dir>/scripts/check_okf.py <WIKI_ROOT>`: it
+Tidy runs when more than 48 hours passed since the last one, not on a fixed hour:
+`python3 <wiki-skill-dir>/scripts/wiki_tidy.py due <WIKI_ROOT>` reads the stamp
+`.okf/last-tidy`, and `wiki_tidy.py run <WIKI_ROOT> --mode audit|mechanical` takes a
+lock, audits, applies only mechanical format fixes in `mechanical` mode, then writes
+`.okf/tidy-report.json` and the new stamp. Flow's init and guards start it for a
+connected wiki. Start a manual audit with `python3 <wiki-skill-dir>/scripts/check_okf.py <WIKI_ROOT>`: it
 reports OKF conformance (YAML frontmatter, reserved `index.md`/`log.md` forms) apart
 from quality findings (dangling links, pages without `type`, reached `stale_after`,
 unindexed pages). Conformance failures are mechanical; quality findings need judgment.

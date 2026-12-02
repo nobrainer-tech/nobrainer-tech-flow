@@ -613,16 +613,32 @@ def session(payload: dict) -> dict | None:
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
 
 
+def wiki_tidy(payload: dict) -> dict | None:
+    """SessionStart at startup: start a due 48-hour wiki tidy in the background."""
+
+    cwd = payload.get("cwd")
+    folder = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else os.getcwd()
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import flow_gates
+
+    line = flow_gates.wiki_tidy_start(folder)
+    if line is None:
+        return None
+    return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": line}}
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if len(argv) != 1 or argv[0] not in ("pre-tool", "pre-edit", "stop", "session"):
-        print("usage: flow_guard.py pre-tool|pre-edit|stop|session  (reads the hook payload on stdin)", file=sys.stderr)
+    if len(argv) != 1 or argv[0] not in ("pre-tool", "pre-edit", "stop", "session", "wiki-tidy"):
+        print("usage: flow_guard.py pre-tool|pre-edit|stop|session|wiki-tidy  (reads the hook payload on stdin)",
+              file=sys.stderr)
         return 1
-    if argv[0] == "session":
+    if argv[0] in ("session", "wiki-tidy"):
         # Whatever goes wrong, a session must start with no guard text and no error notice.
         try:
             payload = json.loads(sys.stdin.read())
-            result = session(payload) if isinstance(payload, dict) else None
+            handler = session if argv[0] == "session" else wiki_tidy
+            result = handler(payload) if isinstance(payload, dict) else None
             if result is not None:
                 sys.stdout.write(json.dumps(result) + "\n")
                 sys.stdout.flush()

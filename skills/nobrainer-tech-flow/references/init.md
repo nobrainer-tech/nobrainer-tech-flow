@@ -1,0 +1,97 @@
+# Project setup (init)
+
+Read when a project has no `.nobrainer/flow.json`, has a v1 file, or has `init.state`
+`pending`, or when the user asks to change Flow's project settings.
+
+## When it runs
+
+On the first Flow task in such a project, check with
+`python3 <flow-skill-dir>/scripts/flow_init.py status`. `INIT_NEEDED` starts setup once,
+before the task, in the user's language. It never blocks the task: if the user does
+not answer or wants to start working, use the defaults in memory, keep `init.state`
+`pending` and ask again next time only if they did not decline. A routine, a
+scheduled run or any run with no person to answer saves nothing.
+
+A v1 file is upgraded first (`flow_config.py migrate`); the decisions answer stays.
+
+## One contract, two surfaces
+
+`flow_init.py questions` prints the questions: each has a config key, a safe default,
+the choices, one plain sentence about the consequence, and the consent an "on" answer
+needs. The chat flow and the terminal wizard (`flow_init.py wizard`) ask exactly these,
+in this order. A person who is not technical can answer "yes" to every recommendation
+and gets a working, safe setup.
+
+In chat:
+
+1. Find the wiki first: `flow_init.py wiki` lists candidates in the detection order
+   below. Recommend the first one that exists, or say none was found and offer to
+   create one with `nobrainer-wiki` (`SETUP`) or to skip.
+2. Show the preview: `flow_init.py apply --defaults --wiki-path <path>` prints it and
+   saves nothing. It looks like this:
+
+   ```text
+   +------------------------------------------------------------------+
+   | NoBrainer.Tech Flow - project setup                    config v2 |
+   | github.com/acme/shop                                             |
+   +------------------------------------------------------------------+
+    1/7  Wiki          [CONNECTED ] recommended
+         Read and update the project's knowledge wiki (found automatically).
+         found: ~/wiki
+    3/7  Tasks         [FILES     ] recommended
+         Where the task list lives: local files kept out of Git, GitHub issues, or nowhere.
+    6/7  Auto-merge    [OFF       ] recommended
+         Merge on its own after DoD, CI, reviews and resolved threads.
+   ```
+   ```
+
+3. Ask in one message: "Keep these settings, or change any of them?" Explain only the
+   items the user asks about.
+4. Save what the user agreed to: write their answers to a small JSON file
+   (`{"tracker": "issues"}`; unanswered items keep the default) and run
+   `flow_init.py apply --answers <file> --wiki-path <path> --yes`, or `--defaults --yes`.
+   The helper saves through `flow_config.py`, keeps `.nobrainer/` out of Git and reads
+   the file back. Report `INIT_SAVED` only after that read-back.
+5. For each `CONSENT_NEEDED` line, the user's yes in this conversation is the evidence:
+   record it with `consent_store.py grant ... --evidence-source user-message
+   --evidence-text "<their words>"`. Never record a consent the user did not give.
+
+In a terminal, `flow_init.py wizard` asks the same questions with the default in
+brackets, shows the preview and saves on "yes". Without a terminal it saves nothing and
+reports `INIT_PENDING`.
+
+## Safe defaults
+
+| Setting | Default | Why |
+|---|---|---|
+| Wiki | connected when one is found | Knowledge is required; nothing is written without a task. |
+| Wiki tidy | audit every 48 hours | Reads only; `mechanical` also needs `wiki_write`. |
+| Tasks | files in `.nobrainer/tasks/` | Survive restarts, never reach Git, need no account. |
+| Priorities, auto-merge | off | They write outside the working copy. |
+| Pull requests | ask | The user decides per change until they allow more. |
+| Workers | reuse one, one at a time | Cheapest and safest; raise only for file-disjoint work. |
+| Context | host default | A larger window is set by the launcher, never mid-run. |
+
+## Wiki detection order
+
+1. A path the user gives now.
+2. The saved `wiki.path`.
+3. Project instructions or the installer block (`AGENTS.md`, `CLAUDE.md`): a
+   `.../WIKI.md` path or a `Knowledge root:` line.
+4. `WIKI.md` in the repository root, or `docs/wiki/` or `wiki/` with an `index.md`.
+5. Parent folders the user configured in `NOBRAINER_WIKI_ROOTS`.
+
+Recommend one candidate. A decline is saved (`wiki.state` `declined`) and not asked
+again.
+
+## The 48-hour wiki tidy
+
+With a connected wiki and `wiki.tidy.mode` not `off`, the tidy runs when more than
+`interval_hours` (48) passed since the stamp `<wiki>/.okf/last-tidy`. It needs no
+scheduler, so it works in every tool: the Claude Code guard runs it at session start
+(`scripts/install_guards.py`); other tools run
+`python3 <wiki-skill-dir>/scripts/wiki_tidy.py due <wiki>` and then `run`. A lock
+(`.okf/tidy.lock`) keeps two sessions from tidying at once. The run audits first
+(`check_okf.py`), applies only mechanical format fixes in `mechanical` mode, writes
+the report to `.okf/tidy-report.json` and the new stamp. It never rewrites content,
+commits or pushes; the model acts only on what the report names.
