@@ -38,9 +38,16 @@ the folders deleted.
 
 Pi: the `pi` CLI is not installed on this machine; no new check.
 
+Bot review of the first push found two gaps, each with a failing test first: only two
+skills were checked, so a module dropped from npm (an `.npmignore` in one skill) still
+passed; and an npm that exited with an error fell back to the `files` patterns and
+passed. Now every skill of the portfolio (`validate_skills.py` suite and companions)
+must be in npm and the ZIP, and a failing npm fails the gate; the `files` fallback is
+only for a machine without npm.
+
 ## Results
 
-TOOL_PACKAGES_RESULT: PASS (deterministic, 7 tests; gate script PASS on this checkout)
+TOOL_PACKAGES_RESULT: PASS (deterministic, 9 tests; gate script PASS on this checkout)
 OPENCODE_LOAD_RESULT: NOT_LOADED on OpenCode 2.2.5; level stays `REPOSITORY_CHECKED`
 PI_LOAD_RESULT: NOT_RUN (CLI not installed)
 

@@ -93,13 +93,17 @@ def tracked_files() -> set[str]:
 
 
 def npm_files() -> tuple[set[str], str]:
-    """The npm package's file list: `npm pack --dry-run`, else the `files` patterns."""
+    """The npm package's file list: `npm pack --dry-run`, else (only without npm) the
+    `files` patterns. An npm that fails gives no evidence, so it raises."""
     npm = shutil.which("npm")
     if npm:
         done = subprocess.run([npm, "pack", "--dry-run", "--json", "--ignore-scripts"], cwd=ROOT,
                               capture_output=True, text=True, check=False)
-        if done.returncode == 0:
+        try:
             return {entry["path"] for entry in json.loads(done.stdout)[0]["files"]}, "npm pack --dry-run"
+        except (ValueError, KeyError, IndexError, TypeError) as exc:
+            detail = (done.stderr or done.stdout).strip().splitlines()[-1:] or [str(exc)]
+            raise RuntimeError(f"npm pack --dry-run failed (exit {done.returncode}): {detail[0][:200]}") from exc
     patterns = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["files"]
     files = {"package.json"}
     for name in tracked_files():
@@ -123,10 +127,21 @@ def zip_files() -> set[str]:
         shutil.rmtree(folder)
 
 
+def portfolio() -> list[str]:
+    """Every skill Flow ships: the suite and its companions, as validate_skills.py lists them."""
+    import validate_skills  # noqa: PLC0415
+
+    return sorted(validate_skills.ACTIVE | validate_skills.COMPANIONS)
+
+
 def check_packages() -> tuple[str, str]:
-    npm, how = npm_files()
+    try:
+        npm, how = npm_files()
+    except RuntimeError as exc:
+        return "FAIL", str(exc)
     builds = {"npm": npm, "zip": zip_files(), "repository": tracked_files()}
-    missing = []
+    missing = [f"skills/{name}/SKILL.md not in the {channel} build" for name in portfolio()
+               for channel in ("npm", "zip") if f"skills/{name}/SKILL.md" not in builds[channel]]
     for tool, channels in TOOL_PACKAGES.items():
         for channel, paths in channels.items():
             missing += [f"{tool}: {path} not in the {channel} build" for path in paths if path not in builds[channel]]
@@ -137,7 +152,8 @@ def check_packages() -> tuple[str, str]:
     missing += [f"{tool}: an adapter without a package entry here" for tool in sorted(tools - set(TOOL_PACKAGES))]
     if missing:
         return "FAIL", "; ".join(missing[:8])
-    return "PASS", f"{len(TOOL_PACKAGES)} tools in npm ({how}), the plugin ZIP and the repository"
+    return "PASS", (f"{len(TOOL_PACKAGES)} tools and {len(portfolio())} skills in npm ({how}), the plugin ZIP "
+                    "and the repository")
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -61,6 +61,23 @@ class PackageGateTests(unittest.TestCase):
         self.assertEqual("FAIL", status)
         self.assertIn("opencode: .opencode/plugins/nobrainer-tech-skills.js not in the npm build", detail)
 
+    def test_every_skill_of_the_portfolio_ships_in_npm_and_the_zip(self) -> None:
+        self.assertIn("nobrainer-build", check_tool_packages.portfolio())
+        files, how = check_tool_packages.npm_files()
+        without = files - {"skills/nobrainer-build/SKILL.md"}
+        with mock.patch.object(check_tool_packages, "npm_files", return_value=(without, how)):
+            status, detail = check_tool_packages.check_packages()
+        self.assertEqual("FAIL", status)
+        self.assertIn("skills/nobrainer-build/SKILL.md not in the npm build", detail)
+
+    def test_an_npm_that_fails_fails_the_gate(self) -> None:
+        broken = subprocess.CompletedProcess(["npm"], 1, "", "npm error code E500\n")
+        with mock.patch.object(check_tool_packages.shutil, "which", return_value="/usr/bin/npm"), \
+                mock.patch.object(check_tool_packages.subprocess, "run", return_value=broken):
+            status, detail = check_tool_packages.check_packages()
+        self.assertEqual("FAIL", status)
+        self.assertIn("npm pack --dry-run failed (exit 1): npm error code E500", detail)
+
     def test_every_adapter_has_a_package_entry(self) -> None:
         tools = {path.parent.name for path in (ROOT / "adapters").glob("*/manifest.json")}
         self.assertEqual(tools, set(check_tool_packages.TOOL_PACKAGES))

@@ -12,8 +12,8 @@ when each channel reads back that version, or the gap is reported:
    consent denials, the scripts on good and broken samples, scheduler deduplication
    (tidy lock and queue claims), a clean-home install, every plugin, extension and
    package version equal to the release version (`--version X.Y.Z` before the tag
-   exists), every tool package Flow claims present in the npm package, the plugin ZIP
-   or the tracked tree (`scripts/check_tool_packages.py`), and the recorded
+   exists), every tool package and every skill Flow claims present in the npm package,
+   the plugin ZIP or the tracked tree (`scripts/check_tool_packages.py`), and the recorded
    clean-client behaviour run. Any FAIL or NOT_RUN stops the release.
 1. GitHub release from the annotated `vX.Y.Z` tag, with
    `nobrainer-tech-flow-X.Y.Z-plugin.zip` (`scripts/build_plugin.py`) and the
