@@ -32,7 +32,8 @@ class OperationsContractTests(unittest.TestCase):
 
     def test_issue_autopilot_has_hard_caps_and_moves_on_at_a_gate(self) -> None:
         autopilot = text(REFS / "issue-autopilot.md")
-        for rule in ("max_turns", "budget", "3 failed rounds", "Push only to this branch",
+        for rule in ("max_turns", "budget", "3 failed rounds", "Push only to this branch", "--claim-label in-progress",
+                     "`ready-to-merge`", "resumed on that PR's branch",
                      "send one notification", "take the next item", "Never wait idle",
                      "An agent's approval never counts as a human review", "flow_queue.py next",
                      "flow_dod.py check"):
@@ -42,6 +43,7 @@ class OperationsContractTests(unittest.TestCase):
     def test_routines_check_dod_dedupe_and_prefer_events(self) -> None:
         routines = text(REFS / "routines.md")
         for rule in ("Prefer an event", "One routine per repository and kind", "flow_dod.py check",
+                     "<!-- flow-dod-proposal -->", "Never post a second proposal", "never both",
                      "flow_worktrees.py prune", "Never merge without the `auto_merge` consent",
                      "sees only committed files"):
             self.assertIn(rule, routines)
@@ -52,7 +54,7 @@ class OperationsContractTests(unittest.TestCase):
         self.assertIn("delivery.md#operations-who-does-the-work", sessions)
         hygiene = text(REFS / "worktrees.md")
         for rule in ("fresh `origin/<default>`", "`.git/info/exclude`", "never moved to a trash folder",
-                     "flow_worktrees.py prune --apply"):
+                     "flow_worktrees.py prune --apply", "writer readback", "no running process uses"):
             self.assertIn(rule, hygiene)
 
 

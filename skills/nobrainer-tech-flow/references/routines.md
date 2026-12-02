@@ -12,9 +12,13 @@ review.
   net, at an odd minute rather than on the hour.
 - One routine per repository and kind, whatever the tool. Before creating one, list
   the existing scheduled tasks of every tool the user runs and reuse a matching one.
-- Each run takes the queue lock (`flow_queue.py` keeps it in `.nobrainer/queue/`), so
-  two runs never work the same item. A routine in the cloud sees only committed files
-  and the tracker: keep what it needs in the issue, not in `.nobrainer/`.
+- The queue lock and claims in `.nobrainer/queue/` protect one checkout only. When a
+  repository has more than one runner (two machines, or a local and a cloud routine),
+  every run claims on the issue with `flow_queue.py next --claim-label in-progress`, and
+  the PR routine edits a branch only when its issue carries no other run's
+  `in-progress` label. Otherwise run one routine per repository, either local or
+  cloud, never both. A routine in the cloud sees only committed files and the
+  tracker: keep what it needs in the issue, not in `.nobrainer/`.
 - Protect the base branch with a rule the routine cannot bypass. A routine pushes only
   to its own branches.
 
@@ -29,7 +33,10 @@ For each open pull request:
    thread, rebase on a fresh base. Never merge without the `auto_merge` consent and
    the full merge conditions in [issue autopilot](issue-autopilot.md).
 4. Hygiene: `flow_worktrees.py prune --gh --apply` removes the clean task worktrees
-   whose PRs merged; dirty or unpushed ones are listed in the report.
+   whose PRs merged and that no running process uses; dirty, unpushed or busy ones
+   are listed in the report. A worktree that a session registered as its writer (see
+   [worktrees](worktrees.md#automatic-cleanup-after-a-verified-merge)) goes through
+   that task's own cleanup with its writer readback instead.
 5. Report on the PR (one comment per run that changed something) and one summary in
    the tracker.
 
@@ -40,7 +47,12 @@ any write):
 
 1. New and unlabelled: propose a priority by the project's rules (with the
    `priorities` consent, set it).
-2. No DoD: write a checkable DoD proposal as a comment.
+2. No DoD: write a checkable DoD proposal as a comment that starts with the marker
+   `<!-- flow-dod-proposal -->`, unless such a comment already exists. The queue and
+   `flow_dod.py` read only the issue body, so the item stays `WRITE_DOD_FIRST` until a
+   person accepts the proposal and it is copied into the body (with the `issues`
+   consent, the routine copies it after the person's yes). Never post a second
+   proposal while one is pending.
 3. Blocked or waiting on a decision for longer than the project's limit: one reminder.
 4. Duplicates: link them; closing needs the user's yes.
 5. Closed without evidence: reopen only with the user's yes; otherwise comment the gap.

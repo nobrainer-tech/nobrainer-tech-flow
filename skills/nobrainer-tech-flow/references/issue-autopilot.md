@@ -26,9 +26,12 @@ lives in this text is a wish.
 
 ## Loop
 
-1. **Pick.** `flow_queue.py next` returns one item (priority, then oldest; blocked,
-   needs-decision and claimed items skipped). An item without a DoD gets one written
-   first, from the issue text, and the item is then picked again.
+1. **Pick.** `flow_queue.py next --claim-label in-progress` returns one item
+   (priority, then oldest; blocked, needs-decision, `in-progress`, `ready-to-merge` and
+   claimed items skipped) and labels it, so other checkouts and cloud runs skip it
+   too. An item that already has a PR is resumed on that PR's branch, never started
+   again. An item without a DoD gets one proposed first (see [routines](routines.md))
+   and waits until the DoD is in the issue body.
 2. **Branch.** Fetch, then create a worktree from fresh `origin/<base>` under
    `.claude/worktrees/<item>`. Push only to this branch; never to the base branch.
 3. **Work.** Implement through Build; run the self-check; record evidence with
@@ -44,10 +47,13 @@ lives in this text is a wish.
 8. **Merge only with consent.** With `pr.auto_merge` true **and** the `auto_merge`
    consent recorded for this repository and base branch, merge after DoD `PASS`,
    green CI, the required reviews and zero unresolved threads. Otherwise leave the PR
-   ready and say so on the item. An agent's approval never counts as a human review.
+   ready, label the item `ready-to-merge` (task file: `STATUS: IN_REVIEW`) so the queue
+   skips it, remove `in-progress`, and say so on the item. An agent's approval never
+   counts as a human review.
 9. **Close the loop.** Close the item with the evidence (or leave it for the merge to
-   close), prune merged worktrees (`flow_worktrees.py prune --apply`), compact at this
-   task boundary, then pick the next item.
+   close), remove the claim label, prune this item's merged worktree
+   (`flow_worktrees.py prune --apply` keeps any worktree a process still uses), compact
+   at this task boundary, then pick the next item.
 
 ## At a gate, notify once and move on
 
