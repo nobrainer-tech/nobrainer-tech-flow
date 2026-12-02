@@ -246,7 +246,9 @@ def wiki_tidy_start(cwd: str | None) -> str | None:
     if not due:
         return None
     mode = tidy["mode"]
-    if mode == "mechanical" and not consent_store.check(consent_store.project_identity(folder), "wiki_write")[0]:
+    wiki_target = str(root.resolve())
+    if mode == "mechanical" and not consent_store.check(consent_store.project_identity(folder), "wiki_write",
+                                                        target=wiki_target)[0]:
         mode = "audit"
     subprocess.Popen([sys.executable, str(script), "run", str(root), "--mode", mode],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

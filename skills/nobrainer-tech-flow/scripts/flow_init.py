@@ -52,23 +52,25 @@ def detect_wiki(cwd: Path, explicit: str | None = None) -> list[dict]:
     """Wiki candidates in the detection order; the first existing one is the recommendation."""
     candidates: list[tuple[str, Path]] = []
     if explicit:
-        candidates.append(("user path", Path(explicit).expanduser()))
+        candidates.append(("user path", (cwd / Path(explicit).expanduser()).resolve()))
     status, document = flow_config.load(flow_config.config_path(cwd))
     if status == "V2" and document["wiki"]["path"]:
-        candidates.append(("saved wiki.path", Path(document["wiki"]["path"]).expanduser()))
+        saved = Path(document["wiki"]["path"]).expanduser()
+        candidates.append(("saved wiki.path", (flow_config.main_checkout(cwd) / saved).resolve()))
     checkout = flow_config.main_checkout(cwd)
     for name in ("AGENTS.md", "CLAUDE.md"):
         path = checkout / name
         if path.is_file():
             text = path.read_text(encoding="utf-8", errors="replace")
             for match in re.finditer(r"`([^`\n]+?)/WIKI\.md`|Knowledge root: `([^`\n]+)`", text):
-                candidates.append((f"project instructions ({name})", Path(match.group(1) or match.group(2)).expanduser()))
+                found = Path(match.group(1) or match.group(2)).expanduser()
+                candidates.append((f"project instructions ({name})", (checkout / found).resolve()))
     for relative in ("", "docs/wiki", "wiki"):
         folder = checkout / relative if relative else checkout
         if (folder / "WIKI.md").is_file() or (relative and (folder / "index.md").is_file()):
             candidates.append((f"repository {relative or 'root'}", folder))
     for root in filter(None, os.environ.get("NOBRAINER_WIKI_ROOTS", "").split(os.pathsep)):
-        candidates.append(("configured root", Path(root).expanduser()))
+        candidates.append(("configured root", Path(root).expanduser().resolve()))
     found, seen = [], set()
     for source, path in candidates:
         key = str(path.resolve()) if path.exists() else str(path)

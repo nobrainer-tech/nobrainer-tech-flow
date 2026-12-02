@@ -6,7 +6,8 @@ lock; exit 1 otherwise. `run ROOT --mode audit|mechanical` takes the lock, runs 
 audit (check_okf.py), applies mechanical fixes only in `mechanical` mode, writes the
 report to `ROOT/.okf/tidy-report.json` and the stamp `ROOT/.okf/last-tidy` atomically,
 then releases the lock. Mechanical fixes are the reversible format corrections OKF
-defines: list markers in `index.md` and `log.md` entries become `* `. Content is never
+defines: list markers in `index.md` and `log.md` entries become `* ` (never inside a fenced
+code block). Content is never
 rewritten, merged or deleted; that needs a person. Nothing is committed or pushed.
 """
 
@@ -93,13 +94,14 @@ def mechanical_fixes(root: Path) -> list[str]:
                 continue
             lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
             fixed, count, in_front = [], 0, False
+            plain = check_okf.outside_fences([line.rstrip("\r\n") for line in lines])
             for number, line in enumerate(lines):
                 stripped = line.rstrip("\r\n")
                 if number == 0 and stripped == "---":
                     in_front = True
                 elif in_front and stripped in ("---", "..."):
                     in_front = False
-                match = None if in_front else pattern.match(stripped)
+                match = None if in_front or not plain[number] else pattern.match(stripped)
                 if match:
                     fixed.append("* " + match.group(1) + line[len(stripped):])
                     count += 1

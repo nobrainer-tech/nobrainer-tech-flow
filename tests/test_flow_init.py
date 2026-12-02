@@ -92,7 +92,8 @@ class ContractTests(InitCase):
         self.assertIn("read back: init ready", saved.stdout)
         self.assertNotIn("CONSENT_NEEDED", saved.stdout)
         status, document = flow_config.load(flow_config.config_path(self.repo))
-        self.assertEqual(("V2", "connected", str(self.wiki)), (status, document["wiki"]["state"], document["wiki"]["path"]))
+        self.assertEqual(("V2", "connected", str(self.wiki.resolve())),
+                         (status, document["wiki"]["state"], document["wiki"]["path"]))
         self.assertEqual("files", document["tracker"]["mode"])
         self.assertIn("/.nobrainer/", (self.repo / ".git" / "info" / "exclude").read_text(encoding="utf-8"))
 
@@ -124,6 +125,14 @@ class WikiDetectionTests(InitCase):
         flow_config.set_values(flow_config.config_path(self.repo), [f'wiki.path="{self.wiki}"'])
         sources = [c["source"] for c in flow_init.detect_wiki(self.repo)]
         self.assertEqual("saved wiki.path", sources[0])
+
+    def test_relative_paths_are_saved_absolute(self) -> None:
+        write(self.repo / "knowledge", {"WIKI.md": "x"})
+        saved = self.init("apply", "--defaults", "--wiki-path", "knowledge", "--yes")
+        self.assertEqual(0, saved.returncode, saved.stderr)
+        _, document = flow_config.load(flow_config.config_path(self.repo))
+        self.assertTrue(Path(document["wiki"]["path"]).is_absolute())
+        self.assertEqual((self.repo / "knowledge").resolve(), Path(document["wiki"]["path"]))
 
     def test_missing_wiki_is_reported_not_invented(self) -> None:
         self.assertEqual([], flow_init.detect_wiki(self.repo))
@@ -161,6 +170,26 @@ class TidyTests(InitCase):
         self.assertIn("* **Tidy**:", log)
         self.assertLess(log.index("* **Tidy**"), log.index("## 2026-11-20"))
         self.assertEqual(page_before, (self.wiki / "pages" / "cadence.md").read_bytes())
+
+    def test_fenced_code_is_never_normalized_or_flagged(self) -> None:
+        fenced = "# Log\n\n## 2026-11-20\n* **Update**: diff below.\n\n```diff\n- Authorization: old\n+ Authorization: new\n```\n"
+        (self.wiki / "log.md").write_text(fenced, encoding="utf-8")
+        (self.wiki / "index.md").write_text(GOOD_WIKI["index.md"].replace("- [", "* ["), encoding="utf-8")
+        result = wiki_tidy.run(self.wiki, "mechanical")
+        self.assertTrue(result["okf_conformant"], result["conformance"])
+        self.assertIn("- Authorization: old\n+ Authorization: new", (self.wiki / "log.md").read_text(encoding="utf-8"))
+
+    def test_wiki_write_consent_is_bound_to_the_wiki(self) -> None:
+        import consent_store  # noqa: PLC0415
+
+        other = Path(self.tmp.name) / "other-wiki"
+        write(other, GOOD_WIKI)
+        flow_config.set_values(flow_config.config_path(self.repo),
+                               ['wiki.state="connected"', f'wiki.path="{other}"', 'wiki.tidy.mode="mechanical"'])
+        consent_store.grant(consent_store.project_identity(self.repo), "wiki_write", "allow", str(self.wiki.resolve()),
+                            None, "user-message", "tak, porządkuj tę wiki", "user")
+        line = flow_gates.wiki_tidy_start(str(self.repo))
+        self.assertIn("(audit;", line)  # consent was for another wiki
 
     def test_session_hook_starts_a_due_tidy_once_and_downgrades_without_consent(self) -> None:
         self.assertIsNone(flow_gates.wiki_tidy_start(str(self.repo)))  # no v2 config

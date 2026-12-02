@@ -29,6 +29,26 @@ LOG_HEADING = re.compile(r"^## (\d{4}-\d{2}-\d{2})\s*$")
 SKIP_DIRS = {".git", ".obsidian", "node_modules", ".okf", ".trash"}
 
 
+FENCE = re.compile(r"^\s{0,3}(```|~~~)")
+
+
+def outside_fences(lines: list[str]) -> list[bool]:
+    """For each line, False when it is a fence line or inside a fenced code block."""
+    flags, fence = [], None
+    for line in lines:
+        match = FENCE.match(line)
+        if fence is None and match:
+            fence = match.group(1)
+            flags.append(False)
+        elif fence is not None:
+            flags.append(False)
+            if line.strip().startswith(fence):
+                fence = None
+        else:
+            flags.append(True)
+    return flags
+
+
 def frontmatter(text: str) -> tuple[str | None, int]:
     """(frontmatter text or None, line number where the body starts)."""
     lines = text.splitlines()
@@ -92,14 +112,18 @@ def check(root: Path, today: date) -> dict:
                 conformance.append(f"{rel}: only the root index.md may have frontmatter")
             if rel == "index.md" and meta and "okf_version" in meta and not re.fullmatch(r"\d+\.\d+", str(meta["okf_version"])):
                 conformance.append(f"{rel}: okf_version must be a version string such as \"0.3\"")
-            for number, line in enumerate(text.splitlines()[max(body_start, 0):], start=max(body_start, 0) + 1):
-                if line.startswith(("*", "-", "+")) and not INDEX_ENTRY.match(line):
+            body = text.splitlines()[max(body_start, 0):]
+            for (number, line), plain in zip(enumerate(body, start=max(body_start, 0) + 1), outside_fences(body)):
+                if plain and line.startswith(("*", "-", "+")) and not INDEX_ENTRY.match(line):
                     conformance.append(f"{rel}:{number}: index entry must be '* [Title](path) - description'")
         elif name == "log.md":
             if block is not None:
                 conformance.append(f"{rel}: log.md has no frontmatter")
             dates = []
-            for number, line in enumerate(text.splitlines(), start=1):
+            log_lines = text.splitlines()
+            for (number, line), plain in zip(enumerate(log_lines, start=1), outside_fences(log_lines)):
+                if not plain:
+                    continue
                 if line.startswith("## "):
                     match = LOG_HEADING.match(line)
                     if not match:
