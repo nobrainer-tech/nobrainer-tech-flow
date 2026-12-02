@@ -72,7 +72,8 @@ def remote_main(repository: str) -> str:
 
 def update(lock: dict[str, dict], ref: str) -> dict[str, dict]:
     for name, entry in sorted(lock.items()):
-        workdir = Path(tempfile.mkdtemp(prefix="nobrainer-companion-")).resolve()
+        SKILLS.mkdir(parents=True, exist_ok=True)  # stage beside the skill: renames stay on one filesystem
+        workdir = Path(tempfile.mkdtemp(prefix=".companion-update-", dir=SKILLS)).resolve()
         try:
             clone = workdir / "repo"
             git("clone", "--quiet", entry["repository"], str(clone))
@@ -92,7 +93,7 @@ def update(lock: dict[str, dict], ref: str) -> dict[str, dict]:
             previous = workdir / "previous"
             if target.exists():
                 target.rename(previous)
-            shutil.move(str(staged), str(target))
+            staged.rename(target)
             entry["commit"], entry["files"] = commit, files
         finally:
             shutil.rmtree(workdir, ignore_errors=True)

@@ -88,8 +88,9 @@ again.
 
 With a connected wiki and `wiki.tidy.mode` not `off`, the tidy runs when more than
 `interval_hours` (48) passed since the last tidy. The stamp, the lock and the report
-live in local state (`.nobrainer/wiki-tidy/` for a Flow project), never in the wiki, so
-an audit writes nothing there. It needs no scheduler, so it works in every tool: the
+live in one local state folder per wiki (`$XDG_STATE_HOME/nobrainer/wiki-tidy/<wiki id>`,
+else `~/.local/state/...`), shared by every project and runner that uses that wiki and
+never inside it, so an audit writes nothing there. It needs no scheduler, so it works in every tool: the
 Claude Code guard runs it at session start (`scripts/install_guards.py`); other tools
 run `python3 <wiki-skill-dir>/scripts/wiki_tidy.py due <wiki> --state <folder>` and
 then `run`. The lock keeps two sessions from tidying at once, and a run that waited

@@ -256,9 +256,7 @@ def wiki_tidy_start(cwd: str | None) -> str | None:
     sys.path.insert(0, str(script.parent))
     import wiki_tidy  # noqa: PLC0415
 
-    from flow_config import state_dir  # noqa: PLC0415
-
-    state = state_dir(folder) / "wiki-tidy"  # the stamp, lock and report stay local, not in the wiki
+    state = wiki_tidy.default_state(root)  # one local state per wiki, shared by every project and runner
     due, reason = wiki_tidy.is_due(root, tidy["interval_hours"], state)
     if not due:
         return None
@@ -272,4 +270,4 @@ def wiki_tidy_start(cwd: str | None) -> str | None:
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
     return (f"Flow: wiki tidy started in the background ({mode}; {reason}). The report will be in "
-            ".nobrainer/wiki-tidy/tidy-report.json; act only on what it names.")
+            f"{state / 'tidy-report.json'}; act only on what it names.")

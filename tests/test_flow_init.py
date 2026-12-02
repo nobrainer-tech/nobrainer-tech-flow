@@ -228,7 +228,7 @@ class TidyTests(InitCase):
                                ['wiki.state="connected"', f'wiki.path="{self.wiki}"', 'wiki.tidy.mode="mechanical"'])
         line = flow_gates.wiki_tidy_start(str(self.repo))
         self.assertIn("wiki tidy started in the background (audit;", line)  # no wiki_write consent
-        state = flow_config.state_dir(self.repo) / "wiki-tidy"
+        state = wiki_tidy.default_state(self.wiki)  # one local state per wiki
         deadline = time.time() + 20
         while not (state / "last-tidy").exists() and time.time() < deadline:
             time.sleep(0.2)

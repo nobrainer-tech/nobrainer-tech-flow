@@ -19,7 +19,7 @@ client runs, so for findings 8 and 18 the failure is read from the old source
 | 11 (P1) | the additions-only gate said PASS with nothing compared | a companion new since the base is compared with `--companion-baseline NAME=REF` from its upstream; without one the gate is NOT_RUN (fails with `--release`) |
 | 12 (P1) | a second runner could unlink a lock it thought stale and both claim one task | the queue lock is an OS lock on a stable file (`flow_lock.py`) |
 | 13 (P1) | an edited DoD kept the old PASS at the same commit | the result stores a DoD fingerprint; `status` reports `CHANGED_DOD` |
-| 14 (P1) | an audit wrote its report and stamp into an external wiki | `nobrainer-wiki` `wiki_tidy.py`: stamp, lock and report live in local state (`.nobrainer/wiki-tidy/` for Flow) |
+| 14 (P1) | an audit wrote its report and stamp into an external wiki | `nobrainer-wiki` `wiki_tidy.py`: stamp, lock and report live in one local state folder per wiki, outside it |
 | 15 (P1) | an upstream without a locked file left a half-replaced companion | all files are staged and checked before the installed copy is replaced |
 | 17 (P1) | two startups could tidy twice in one interval | the run checks the stamp again under the lock |
 | 18 (P1) | runs without a result still exited 0 | the runner exits 1 and says how many runs failed |
@@ -31,6 +31,14 @@ Real run of finding 11 against the upstream `can-do` repository: with
 `--companion-baseline can-do=6ffbfb8~1` the gate reports two reworded lines in
 `SKILL.md`; the lock still pins `6ffbfb8` (can-do PR 7), while can-do `main` has moved
 to the WP1 additions. Choosing the release baseline is the maintainer's call.
+
+Bot review of the first push found two gaps, each with a failing test first
+(`tests/test_review_followups.py`): the staged companion and the backup lived in the
+system temporary folder, so the rename failed when that is another filesystem; and the
+tidy state was per project, so a newly connected wiki inherited the old stamp and two
+projects sharing a wiki held different locks. Now staging happens beside the installed
+skill, and the tidy state is keyed by the wiki (`wiki_tidy.default_state`) for every
+entry point.
 
 ## Results
 
