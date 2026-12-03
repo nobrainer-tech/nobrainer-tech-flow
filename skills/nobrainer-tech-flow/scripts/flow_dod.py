@@ -13,12 +13,14 @@ not run),
 DIRTY_TREE (uncommitted or untracked changes: a pass would not describe a commit),
 CHANGED_BY_DOD (a DoD command changed the commit or the files, for example a formatter).
 Captured output is stored redacted. A pass on an old
-commit counts for nothing: `status` reports STALE when HEAD moved.
+commit counts for nothing: `status` reports STALE when HEAD moved, and CHANGED_DOD when
+the DoD's criteria changed since the check.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -93,6 +95,12 @@ def issue_source(cwd: Path, number: int) -> tuple[str, bool]:
     return data.get("body") or "", can_write(cwd, (data.get("user") or {}).get("login"))
 
 
+def fingerprint(items: list[dict]) -> str:
+    """Identifies the DoD's criteria, so a pass for edited criteria does not count."""
+    text = "\n".join(f"{item['text']}\x00{item['command'] or ''}" for item in items)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
 def result_path(cwd: Path, key: str, head: str) -> Path:
     safe = re.sub(r"[^A-Za-z0-9_.-]", "_", key)[:80]
     return state_dir(cwd) / "dod" / f"{safe}-{head}.json"
@@ -102,7 +110,7 @@ def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dir
     head = _git(cwd, "rev-parse", "HEAD") or "no-commit"
     items = parse(text)
     result = {"key": key, "head": head, "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-              "items": items, "verdict": None}
+              "items": items, "verdict": None, "dod_fingerprint": fingerprint(items)}
     dirty = bool(tree_changes(cwd))  # untracked inputs count: a pass must describe the commit
     if not items:
         result["verdict"] = "BLOCKED"
@@ -140,11 +148,15 @@ def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dir
     return result
 
 
-def status(cwd: Path, key: str) -> str:
+def status(cwd: Path, key: str, text: str | None = None) -> str:
+    """The verdict for HEAD; CHANGED_DOD when TEXT's criteria differ from the checked ones."""
     head = _git(cwd, "rev-parse", "HEAD") or "no-commit"
     current = result_path(cwd, key, head)
     if current.exists():
-        return json.loads(current.read_text(encoding="utf-8"))["verdict"]
+        stored = json.loads(current.read_text(encoding="utf-8"))
+        if text is not None and stored.get("dod_fingerprint") != fingerprint(parse(text)):
+            return "CHANGED_DOD"
+        return stored["verdict"]
     folder = current.parent
     prefix = current.name.rsplit("-", 1)[0] + "-"
     return "STALE" if folder.exists() and any(p.name.startswith(prefix) for p in folder.iterdir()) else "NONE"
@@ -165,8 +177,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     key = f"issue-{args.issue}" if args.issue else f"file-{args.file.stem}"
     if args.command == "status":
-        verdict = status(args.cwd, key)
-        print(verdict)
+        try:
+            text = issue_source(args.cwd, args.issue)[0] if args.issue else args.file.read_text(encoding="utf-8")
+        except (OSError, RuntimeError, ValueError):
+            text = None
+        verdict = status(args.cwd, key, text)
+        print(verdict + ("" if text is not None else " (the DoD source could not be re-read)"))
         return 0 if verdict == "PASS" else 1
     try:
         if args.issue:

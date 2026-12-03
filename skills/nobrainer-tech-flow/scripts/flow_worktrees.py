@@ -8,7 +8,10 @@ and the PR's head commit equals the worktree's HEAD (squash merges). Removal use
 `git worktree remove` (never `--force`), then deletes the local branch with `git branch
 -d` and runs `git worktree prune`. Dirty, unpushed, detached or locked worktrees, and the
 main checkout, are only reported, and so is any worktree outside `.claude/worktrees/`
-unless `--any-location` is given. A worktree at exactly the base tip (a new task with
+unless `--any-location` is given. A worktree holding ignored files other than
+regenerable caches and builds (a local notes file, say) is only reported, because
+`git worktree remove` deletes ignored files. With `--gh`, the PR must target the
+requested base and its merge commit must be on the fetched `origin/<base>`. A worktree at exactly the base tip (a new task with
 no commits yet) is kept, and so is one that a running process still uses (checked with
 `lsof`; when that check cannot run, the worktree is kept). Nothing is moved to a trash folder.
 """
@@ -55,13 +58,32 @@ def active_writer(path: Path) -> str | None:
     return f"in use by process {', '.join(pids[:3])}" if pids else None
 
 
-def merged_pr_head(repo: Path, branch: str) -> str | None:
-    done = subprocess.run(["gh", "pr", "list", "--state", "merged", "--head", branch, "--json", "headRefOid",
-                           "--limit", "1"], cwd=repo, capture_output=True, text=True, check=False)
+def merged_pr_head(repo: Path, branch: str, base: str) -> str | None:
+    """The head of a PR from BRANCH merged into BASE whose merge commit is on origin/BASE."""
+    done = subprocess.run(["gh", "pr", "list", "--state", "merged", "--head", branch, "--base", base, "--json",
+                           "headRefOid,baseRefName,mergeCommit", "--limit", "5"], cwd=repo, capture_output=True,
+                          text=True, check=False)
     if done.returncode != 0:
         return None
-    data = json.loads(done.stdout or "[]")
-    return data[0]["headRefOid"] if data else None
+    for pr in json.loads(done.stdout or "[]"):
+        merge = (pr.get("mergeCommit") or {}).get("oid")
+        if pr.get("baseRefName") != base or not merge:
+            continue
+        if git(repo, "merge-base", "--is-ancestor", merge, f"origin/{base}", check=False).returncode == 0:
+            return pr["headRefOid"]
+    return None
+
+
+# Ignored folders that a build or install recreates; anything else ignored is kept.
+REGENERABLE = {"node_modules", "__pycache__", ".venv", "venv", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+               ".tox", "dist", "build", ".next", ".turbo", "target", "coverage", ".cache", ".gradle", ".DS_Store"}
+
+
+def ignored_keepers(path: Path) -> list[str]:
+    """Ignored files a removal would delete that are not regenerable caches or builds."""
+    done = git(path, "status", "--porcelain", "--ignored=matching", "--untracked-files=all", check=False)
+    found = [line[3:].strip('"') for line in done.stdout.splitlines() if line.startswith("!! ")]
+    return [name for name in found if not (set(name.rstrip("/").split("/")) & REGENERABLE or name.endswith(".pyc"))]
 
 
 def classify(repo: Path, tree: dict, base: str, use_gh: bool, any_location: bool = False) -> tuple[str, str]:
@@ -79,6 +101,9 @@ def classify(repo: Path, tree: dict, base: str, use_gh: bool, any_location: bool
         return "REPORT", "folder is missing (git worktree prune will clear it)"
     if git(path, "status", "--porcelain", "--untracked-files=all").stdout.strip():
         return "REPORT", "uncommitted or untracked changes"
+    keepers = ignored_keepers(path)
+    if keepers:  # git worktree remove deletes ignored files without asking
+        return "REPORT", f"ignored files removal would delete: {', '.join(keepers[:3])}"
     head = tree["HEAD"]
     tip = git(repo, "rev-parse", f"origin/{base}", check=False).stdout.strip()
     if head == tip:
@@ -86,8 +111,8 @@ def classify(repo: Path, tree: dict, base: str, use_gh: bool, any_location: bool
     if git(repo, "merge-base", "--is-ancestor", head, f"origin/{base}", check=False).returncode == 0:
         return "REMOVE", f"merged into origin/{base}"
     branch = tree["branch"].removeprefix("refs/heads/")
-    if use_gh and merged_pr_head(repo, branch) == head:
-        return "REMOVE", "pull request merged at this exact head"
+    if use_gh and merged_pr_head(repo, branch, base) == head:
+        return "REMOVE", f"pull request merged into origin/{base} at this exact head"
     upstream = git(path, "rev-parse", "--abbrev-ref", "@{upstream}", check=False)
     if upstream.returncode == 0 and not git(path, "rev-list", "@{upstream}..HEAD").stdout.strip():
         return "REPORT", "pushed, not merged yet"

@@ -72,23 +72,28 @@ def remote_main(repository: str) -> str:
 
 def update(lock: dict[str, dict], ref: str) -> dict[str, dict]:
     for name, entry in sorted(lock.items()):
-        workdir = Path(tempfile.mkdtemp(prefix="nobrainer-companion-")).resolve()
+        SKILLS.mkdir(parents=True, exist_ok=True)  # stage beside the skill: renames stay on one filesystem
+        workdir = Path(tempfile.mkdtemp(prefix=".companion-update-", dir=SKILLS)).resolve()
         try:
             clone = workdir / "repo"
             git("clone", "--quiet", entry["repository"], str(clone))
             git("-C", str(clone), "checkout", "--quiet", ref)
             commit = git("-C", str(clone), "rev-parse", "HEAD")
-            target = SKILLS / name
-            if target.exists():
-                shutil.rmtree(target)
+            # Stage every file first: a missing one leaves the installed copy and the lock as they were.
+            staged = workdir / "staged"
             files = {}
             for relative in sorted(entry["files"]):
                 source = clone / relative
                 if not source.is_file():
-                    raise RuntimeError(f"{name}: upstream lacks {relative} at {commit}")
-                (target / relative).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target / relative)
-                files[relative] = sha256(target / relative)
+                    raise RuntimeError(f"{name}: upstream lacks {relative} at {commit}; nothing was changed")
+                (staged / relative).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, staged / relative)
+                files[relative] = sha256(staged / relative)
+            target = SKILLS / name
+            previous = workdir / "previous"
+            if target.exists():
+                target.rename(previous)
+            staged.rename(target)
             entry["commit"], entry["files"] = commit, files
         finally:
             shutil.rmtree(workdir, ignore_errors=True)

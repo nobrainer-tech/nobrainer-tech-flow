@@ -110,11 +110,13 @@ again.
 ## The 48-hour wiki tidy
 
 With a connected wiki and `wiki.tidy.mode` not `off`, the tidy runs when more than
-`interval_hours` (48) passed since the stamp `<wiki>/.okf/last-tidy`. It needs no
-scheduler, so it works in every tool: the Claude Code guard runs it at session start
-(`scripts/install_guards.py`); other tools run
-`python3 <wiki-skill-dir>/scripts/wiki_tidy.py due <wiki>` and then `run`. A lock
-(`.okf/tidy.lock`) keeps two sessions from tidying at once. The run audits first
-(`check_okf.py`), applies only mechanical format fixes in `mechanical` mode, writes
-the report to `.okf/tidy-report.json` and the new stamp. It never rewrites content,
+`interval_hours` (48) passed since the last tidy. The stamp, the lock and the report
+live in one local state folder per wiki (`$XDG_STATE_HOME/nobrainer/wiki-tidy/<wiki id>`,
+else `~/.local/state/...`), shared by every project and runner that uses that wiki and
+never inside it, so an audit writes nothing there. It needs no scheduler, so it works in every tool: the
+Claude Code guard runs it at session start (`scripts/install_guards.py`); other tools
+run `python3 <wiki-skill-dir>/scripts/wiki_tidy.py due <wiki> --state <folder>` and
+then `run`. The lock keeps two sessions from tidying at once, and a run that waited
+checks the stamp again. The run audits first (`check_okf.py`), applies only mechanical
+format fixes in `mechanical` mode, then writes the report and the new stamp. It never rewrites content,
 commits or pushes; the model acts only on what the report names.

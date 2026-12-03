@@ -19,17 +19,16 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
 import time
-from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import load, config_path, state_dir, write_atomic  # noqa: E402
 from flow_dod import parse  # noqa: E402
+from flow_lock import held  # noqa: E402
 
 
 def label_consent(cwd: Path) -> tuple[bool, str]:
@@ -43,7 +42,7 @@ def label_consent(cwd: Path) -> tuple[bool, str]:
     return consent_store.check(consent_store.project_identity(cwd), "issues", target=repo)
 
 SKIP = {"blocked", "needs-decision", "wontfix", "duplicate", "on-hold", "in-progress", "ready-to-merge"}
-PRIORITY_LABEL = re.compile(r"^(?:p([0-3])|priority[:/ -]?(critical|high|medium|low))$", re.I)
+PRIORITY_LABEL = re.compile(r"^(?:p([0-3])|priority\s*[:/ -]?\s*(critical|high|medium|low))$", re.I)
 WORDS = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 FILE_FIELD = re.compile(r"^(PRIORITY|STATUS|CREATED):\s*(\S.*)$", re.M)
 
@@ -91,28 +90,10 @@ def from_files(folder: Path) -> list[dict]:
     return items
 
 
-@contextmanager
 def queue_lock(folder: Path, wait: float = 10.0):
-    folder.mkdir(parents=True, exist_ok=True)
-    lock = folder / "lock"
-    deadline = time.monotonic() + wait
-    while True:
-        try:
-            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            break
-        except FileExistsError:
-            if time.time() - lock.stat().st_mtime > 300:  # a crashed runner's lock
-                lock.unlink(missing_ok=True)
-                continue
-            if time.monotonic() > deadline:
-                raise RuntimeError("another runner holds the queue lock")
-            time.sleep(0.2)
-    try:
-        os.write(fd, str(os.getpid()).encode())
-        yield
-    finally:
-        os.close(fd)
-        lock.unlink(missing_ok=True)
+    """An OS-held lock on `queue/lock`: released when the holder exits, never unlinked, so two
+    runners can never both think they hold it."""
+    return held(folder / "lock", wait, what="the queue lock")
 
 
 def read_claims(folder: Path) -> dict:
