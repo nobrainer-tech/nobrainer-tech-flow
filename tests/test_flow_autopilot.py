@@ -46,7 +46,7 @@ FAKE_GH = textwrap.dedent('''\
     import json, os, sys
     args = sys.argv[1:]
     with open(os.environ["FAKE_LOG"], "a") as log:
-        log.write(json.dumps({"gh": args}) + "\\n")
+        log.write(json.dumps({"gh": args, "repo": os.environ.get("GH_REPO")}) + "\\n")
     issues = json.loads(os.environ["FAKE_ISSUES"])
     if args[:2] == ["issue", "list"]:
         print(json.dumps(issues))
@@ -91,7 +91,9 @@ class AutopilotCase(unittest.TestCase):
         self.repo = root / "repo"
         git(root, "init", "-q", "-b", "main", str(self.repo))
         git(self.repo, "commit", "-q", "--allow-empty", "-m", "init")
-        git(self.repo, "remote", "add", "origin", str(self.origin))
+        remote = "https://github.com/example/demo.git"
+        git(self.repo, "config", f"url.{self.origin}.insteadOf", remote)
+        git(self.repo, "remote", "add", "origin", remote)
         git(self.repo, "push", "-q", "-u", "origin", "main")
         bin_dir = root / "bin"
         bin_dir.mkdir()

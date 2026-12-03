@@ -135,8 +135,9 @@ class Runner:
         return hub.dod_verdict(path, source)
 
     def allowed(self, scope: str, base: str | None = None) -> bool:
+        target = self.destination.split("/", 1)[1] if self.destination else None
         bound = (base or self.base) if scope in consent_store.BRANCH_SCOPES else None
-        return consent_store.check(self.project, scope, target=self.destination, base_branch=bound)[0]
+        return consent_store.check(self.project, scope, target=target, base_branch=bound)[0]
 
     def mark(self, picked: dict, state: str) -> None:  # a label (issues consent) or the task file STATUS
         hub.mark(self.repo, flow_config.state_dir(self.repo) / "tasks", picked, state,
@@ -307,7 +308,20 @@ def main(argv: list[str] | None = None) -> int:
         print(path.read_text(encoding="utf-8") if path.exists() else "NO_AUTOPILOT_STATE")
         return 0
     try:
-        return Runner(repo, args).run()
+        runner = Runner(repo, args)
+        if runner.tracker == "issues" and not runner.destination:
+            raise RuntimeError("could not resolve a GitHub repository from origin")
+        previous = os.environ.get("GH_REPO")
+        if runner.destination:
+            # Bind every gh subprocess, including queue and DoD checks, to the consent target.
+            os.environ["GH_REPO"] = runner.destination
+        try:
+            return runner.run()
+        finally:
+            if previous is None:
+                os.environ.pop("GH_REPO", None)
+            else:
+                os.environ["GH_REPO"] = previous
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"AUTOPILOT_ERROR: {exc}", file=sys.stderr)
         return 2

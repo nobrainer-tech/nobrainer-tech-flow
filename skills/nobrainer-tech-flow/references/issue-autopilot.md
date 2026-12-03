@@ -32,8 +32,8 @@ names the file and closes no issue. A PR GitHub failed to open is tried again on
 a runner error releases the item's claim so a later run can take it. After an interruption,
 the next run releases the claim once the runner and the agent's recorded process group
 have both stopped. Claim and outcome labels need
-the `issues` consent. Every consent is checked for the repository `origin` points to, where the
-pushes and PRs land. Items still waiting (a person, checks, a merge queue) are skipped
+the `issues` consent. The runner binds GitHub commands to the repository named by `origin`
+and checks consent for that repository. Items waiting for a person, checks or a merge queue are skipped
 without using a `--max-items` slot. A line `NEEDS_DECISION: ...` in the agent's output is a gate: one
 notification, then the next item. State lives in `.nobrainer/autopilot/state.json` in
 the main checkout.

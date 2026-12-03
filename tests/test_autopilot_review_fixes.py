@@ -188,6 +188,18 @@ class FifthReviewTests(FourthReviewTests):
     test_a_merged_task_file_is_marked_done = None
     test_a_broken_queue_is_not_an_empty_queue = None
 
+    def test_queue_dod_and_pull_request_use_the_same_github_repository(self) -> None:
+        self.auto_merge()
+        self.grant("issues")
+        self.env["GH_REPO"] = "github.com/example/fork"
+        done = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: MERGED", done.stdout)
+        calls = [call for call in self.calls() if "gh" in call]
+        self.assertTrue(any(call["gh"][:2] == ["issue", "list"] for call in calls))
+        self.assertTrue(any(call["gh"][0] == "api" for call in calls))
+        self.assertTrue(any(call["gh"][:2] == ["pr", "merge"] for call in calls))
+        self.assertEqual({"github.com/example/demo"}, {call["repo"] for call in calls})
+
     def test_consent_is_checked_for_the_repository_actually_written(self) -> None:
         flow_config.set_values(flow_config.config_path(self.repo), ['project.id="github.com/someone/else"',
                                                                     "pr.auto_merge=true"])

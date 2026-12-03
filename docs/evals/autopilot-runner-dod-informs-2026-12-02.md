@@ -117,9 +117,14 @@ agent process group as well as the runner. An edit to the DoD during pending CI 
 leave the saved `PASS` eligible for auto-merge. The runner now checks the current DoD on
 the same commit after CI turns green. Both regression tests failed on `0852dad`.
 
+A later review found that a GitHub CLI repository override could send commands to a
+different repository from the consent target. The runner now binds issue, DoD and PR
+commands to the configured origin's GitHub host and repository. The fake GitHub CLI
+regression recorded the override on `9168026` and the origin on all calls after the fix.
+
 ## Results
 
-AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 28 tests, fake CLI and gh)
+AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 29 tests, fake CLI and gh)
 DOD_INFORMS_RESULT: PASS (no hook path denies or blocks on a DoD or a proof line; the unattended merge still needs PASS)
 
 Not checked here: a live run over a sandbox repository's issue queue with a real

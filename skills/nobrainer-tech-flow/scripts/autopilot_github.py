@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -53,12 +54,22 @@ def alive(pid: int | None, *, group: bool = False) -> bool:
 
 
 def origin_repo(repo: Path) -> str | None:
-    """The owner/name named by origin, in the same form as the issue consent gate."""
-    url = git(repo, "remote", "get-url", "origin").stdout.strip().removesuffix(".git")
-    for prefix in ("https://", "http://", "ssh://", "git@"):
-        url = url.removeprefix(prefix)
-    parts = url.replace(":", "/", 1).split("@")[-1].rsplit("/", 2)
-    return "/".join(parts[-2:]).lower() if len(parts) >= 2 else None
+    """The configured GitHub host/owner/name, independent of gh's default repository."""
+    url = git(repo, "config", "--get", "remote.origin.url").stdout.strip()
+    if "://" in url:
+        parsed = urlsplit(url)
+        host, path = parsed.hostname or "", parsed.path.lstrip("/")
+        if parsed.scheme not in {"https", "http", "ssh"} or parsed.query or parsed.fragment:
+            return None
+    else:
+        host, sep, path = url.partition(":")
+        if not sep or "@" not in host:
+            return None
+        host = host.rsplit("@", 1)[-1]
+    parts = path.rstrip("/").removesuffix(".git").split("/")
+    if len(parts) != 2 or not all(re.fullmatch(r"[a-zA-Z0-9._-]+", name) for name in (host, *parts)):
+        return None
+    return "/".join((host, *parts)).lower()
 
 
 def prepare_worktree(repo: Path, base: str, path: Path, branch: str) -> None:
