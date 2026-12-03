@@ -325,10 +325,12 @@ class GateTests(RepoCase):
         self.assertIn("delete", flow_gates.consent_gate("git push origin --delete old", str(self.repo)))
         self.assertIsNone(flow_gates.consent_gate("git push -u origin feature", str(self.repo)))
         project = consent_store.project_identity(self.repo)
-        here = flow_gates.repo_of("gh pr merge 5", str(self.repo))
-        consent_store.grant(project, "auto_merge", "allow", here, "main", "user-message",
+        consent_store.grant(project, "auto_merge", "allow", "owner/repo", "main", "user-message",
                             "yes, merge it yourself after CI", "user")
-        self.assertIsNone(flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo)))
+        with mock.patch.object(flow_gates.flow_targets, "pr_base", return_value=None):
+            self.assertIn("CONSENT_TARGET_REQUIRED", flow_gates.consent_gate("gh pr merge 5", str(self.repo)))
+        with mock.patch.object(flow_gates.flow_targets, "pr_base", return_value=("main", "owner/repo")):
+            self.assertIsNone(flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo)))
 
     def test_push_consent_follows_the_push_destination(self) -> None:
         self.configure_v2()
@@ -346,7 +348,7 @@ class GateTests(RepoCase):
     def test_positional_delete_targets_and_head_refspecs_are_resolved(self) -> None:
         self.configure_v2()
         project = consent_store.project_identity(self.repo)
-        here = flow_gates.repo_of("gh pr list", str(self.repo))
+        here = "owner/repo"
         consent_store.grant(project, "delete", "allow", here, None, "user-message", "yes, you may delete here", "user")
         self.assertIsNone(flow_gates.consent_gate(f"gh repo delete {here} --yes", str(self.repo)))
         self.assertIn("CONSENT_SCOPE_CHANGED", flow_gates.consent_gate("gh repo delete owner/other --yes", str(self.repo)))
@@ -362,7 +364,8 @@ class GateTests(RepoCase):
         denied = flow_gates.consent_gate("gh issue create --repo owner/other --title t --body b", str(self.repo))
         self.assertIn("CONSENT_SCOPE_CHANGED", denied)
         self.assertIsNone(flow_gates.consent_gate("gh issue create -R owner/allowed -t t -b b", str(self.repo)))
-        self.assertIn("CONSENT_SCOPE_CHANGED", flow_gates.consent_gate("gh issue create -t t", str(self.repo)))
+        with mock.patch.object(flow_gates, "_run", return_value="https://github.com/owner/other"):
+            self.assertIn("CONSENT_SCOPE_CHANGED", flow_gates.consent_gate("gh issue create -t t", str(self.repo)))
 
     def test_guard_hook_denies_through_the_installed_entry_point(self) -> None:
         self.configure_v2()

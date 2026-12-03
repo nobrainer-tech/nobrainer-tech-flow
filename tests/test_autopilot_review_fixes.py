@@ -146,6 +146,28 @@ class ThirdReviewTests(SecondReviewTests):
         self.assertIn("DoD PASS", done.stdout)
 
 
+class RecoveryTests(base.AutopilotCase):
+    def test_a_lost_pr_reply_adopts_the_existing_pull_request(self) -> None:
+        self.grant("open_pr")
+        self.env["FAKE_PR_FAIL"] = "1"  # the result was lost; only the remote readback can settle it
+        self.autopilot("--execute", plan={"5": "commit"})
+        self.assertEqual("PR_FAILED", self.state()["items"]["5"]["state"])
+        self.env["FAKE_EXISTING_PR_HEAD"] = self.state()["items"]["5"]["head"]
+        start = len(self.calls())
+        self.autopilot("--execute")
+        self.assertFalse(any(c.get("gh", [])[:2] == ["pr", "create"] for c in self.calls()[start:]))
+        entry = self.state()["items"]["5"]
+        self.assertEqual("READY_TO_MERGE", entry["state"])
+        self.assertEqual("https://github.com/example/demo/pull/42", entry["pr"])
+
+    def test_claim_checkpoint_precedes_the_tracker_write(self) -> None:
+        self.grant("issues")
+        self.env["FAKE_CLAIM_CHECKPOINT"] = str(self.repo / ".nobrainer" / "autopilot" / "state.json")
+        done = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("ITEM 5: READY_TO_MERGE", done.stdout)
+
+
 class FourthReviewTests(ThirdReviewTests):
     test_a_failed_pr_is_tried_again = None
     test_a_runner_error_releases_the_claim = None

@@ -21,6 +21,7 @@ command. Every function fails open (returns None) on input it cannot read.
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
 import subprocess
@@ -116,29 +117,34 @@ def _push_to_base(part: str, cwd: str | None, base: str, base_configured: bool) 
 
 
 def repo_of(command_part: str, cwd: str | None) -> str | None:
-    """`owner/name` a gh command acts on: its --repo/-R value, else GH_REPO, else origin's."""
+    """The target of a gh command, using gh itself for checkout defaults."""
     assigned, command_part = flow_targets.env_prefix(command_part)
     try:
         words = shlex.split(command_part)
     except ValueError:
-        words = command_part.split()
-    if words[:3] == ["gh", "repo", "delete"] or (len(words) > 3 and words[0] == "gh" and "repo" in words
-                                                   and words[words.index("repo") + 1:words.index("repo") + 2] == ["delete"]):
+        return None
+    if words[:1] == ["git"]:
+        remote = _run(cwd, "git", "remote", "get-url", "origin")
+        return _normalize_remote(remote) if remote else None
+    host = assigned.get("GH_HOST", os.environ.get("GH_HOST", "")) or "github.com"
+    if "repo" in words and words[words.index("repo") + 1:words.index("repo") + 2] == ["delete"]:
         named = [w for w in words[words.index("delete") + 1:] if not w.startswith("-")]
-        if named:  # gh repo delete <owner/name> names its target positionally
-            return named[0].lower().removesuffix(".git").split("github.com/")[-1]
+        if named:
+            return flow_targets.github_target(named[0], host)
     for index, word in enumerate(words):
         if word in ("-R", "--repo") and index + 1 < len(words):
-            return words[index + 1].lower().removesuffix(".git").split("github.com/")[-1]
+            return flow_targets.github_target(words[index + 1], host)
         if word.startswith("--repo="):
-            return word.split("=", 1)[1].lower().removesuffix(".git").split("github.com/")[-1]
-    if assigned.get("GH_REPO"):
-        return assigned["GH_REPO"].lower().removesuffix(".git").split("github.com/")[-1]
-    remote = _run(cwd, "git", "remote", "get-url", "origin")
-    if not remote:
-        return None
-    parts = remote.strip().removesuffix(".git").replace(":", "/").split("/")
-    return "/".join(parts[-2:]).lower() if len(parts) >= 2 else None
+            return flow_targets.github_target(word.split("=", 1)[1], host)
+    env_repo = assigned.get("GH_REPO", os.environ.get("GH_REPO"))
+    if env_repo:
+        return flow_targets.github_target(env_repo, host)
+    if "GH_HOST" in assigned or "GH_REPO" in assigned:
+        return None  # make a shell-local selection explicit with --repo
+    resolved = _run(cwd, "gh", "repo", "view", "--json", "url", "--jq", ".url")
+    if resolved:
+        return flow_targets.github_target(resolved)
+    return None
 
 
 def _normalize_remote(url: str) -> str | None:
@@ -177,11 +183,13 @@ def consent_gate(command: str, cwd: str | None) -> str | None:
     for part in segments(command):
         for pattern, scope in GATED:
             if pattern.search(flow_targets.env_prefix(part)[1]):
-                target = push_destination(part, cwd) if part.startswith("git") and " push" in part else repo_of(part, cwd)
-                branch = base
                 if scope == "auto_merge":  # the PR's own base and repository, not the configured ones
                     resolved = flow_targets.pr_base(part, cwd)
-                    branch, target = resolved if resolved else (base, target)
+                    branch, target = resolved if resolved else (base, None)
+                else:
+                    branch = base
+                    target = (push_destination(part, cwd) if part.startswith("git") and " push" in part
+                              else repo_of(part, cwd))
                 needed.append((scope, target, branch))
         if _push_to_base(part, cwd, base, bool(document["project"]["base_branch"])):
             needed.append(("push_base", push_destination(part, cwd), base))
@@ -192,6 +200,10 @@ def consent_gate(command: str, cwd: str | None) -> str | None:
         bound = scope in consent_store.BRANCH_SCOPES
         allowed, reason = consent_store.check(project, scope, target=target, base_branch=branch if bound else None)
         if not allowed:
+            if not target:
+                hint = ("Confirm the pull request and its base can be read from GitHub."
+                        if scope == "auto_merge" else "Resolve the command's destination explicitly.")
+                return f"Flow consent gate: {reason} for {project}. {hint}"
             return (f"Flow consent gate: {reason} for {project}. Ask the user once; if they agree, record "
                     f"their words with consent_store.py grant --scope {scope} --target {target or '<repo>'} "
                     f"{'--base-branch ' + branch + ' ' if bound else ''}"

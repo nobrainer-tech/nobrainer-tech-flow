@@ -178,11 +178,15 @@ def main(argv: list[str] | None = None) -> int:
     key = f"issue-{args.issue}" if args.issue else f"file-{args.file.stem}"
     if args.command == "status":
         try:
-            text = issue_source(args.cwd, args.issue)[0] if args.issue else args.file.read_text(encoding="utf-8")
-        except (OSError, RuntimeError, ValueError):
-            text = None
-        verdict = status(args.cwd, key, text)
-        print(verdict + ("" if text is not None else " (the DoD source could not be re-read)"))
+            if args.issue:
+                text, trusted = issue_source(args.cwd, args.issue)
+            else:
+                text, trusted = args.file.read_text(encoding="utf-8"), True
+        except (OSError, RuntimeError, ValueError) as exc:
+            print(f"DOD_SOURCE_UNREADABLE: {exc}", file=sys.stderr)
+            return 2
+        verdict = status(args.cwd, key, text) if trusted else "UNTRUSTED"
+        print(verdict)
         return 0 if verdict == "PASS" else 1
     try:
         if args.issue:

@@ -64,12 +64,18 @@ FAKE_GH = textwrap.dedent('''\
         sys.exit(int(os.environ.get("FAKE_CHECKS", "0")))
     elif args[:2] == ["pr", "view"]:
         merged = os.path.exists(os.environ["FAKE_LOG"] + ".merged")
-        print(json.dumps({"state": "MERGED" if merged else "OPEN", "baseRefName": os.environ.get("FAKE_PR_BASE", "main")}))
+        print(json.dumps({"state": "MERGED" if merged else "OPEN", "baseRefName": os.environ.get("FAKE_PR_BASE", "main"),
+                          "url": "https://github.com/example/demo/pull/42", "isCrossRepository": False,
+                          "headRefOid": os.environ.get("FAKE_EXISTING_PR_HEAD")}))
     elif args[:2] == ["pr", "merge"]:
         if not os.environ.get("FAKE_MERGE_QUEUE"):  # a merge queue takes it later
             open(os.environ["FAKE_LOG"] + ".merged", "w").close()
     elif args[:2] == ["issue", "edit"]:
-        pass
+        checkpoint = os.environ.get("FAKE_CLAIM_CHECKPOINT")
+        if checkpoint and "--add-label" in args and args[args.index("--add-label") + 1] == "in-progress":
+            with open(checkpoint) as state:
+                item = json.load(state)["items"][args[2]]
+            assert item["state"] == "WORKING" and item["shared_claim"] and item["pid"]
     else:
         sys.exit("fake gh: unsupported " + " ".join(args))
 ''')

@@ -19,6 +19,7 @@ SCRIPTS = ROOT / "skills" / "nobrainer-tech-flow" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import autopilot_github  # noqa: E402
 import check_release_gates  # noqa: E402
 import flow_config  # noqa: E402
 import flow_dod  # noqa: E402
@@ -125,6 +126,16 @@ class QueueTests(Repo):
         self.assertEqual(0, flow_queue.priority(["priority / critical"]))
 
 
+    def test_a_task_awaiting_review_or_decision_is_not_available(self) -> None:
+        folder = self.repo / "tasks"
+        folder.mkdir()
+        (folder / "q.md").write_text("# Task\n## DoD\n- [ ] ok `$ true`\n", encoding="utf-8")
+        item = {"source": "files", "next": "q"}
+        for state in ("NEEDS_DECISION", "NEEDS_REVIEW"):
+            autopilot_github.mark(self.repo, folder, item, state, False)
+            self.assertIsNone(flow_queue.pick(flow_queue.from_files(folder), {}, 0)[0])
+
+
 class DodFingerprintTests(Repo):
     def test_an_edited_dod_does_not_keep_an_old_pass(self) -> None:  # finding 13
         before = "## DoD\n- [ ] ok `$ true`\n"
@@ -132,6 +143,16 @@ class DodFingerprintTests(Repo):
         self.assertEqual("PASS", flow_dod.check(self.repo, "file-t", before, True, 60)["verdict"])
         self.assertEqual("PASS", flow_dod.status(self.repo, "file-t", before))
         self.assertEqual("CHANGED_DOD", flow_dod.status(self.repo, "file-t", after))
+
+
+    def test_status_fails_when_the_passed_dod_source_cannot_be_read(self) -> None:
+        dod = "## DoD\n- [ ] ok `$ true`\n"
+        cwd = ["--cwd", str(self.repo)]
+        self.assertEqual("PASS", flow_dod.check(self.repo, "file-t", dod, True, 60)["verdict"])
+        self.assertEqual(2, flow_dod.main([*cwd, "status", "--file", str(self.repo / "t.md")]))
+        self.assertEqual("PASS", flow_dod.check(self.repo, "issue-1", dod, True, 60)["verdict"])
+        with mock.patch.object(flow_dod, "issue_source", side_effect=RuntimeError("tracker unavailable")):
+            self.assertEqual(2, flow_dod.main([*cwd, "status", "--issue", "1"]))
 
 
 class ConfigBytesTests(unittest.TestCase):

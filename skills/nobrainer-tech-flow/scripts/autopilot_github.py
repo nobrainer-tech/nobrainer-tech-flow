@@ -104,9 +104,19 @@ def dod_verdict(path: Path, source: list[str]) -> str:
     return "FAIL" if verdict == "PASS" and done.returncode != 0 else verdict
 
 
-def open_pr(repo: Path, branch: str, base: str, title: str, body: str) -> str | None:
+def open_pr(repo: Path, branch: str, base: str, title: str, body: str, head: str) -> str | None:
+    # A previous attempt can have created the PR before the local process lost its reply.
+    existing = gh(repo, "pr", "view", branch, "--json", "url,state,baseRefName,headRefOid,isCrossRepository")
+    try:
+        pr = json.loads(existing.stdout) if existing.returncode == 0 else {}
+    except ValueError:
+        pr = {}
+    if (pr.get("state") in {"OPEN", "MERGED"} and pr.get("baseRefName") == base
+            and pr.get("headRefOid") == head and pr.get("isCrossRepository") is False
+            and PR_LINK.fullmatch(pr.get("url", ""))):
+        return pr["url"]
     made = gh(repo, "pr", "create", "--head", branch, "--base", base, "--title", title[:200], "--body", body)
-    link = PR_LINK.search(made.stdout)
+    link = PR_LINK.search(made.stdout) if made.returncode == 0 else None
     return link.group(0) if link else None
 
 

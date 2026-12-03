@@ -16,9 +16,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import subprocess
+from urllib.parse import urlsplit
 
 COMMIT_VALUE_FLAGS = {"-m", "-F", "-c", "-C", "-t", "--message", "--file", "--author", "--date", "--template",
                       "--reuse-message", "--reedit-message", "--fixup", "--squash", "--cleanup", "--trailer",
@@ -251,6 +253,24 @@ def push_branches(part: str, cwd: str | None, base: str) -> list[str] | None:
     return None  # matching
 
 
+def github_target(value: str, host: str = "github.com") -> str | None:
+    """Canonical consent target, including the host for GitHub Enterprise."""
+    host = host.strip().lower()
+    value = value.strip().rstrip("/").removesuffix(".git").lower()
+    if "://" in value:
+        try:
+            parsed = urlsplit(value)
+            host, value = parsed.hostname or "", parsed.path.lstrip("/")
+        except ValueError:
+            return None
+    parts = value.split("/")
+    if len(parts) == 3:
+        host, *parts = parts
+    if len(parts) != 2 or not all(re.fullmatch(r"[a-z0-9._-]+", part) for part in (host, *parts)):
+        return None
+    return "/".join(parts if host == "github.com" else [host, *parts])
+
+
 def pr_base(part: str, cwd: str | None) -> tuple[str, str] | None:
     """(base branch, owner/name) of the PR that `gh pr merge` names, or None. The
     repository comes from `-R`/`--repo` anywhere in the command, else `GH_REPO`."""
@@ -274,14 +294,23 @@ def pr_base(part: str, cwd: str | None) -> tuple[str, str] | None:
             skip = True
         elif index >= after and not word.startswith("-") and not selector:
             selector = [word]
-    if not repository and assigned.get("GH_REPO"):
-        repository = ["-R", assigned["GH_REPO"]]
+    if not repository:
+        env_repo = assigned.get("GH_REPO", os.environ.get("GH_REPO"))
+        if env_repo:
+            repository = ["-R", env_repo]
+        elif "GH_HOST" in assigned or "GH_REPO" in assigned:
+            return None
+    if repository and assigned.get("GH_HOST"):
+        value = repository[-1].removeprefix("--repo=")
+        if value.count("/") == 1:
+            repository = ["-R", f"{assigned['GH_HOST']}/{value}"]
     raw = run(cwd, "gh", "pr", "view", *selector, *repository, "--json", "baseRefName,url", timeout=8)
     try:
         data = json.loads(raw) if raw else None
     except ValueError:
         return None
-    match = re.match(r"https?://[^/]+/([^/]+/[^/]+)/pull/\d+", (data or {}).get("url", ""))
-    if not data or not data.get("baseRefName") or not match:
+    match = re.fullmatch(r"(https?://[^/]+/[^/]+/[^/]+)/pull/\d+", (data or {}).get("url", ""))
+    target = github_target(match.group(1)) if match else None
+    if not data or not data.get("baseRefName") or not target:
         return None
-    return data["baseRefName"], match.group(1).lower()
+    return data["baseRefName"], target

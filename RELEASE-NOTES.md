@@ -54,8 +54,10 @@ hooks.
   routine per repository. Setup records consent and detects existing schedules. GitHub Actions
   uses repository events with a daily fallback. Local runners use cron and the configured client limits.
 - **G3 · Queue autopilot (#184).** Preview the next task or run it in its own worktree with
-  configured limits. The runner resumes pending checks and returns interrupted claims after the
-  recorded processes stop. It rechecks the DoD on the same commit before requesting auto-merge.
+  configured limits. The runner records a shared claim before updating the issue and returns
+  interrupted claims after the recorded processes stop. It resumes pending checks and recovers
+  an existing PR when its branch, base and commit match. Tasks awaiting a decision or review
+  stay out of the queue. An auto-merge rechecks the DoD on the same commit.
 - **G4 · File-task cleanup (#182).** Closing a file-tracked task archives it and cleans up only
   its registered temporary paths. Preview reports what the close will remove. Paths holding
   tracked files or unfinished work are preserved.
@@ -68,9 +70,10 @@ hooks.
 - **G7 · DoD informs daily work (#184).** A missing or unmet condition appears in the report.
   People can still commit, push, open a PR or merge under their normal permissions. An unattended
   merge requires a current DoD `PASS`, green checks and consent for the PR's actual base.
+  A status check reports when it cannot read the current DoD.
 - **G8 · Safety and consistency (#181, #186).** Flow verifies write permission before running
-  issue DoD commands, checks the destination for protected Git writes, and redacts credentials
-  from evidence. Consent updates and claims use locks. Wiki audit state stays outside the wiki,
+  issue DoD commands, checks the destination for protected Git and GitHub writes, and redacts
+  credentials from evidence. Consent updates and claims use locks. Wiki audit state stays outside the wiki,
   and worktree cleanup preserves ignored user files and work merged only into another base.
 
 ### Also in 2.14.0
