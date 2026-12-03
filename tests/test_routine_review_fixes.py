@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -66,6 +68,51 @@ class CommentConsentTests(base.RoutineCase):
         self.state.write_text(json.dumps(state), encoding="utf-8")
         done = self.run_routine("issue-review", "--issue", "999")
         self.assertIn("ISSUE #999: NO_DOD", done.stdout)
+
+
+
+class SecondReviewTests(base.RoutineCase):
+    run_routine = base.RunTests.run_routine
+
+    def setUp(self) -> None:
+        super().setUp()
+        base.seed_pull_requests(self)
+        self.grant("issues")
+
+    def comments(self) -> list:
+        return json.loads(self.state.read_text(encoding="utf-8"))["comments"].get("1", [])
+
+    def seed(self, comments: list) -> None:
+        state = json.loads(self.state.read_text(encoding="utf-8"))
+        state["comments"]["1"] = comments
+        self.state.write_text(json.dumps(state), encoding="utf-8")
+
+    def test_a_marked_comment_by_someone_else_is_never_edited(self) -> None:
+        quoted = {"id": 7, "body": "quoting <!-- flow-pr-review --> from before", "user": {"login": "someone"}}
+        self.seed([quoted])
+        done = self.run_routine("pr-review", "--comment", "--pr", "1")
+        self.assertIn("[comment POSTED]", done.stdout)
+        self.assertEqual(quoted, self.comments()[0])
+
+    def test_flow_finds_its_comment_beyond_the_first_page(self) -> None:
+        self.run_routine("pr-review", "--comment", "--pr", "1")
+        mine = self.comments()[0]
+        self.seed([{"id": 1000 + n, "body": f"chat {n}", "user": {"login": "someone"}} for n in range(150)] + [mine])
+        again = self.run_routine("pr-review", "--comment", "--pr", "1")
+        self.assertIn("[comment UNCHANGED]", again.stdout)
+        self.assertEqual(151, len(self.comments()))
+
+    def test_the_agents_children_stop_at_the_cap(self) -> None:
+        marker = Path(self.tmp.name) / "late-write"
+        fake = self.bin_dir / "claude"
+        fake.write_text(f"#!/bin/sh\n(sleep 3; touch {marker}) &\nsleep 60\n", encoding="utf-8")
+        fake.chmod(0o755)
+        done = subprocess.run([sys.executable, str(base.RUN), "issue-review", "--agent", "claude-code",
+                               "--timeout-minutes", "0.02", "--cwd", str(self.repo)], capture_output=True, text=True,
+                              env=self.env, check=False, timeout=60)
+        self.assertIn("stopped at the", done.stdout)
+        time.sleep(4)
+        self.assertFalse(marker.exists())
 
 
 if __name__ == "__main__":

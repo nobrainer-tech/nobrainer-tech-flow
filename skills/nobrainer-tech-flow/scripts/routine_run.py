@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -118,15 +119,36 @@ def comment_body(kind: str, entry: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def upsert_comment(repo: Path, kind: str, entry: dict) -> str:
-    """One Flow comment per item: post it, edit it when it changed, or leave it."""
+def all_pages(text: str) -> list:
+    """The items of `gh api --paginate`: one JSON array per page, printed back to back."""
+    decoder, items, index = json.JSONDecoder(), [], 0
+    while index < len(text.strip()):
+        while text[index].isspace():
+            index += 1
+        page, index = decoder.raw_decode(text, index)
+        items += page
+    return items
+
+
+def author(repo: Path) -> str:
+    """Who Flow comments as: the token's user, or the Actions bot when the token has no user."""
+    try:
+        return json.loads(gh(repo, "api", "user"))["login"]
+    except (RuntimeError, ValueError, KeyError):
+        return "github-actions[bot]"
+
+
+def upsert_comment(repo: Path, kind: str, entry: dict, me: str) -> str:
+    """One Flow comment per item, written by ME: post it, edit it when it changed, or leave it."""
     if kind == "issue-review" and entry["state"] != "NO_DOD":
         return "NO_COMMENT"
     body = comment_body(kind, entry)
-    comments = json.loads(gh(repo, "api", f"repos/{{owner}}/{{repo}}/issues/{entry['item']}/comments?per_page=100"))
+    comments = all_pages(gh(repo, "api", f"repos/{{owner}}/{{repo}}/issues/{entry['item']}/comments?per_page=100",
+                            "--paginate"))
     if kind == "issue-review" and any(PROPOSAL in (c.get("body") or "") for c in comments):
         return "PROPOSAL_PENDING"
-    mine = next((c for c in comments if MARKERS[kind] in (c.get("body") or "")), None)
+    mine = next((c for c in comments if MARKERS[kind] in (c.get("body") or "")
+                 and (c.get("user") or {}).get("login") == me), None)
     if mine and mine.get("body") == body:
         return "UNCHANGED"
     payload = json.dumps({"body": body})
@@ -146,6 +168,29 @@ def comment_permission(repo: Path, installed: bool) -> tuple[bool, str]:
         return True, "issues consent recorded at install"
     project = consent_store.project_identity(repo)
     return consent_store.check(project, "issues", project)
+
+
+def run_capped(command: list[str], cwd: Path, env: dict, minutes: float) -> tuple[int | None, str]:
+    """Run COMMAND in its own process group; at the cap stop the whole group, children
+    included. Returns (exit code, or None at the cap; the combined output)."""
+    posix = os.name == "posix"
+    process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, start_new_session=posix)
+    try:
+        output, _ = process.communicate(timeout=minutes * 60)
+        return process.returncode, output or ""
+    except subprocess.TimeoutExpired:
+        for sig in (signal.SIGTERM, signal.SIGKILL if posix else signal.SIGTERM):
+            try:
+                os.killpg(process.pid, sig) if posix else process.kill()
+                output, _ = process.communicate(timeout=5)
+                return None, output or ""
+            except subprocess.TimeoutExpired:
+                continue
+            except ProcessLookupError:
+                break
+        output, _ = process.communicate()
+        return None, output or ""
 
 
 def headless_command(agent: str, prompt: str, caps: dict) -> list[str]:
@@ -180,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--agent", choices=("claude-code", "codex"))
     parser.add_argument("--max-turns", type=int, default=CAPS["max_turns"])
     parser.add_argument("--max-budget-usd", type=float, default=CAPS["max_budget_usd"])
-    parser.add_argument("--timeout-minutes", type=int, default=CAPS["timeout_minutes"])
+    parser.add_argument("--timeout-minutes", type=float, default=CAPS["timeout_minutes"])
     args = parser.parse_args(argv)
     repo = flow_config.main_checkout(args.cwd)
     try:
@@ -189,8 +234,9 @@ def main(argv: list[str] | None = None) -> int:
             args.comment, reason = comment_permission(repo, args.comment_consent_at_install)
             if not args.comment:
                 print(f"COMMENTS_SKIPPED: {reason}; this run only reports. Record the issues consent to comment.")
+        me = author(repo) if args.comment else ""
         for entry in results:
-            note = upsert_comment(repo, args.kind, entry) if args.comment else ""
+            note = upsert_comment(repo, args.kind, entry, me) if args.comment else ""
             print(f"{entry['kind'].upper()} #{entry['item']}: {entry['state']} {entry.get('detail', '')}".rstrip()
                   + (f" [comment {note}]" if note else ""))
         if not results:
@@ -200,11 +246,10 @@ def main(argv: list[str] | None = None) -> int:
             command = headless_command(args.agent, agent_prompt(args.kind, results), caps)
             window = flow_launch.plan(flow_launch.context_policy(repo), "small")  # set before the run
             command, env, _ = flow_launch.command(window, command, dict(os.environ))
-            try:
-                done = subprocess.run(command, cwd=repo, env=env, timeout=args.timeout_minutes * 60, check=False)
-                print(f"AGENT {args.agent}: exit {done.returncode}")
-            except subprocess.TimeoutExpired:
-                print(f"AGENT {args.agent}: stopped at the {args.timeout_minutes}-minute cap")
+            code, output = run_capped(command, repo, env, args.timeout_minutes)
+            print(output, end="" if output.endswith("\n") or not output else "\n")
+            print(f"AGENT {args.agent}: exit {code}" if code is not None
+                  else f"AGENT {args.agent}: stopped at the {args.timeout_minutes}-minute cap, its child processes too")
         return 0
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"ROUTINE_ERROR: {exc}", file=sys.stderr)

@@ -52,9 +52,17 @@ consent; `--issue N` read a list capped at 200 issues. Now the file is kept
 recorded at install, otherwise it asks for read permission only), and a named issue is
 read directly.
 
+
+The second review found three more, again failing first: a comment by someone else that
+quoted the Flow marker was taken for Flow's own and edited; Flow's comment beyond the
+first 100 was missed and posted again; and at the time cap the agent's child processes
+kept running. Now Flow edits only a marked comment written by its own login (the token's
+user, else the Actions bot), reads every page, and runs the agent in its own process
+group that is stopped whole at the cap.
+
 ## Results
 
-ROUTINES_SETUP_RESULT: PASS (deterministic, 14 tests, fake gh, crontab and claude)
+ROUTINES_SETUP_RESULT: PASS (deterministic, 17 tests, fake gh, crontab and claude)
 
 Not checked here: the workflow running on GitHub, a real crontab firing, and a real
 Claude Code or Codex routine run. Those stay `NOT_VERIFIED` until a recorded run.
