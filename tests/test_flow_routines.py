@@ -45,11 +45,17 @@ FAKE_GH = textwrap.dedent('''\
         out(next(i for i in state["issues"] + state.get("more", []) if str(i["number"]) == args[2]))
     elif args[0] == "api" and "-X" not in args:
         path = args[1].split("?")[0]
-        if path.endswith("/permission"):
+        if path == "user":
+            out({"login": "flow-bot"})
+        elif path.endswith("/comments") and "--paginate" in args:
+            items = state["comments"].get(path.split("/")[-2], [])
+            for start in range(0, max(len(items), 1), 100):
+                print(json.dumps(items[start:start + 100]))
+        elif path.endswith("/permission"):
             out({"permission": "admin"})
         elif path.endswith("/comments"):
             number = path.split("/")[-2]
-            out(state["comments"].get(number, []))
+            out(state["comments"].get(number, [])[:100])  # one page, as GitHub sends it
         else:
             number = path.split("/")[-1]
             issue = next(i for i in state["issues"] if str(i["number"]) == number)
@@ -59,7 +65,8 @@ FAKE_GH = textwrap.dedent('''\
         path = args[3]
         if args[2] == "POST":
             number = path.split("/")[-2]
-            state["comments"].setdefault(number, []).append({"id": len(state["comments"]) + 100, "body": body})
+            state["comments"].setdefault(number, []).append({"id": len(state["comments"]) + 100, "body": body,
+                                                             "user": {"login": "flow-bot"}})
         else:
             cid = int(path.split("/")[-1])
             for comments in state["comments"].values():
