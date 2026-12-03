@@ -105,7 +105,7 @@ def _scan(text: str, index: int, nested: bool) -> tuple[list[str], list[str], in
             quote = None if char == '"' else quote
         elif char in "'\"":
             quote = char
-        elif char == "#" and (not current or current[-1][-1:].isspace()):
+        elif char == "#" and (not current or current[-1] in (" ", "\t")):  # not after an escaped space
             newline = text.find("\n", index)
             index = len(text) if newline < 0 else newline  # a comment runs nothing
             continue
@@ -142,11 +142,12 @@ def _scan(text: str, index: int, nested: bool) -> tuple[list[str], list[str], in
 def segments(command: str) -> list[str]:
     """Simple commands, split on unquoted `;`, `&`, `|` and newlines, the way the shell
     reads them (`_scan`). When the text is not well formed (an open quote, substitution
-    or here-document), a plain split on every separator is added: the gates fail closed."""
+    or here-document) or uses a form the scanner does not model (`case` patterns, escaped
+    whitespace), a plain split on every separator is added: the gates fail closed."""
     text = command.replace("\\\n", " ")
     parts, inner, _, ok = _scan(text, 0, False)
     found = [part.strip() for part in parts if part.strip()] + inner
-    if not ok:
+    if not ok or re.search(r"\bcase\b|\\\s", text):  # forms this scanner does not model: fail closed
         found += [part.strip() for part in re.split(r"[;&|\n]", text) if part.strip()]
     return found
 
