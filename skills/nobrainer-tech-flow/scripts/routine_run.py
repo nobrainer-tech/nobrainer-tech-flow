@@ -163,7 +163,10 @@ def upsert_comment(repo: Path, kind: str, entry: dict, me: str) -> str:
 
 def comment_permission(repo: Path, installed: bool) -> tuple[bool, str]:
     """Comments need the `issues` consent: from the local store, or recorded when a
-    workflow was installed (`--comment-consent-at-install`, written only then)."""
+    workflow was installed (`--comment-consent-at-install`, written only then). A fork's
+    event gives a read-only token (`FLOW_READ_ONLY`): then the run only reports."""
+    if os.environ.get("FLOW_READ_ONLY") == "true":
+        return False, "read-only token (an event from a fork)"
     if installed:
         return True, "issues consent recorded at install"
     project = consent_store.project_identity(repo)
@@ -236,7 +239,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"COMMENTS_SKIPPED: {reason}; this run only reports. Record the issues consent to comment.")
         me = author(repo) if args.comment else ""
         for entry in results:
-            note = upsert_comment(repo, args.kind, entry, me) if args.comment else ""
+            try:
+                note = upsert_comment(repo, args.kind, entry, me) if args.comment else ""
+            except RuntimeError as exc:  # one refused write never stops the other items
+                note = f"FAILED: {str(exc)[:120]}"
             print(f"{entry['kind'].upper()} #{entry['item']}: {entry['state']} {entry.get('detail', '')}".rstrip()
                   + (f" [comment {note}]" if note else ""))
         if not results:

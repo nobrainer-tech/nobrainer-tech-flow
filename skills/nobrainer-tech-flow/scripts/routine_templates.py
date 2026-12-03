@@ -61,6 +61,8 @@ def workflow(kind: str, version: str, agent: str, comments: bool = False) -> str
         "    env:",
         "      GH_TOKEN: ${{ github.token }}",
         f"      ITEM: ${{{{ {expression} }}}}",
+        "      FLOW_READ_ONLY: ${{ github.event.pull_request.head.repo.full_name != '' && "
+        "github.event.pull_request.head.repo.full_name != github.repository }}  # a fork's event: no writes",
     ]
     if agent != "none":
         secret = SECRETS[agent]

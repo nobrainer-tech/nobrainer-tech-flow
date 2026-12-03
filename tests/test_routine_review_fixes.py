@@ -108,6 +108,21 @@ class SecondReviewTests(base.RoutineCase):
         self.assertIn("[comment UNCHANGED]", again.stdout)
         self.assertEqual(151, len(self.comments()))
 
+    def test_a_read_only_token_reports_instead_of_failing(self) -> None:
+        env = dict(self.env, FLOW_READ_ONLY="true")
+        done = subprocess.run([sys.executable, str(base.RUN), "pr-review", "--comment", "--cwd", str(self.repo)],
+                              capture_output=True, text=True, env=env, check=False)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("COMMENTS_SKIPPED: read-only token", done.stdout)
+        self.env["FAKE_WRITE_DENIED"] = "1"
+        denied = self.run_routine("pr-review", "--comment")
+        self.assertEqual(0, denied.returncode, denied.stderr)
+        self.assertIn("PR #2: FORK_SKIPPED", denied.stdout)
+        self.assertIn("[comment FAILED", denied.stdout)
+        text = base.routine_templates.workflow("pr-review", "9.9.9", "none", True)
+        self.assertIn("FLOW_READ_ONLY: ${{ github.event.pull_request.head.repo.full_name != '' && "
+                      "github.event.pull_request.head.repo.full_name != github.repository }}", text)
+
     def test_the_agents_children_stop_at_the_cap(self) -> None:
         marker = Path(self.tmp.name) / "late-write"
         fake = self.bin_dir / "claude"
