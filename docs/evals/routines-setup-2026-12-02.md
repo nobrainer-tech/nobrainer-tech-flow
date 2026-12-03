@@ -60,9 +60,13 @@ kept running. Now Flow edits only a marked comment written by its own login (the
 user, else the Actions bot), reads every page, and runs the agent in its own process
 group that is stopped whole at the cap.
 
+The third review: an item event and the daily run used different concurrency groups and
+could post two comments. Both now share one group per repository and kind (test failing
+first).
+
 ## Results
 
-ROUTINES_SETUP_RESULT: PASS (deterministic, 17 tests, fake gh, crontab and claude)
+ROUTINES_SETUP_RESULT: PASS (deterministic, 18 tests, fake gh, crontab and claude)
 
 Not checked here: the workflow running on GitHub, a real crontab firing, and a real
 Claude Code or Codex routine run. Those stay `NOT_VERIFIED` until a recorded run.

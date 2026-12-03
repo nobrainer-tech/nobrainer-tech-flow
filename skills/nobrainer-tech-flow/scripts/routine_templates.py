@@ -52,7 +52,7 @@ def workflow(kind: str, version: str, agent: str, comments: bool = False) -> str
         f"  pull-requests: {talk}",
         f"  issues: {talk}",
         "concurrency:",
-        f"  group: flow-{kind}-${{{{ {expression} || 'all' }}}}",
+        f"  group: flow-{kind}-${{{{ github.repository }}}}",  # event and daily runs: one at a time
         "  cancel-in-progress: false",
         "jobs:",
         "  review:",

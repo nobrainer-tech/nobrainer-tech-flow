@@ -39,7 +39,9 @@ need the `issues` consent; without it the run reports and writes nothing. A work
 gets comments and GitHub write permission on issues and PRs only when that consent was
 recorded at `apply`; to stop them, delete the flag or the file. A file already at the
 workflow's path, or one that carries the marker anywhere, is kept and reported as
-`EXISTS_DIFFERENT`, never replaced.
+`EXISTS_DIFFERENT`, never replaced. Event and daily runs of one kind share one GitHub concurrency
+group, so they never comment at the same time; a pending run GitHub drops is covered by
+the next event or the daily run.
 
 ## Triggers and deduplication
 
