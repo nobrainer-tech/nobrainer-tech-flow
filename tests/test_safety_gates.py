@@ -230,6 +230,16 @@ class QuotedTextTests(GateCase):  # finding 16
         self.assertIsNone(flow_gates.consent_gate("echo '# gh pr merge 5'", str(self.repo)))
         self.assertIsNone(flow_gates.consent_gate("echo x#y; # gh pr merge 5", str(self.repo)))
 
+    def test_comments_in_substitutions_and_here_documents_hide_no_command(self) -> None:
+        self.v2()
+        for command in ('echo "$(true # don\'t\n)"; gh pr merge 5 --squash',
+                        "cat <<'EOF'\nDon't merge\nEOF\ngh pr merge 5 --squash",
+                        "cat <<EOF\nnote $(gh pr merge 5)\nEOF",
+                        "echo 'never closed; gh pr merge 5"):
+            self.assertIn("auto_merge", flow_gates.consent_gate(command, str(self.repo)) or "", command)
+        message = "git commit -m \"$(cat <<'EOF'\nDon't run gh pr merge 5 here\nEOF\n)\""
+        self.assertIsNone(flow_gates.consent_gate(message, str(self.repo)))
+
     def test_commands_chained_inside_a_substitution_are_each_checked(self) -> None:
         self.v2()
         for command in ('echo "$(true; gh pr merge 5 --squash)"', "echo `true && gh pr merge 5`",
