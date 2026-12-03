@@ -28,7 +28,8 @@ the unattended merge waits for `PASS` and needs the `auto_merge` consent for the
 own base (read from GitHub); checks still running are awaited `--checks-wait-minutes`,
 and they and a merge queue are checked again on the next run. A task-file item's PR
 names the file and closes no issue. A PR GitHub failed to open is tried again on the next run, and
-a runner error releases the item's claim so a later run can take it. Claim and outcome labels need
+a runner error releases the item's claim so a later run can take it; so does the next run for
+an item whose runner was killed mid-work (its recorded process no longer runs). Claim and outcome labels need
 the `issues` consent. Every consent is checked for the repository `origin` points to, where the
 pushes and PRs land. Items still waiting (a person, checks, a merge queue) are skipped
 without using a `--max-items` slot. A line `NEEDS_DECISION: ...` in the agent's output is a gate: one

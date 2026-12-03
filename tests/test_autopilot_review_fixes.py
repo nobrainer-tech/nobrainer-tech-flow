@@ -227,6 +227,31 @@ class SixthReviewTests(base.AutopilotCase):
         prompt = next(call for call in self.calls() if "args" in call)["args"]
         self.assertTrue(any(str((tasks / "5.md").resolve()) in word for word in prompt), prompt)
 
+    def interrupted(self, pid: int) -> list:
+        issues = json.loads(self.env["FAKE_ISSUES"])
+        issues[0]["labels"].append({"name": "in-progress"})  # left by a runner that was killed
+        self.env["FAKE_ISSUES"] = json.dumps(issues)
+        self.grant("issues")
+        state = self.repo / ".nobrainer" / "autopilot" / "state.json"
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps({"items": {"5": {"rounds": 1, "state": "WORKING", "pid": pid}},
+                                     "notifications": []}), encoding="utf-8")
+        self.autopilot("--execute")
+        return [c["gh"] for c in self.calls() if "gh" in c and c["gh"][:2] == ["issue", "edit"]]
+
+    def test_an_interrupted_item_is_given_back(self) -> None:
+        import subprocess  # noqa: PLC0415
+
+        gone = subprocess.Popen([sys.executable, "-c", "pass"])
+        gone.wait()
+        edits = self.interrupted(gone.pid)
+        self.assertTrue(any("5" in c and "--remove-label" in c and "in-progress" in c for c in edits), edits)
+
+    def test_an_item_whose_runner_still_runs_is_left_alone(self) -> None:
+        import os  # noqa: PLC0415
+
+        self.assertFalse(any("--remove-label" in c for c in self.interrupted(os.getpid())))
+
 if __name__ == "__main__":
     import unittest
 

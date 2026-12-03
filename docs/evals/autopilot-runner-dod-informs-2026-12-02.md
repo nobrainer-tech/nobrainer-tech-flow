@@ -104,9 +104,16 @@ and used a run slot for no work; and the agent was told a task file's name but n
 where it is, while it works in a separate worktree. Blocked items with no rounds left
 are now skipped like waiting ones, and the prompt gives the task file's full path.
 
+
+The eighth review found that a runner killed mid-work left its item `WORKING` with the
+shared `in-progress` label, so the queue skipped it for good. Each `WORKING` entry now
+records the runner's process; the next run gives back the claim and label of an entry
+whose process no longer runs, and leaves one whose runner still runs alone (tests
+failing first).
+
 ## Results
 
-AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 24 tests, fake CLI and gh)
+AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 26 tests, fake CLI and gh)
 DOD_INFORMS_RESULT: PASS (no hook path denies or blocks on a DoD or a proof line; the unattended merge still needs PASS)
 
 Not checked here: a live run over a sandbox repository's issue queue with a real

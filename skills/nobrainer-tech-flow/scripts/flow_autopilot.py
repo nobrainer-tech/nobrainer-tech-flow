@@ -41,6 +41,7 @@ import consent_store  # noqa: E402
 import flow_config  # noqa: E402
 import flow_launch  # noqa: E402
 import routine_run  # noqa: E402
+from autopilot_github import git  # noqa: E402
 
 RECHECK = ("CHECKS_PENDING", "MERGE_QUEUED", "PR_FAILED")  # every run settles these first
 WAITING = ("NEEDS_DECISION", "READY_TO_MERGE", "NEEDS_REVIEW", "MERGED", *RECHECK)
@@ -50,10 +51,6 @@ DECISION = re.compile(r"^\s*NEEDS_DECISION:\s*(.+)$", re.M)
 
 def now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
-
-
-def git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False)
 
 
 def script(name: str, cwd: Path, *args: str) -> subprocess.CompletedProcess:
@@ -187,7 +184,7 @@ class Runner:
         path, branch = self.worktree(item_id)
         hub.prepare_worktree(self.repo, self.base, path, branch)
         entry.update(branch=branch, worktree=str(path), state="WORKING", title=picked["title"],
-                     source=picked["source"])
+                     source=picked["source"], pid=os.getpid())
         feedback = entry.get("feedback", "")
         while entry["rounds"] < self.args.max_rounds:
             entry["rounds"] += 1
@@ -233,10 +230,13 @@ class Runner:
                   f"{self.args.max_rounds} rounds)")
             print("  nothing was written; add --execute to run")
             return 0
-        for item_id, entry in list(self.state["items"].items()):  # checks that were still running
+        for item_id, entry in list(self.state["items"].items()):  # checks still running; cut-off runs
             if entry.get("state") in RECHECK:
                 self.finish({"next": item_id, "title": entry.get("title", ""), "source": entry.get("source")}, entry)
                 print(f"ITEM {item_id}: {entry['state']} (checks rechecked)")
+            elif entry.get("state") == "WORKING" and not hub.alive(entry.get("pid")):  # its runner was killed
+                self.release(item_id)
+                entry["state"] = "INTERRUPTED"
         handled, seen = 0, set()
         while handled < self.args.max_items:
             picked = self.pick(claim=True)

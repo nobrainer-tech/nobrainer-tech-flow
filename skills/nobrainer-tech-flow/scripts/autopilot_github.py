@@ -7,6 +7,7 @@ Each function runs one `gh` or Flow command and returns a plain value; the runne
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -32,6 +33,22 @@ def gh(repo: Path, *args: str) -> subprocess.CompletedProcess:
 
 def git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False)
+
+
+def alive(pid: int | None) -> bool:
+    """Whether the runner process PID still runs; unknown counts as running (and on Windows,
+    where a signal-0 probe would end the process)."""
+    if not pid:
+        return False
+    if os.name == "nt":
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:  # it exists but belongs to someone else
+        return True
+    return True
 
 
 def origin_repo(repo: Path) -> str | None:
