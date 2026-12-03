@@ -166,6 +166,22 @@ class TaskCloseTests(unittest.TestCase):
         with self.assertRaises(flow_tasks.TaskError):
             flow_tasks.new(self.repo, "Objects", "P2", [], [str(common / "objects")])
 
+    def test_hidden_untracked_files_and_stashes_keep_the_checkout(self) -> None:
+        hidden, stashed = self.root / "hidden", self.root / "stashed"
+        for checkout in (hidden, stashed):
+            git(self.root, "init", "-q", "-b", "main", str(checkout))
+            (checkout / "a.txt").write_text("1", encoding="utf-8")
+            git(checkout, "add", "a.txt")
+            git(checkout, "commit", "-q", "-m", "one")
+        task_id = flow_tasks.new(self.repo, "Hidden", "P2", [], [str(hidden), str(stashed)])
+        git(hidden, "config", "status.showUntrackedFiles", "no")
+        (hidden / "draft.txt").write_text("new", encoding="utf-8")
+        (stashed / "a.txt").write_text("2", encoding="utf-8")
+        git(stashed, "stash", "push", "-q")
+        done = self.run_tasks("close", task_id)
+        self.assertIn("KEEP: " + str(hidden), done.stdout)
+        self.assertIn("KEEP: " + str(stashed), done.stdout)
+
     def test_unknown_task_and_bad_ids_change_nothing(self) -> None:
         self.assertEqual(4, self.run_tasks("close", "missing").returncode)
         self.assertEqual(2, self.run_tasks("close", "../escape").returncode)

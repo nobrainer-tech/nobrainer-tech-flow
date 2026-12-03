@@ -50,9 +50,13 @@ folder holding a Git directory (by its HEAD, objects and refs, whatever its name
 nothing in or around this repository's own Git directory can be registered. The test's
 bare remote names its branch, so it no longer depends on the runner's default branch.
 
+The fourth review: untracked files hidden by `status.showUntrackedFiles=no` and saved
+stashes were missed. The check now forces `--untracked-files=all` and keeps a checkout
+with any stash (test failing first).
+
 ## Results
 
-TASK_CLOSE_RESULT: PASS (deterministic, 9 tests)
+TASK_CLOSE_RESULT: PASS (deterministic, 10 tests)
 
 Not checked here: a real agent session that registers its temporary paths and closes
 its task through this helper.

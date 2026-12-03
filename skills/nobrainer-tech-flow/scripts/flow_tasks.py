@@ -101,12 +101,15 @@ def is_git_dir(folder: Path) -> bool:
 
 
 def unsaved_work(checkout: Path) -> str | None:
-    """Uncommitted changes, or commits no remote has (only when the checkout has a remote)."""
+    """Uncommitted or untracked changes, saved stashes, or commits no remote has (only when
+    the checkout has a remote). User settings that hide files do not apply."""
     def git(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run(["git", "-C", str(checkout), *args], capture_output=True, text=True, check=False)
-    status = git("status", "--porcelain")
+    status = git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none")
     if status.returncode != 0 or status.stdout.strip():
         return "a Git checkout with uncommitted work"
+    if git("stash", "list").stdout.strip():
+        return "a Git checkout with saved stashes"
     if git("remote").stdout.strip() and git("log", "HEAD", "--branches", "--not", "--remotes", "--oneline").stdout.strip():
         return "a Git checkout with commits no remote has"
     return None
