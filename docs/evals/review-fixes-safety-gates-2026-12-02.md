@@ -56,6 +56,12 @@ pattern's `)` inside `$(...)` and a `#` after an escaped space. An escaped space
 starts a comment, and a command with `case` or escaped whitespace also gets the plain split,
 so the gates fail closed for those forms rather than trying to model all of the shell.
 
+The sixth review found two more of the same kind (ANSI-C quotes `$'...\'...'` and a
+here-document delimiter with a hyphen). The fail-closed rule is now one list of forms
+(`UNMODELLED`: `$'`, `$"`, any `<<`, `case`, any backslash): with any of them the plain
+split is always added. Plain quoting, separators, comments and substitutions keep the
+precise reading, so quoted examples (finding 16) stay allowed.
+
 ## Results
 
 SAFETY_GATES_RESULT: PASS (15 new tests, the last extended failed before and pass after; `tests/test_flow_tools.py` unchanged in intent, label tests now mock the consent)
