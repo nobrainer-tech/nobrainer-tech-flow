@@ -87,7 +87,7 @@ reads both versions and upgrades a v1 file the next time it writes.
 
 Actions that write outside the working copy are off until the user allows them for
 this project: `issues`, `priorities`, `open_pr`, `auto_merge`, `wiki_write`,
-`wiki_schedule`, `push_base` and `delete`.
+`wiki_schedule`, `routines`, `push_base` and `delete`.
 
 Consent records never live in the repository, because a commit could forge one. They
 live in the user's store (`$NOBRAINER_CONSENT_DIR`, else

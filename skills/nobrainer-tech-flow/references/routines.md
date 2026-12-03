@@ -5,13 +5,53 @@ its own. Both routines check the Definition of Done and work only within the
 project's consents ([config](config.md)). A project without issues has no issue
 review.
 
+## Set up
+
+`flow_routines.py` installs both routines per repository and tool. It is a dry run until
+`apply`, needs the user's recorded `routines` consent for the repository
+([consents](config.md#consents)), installs only what is missing and reads every write
+back:
+
+```sh
+python3 <flow-skill-dir>/scripts/flow_routines.py plan --target github --show
+python3 <flow-skill-dir>/scripts/flow_routines.py apply --target github --agent claude-code
+python3 <flow-skill-dir>/scripts/flow_routines.py apply --target codex      # crontab, Codex headless
+```
+
+| Target | What it installs | Trigger |
+|---|---|---|
+| `github` | `.github/workflows/flow-pr-review.yml`, `flow-issue-review.yml`; commit them through a PR | pull-request or issue events, a daily run as the fallback |
+| `claude-code`, `codex` | one crontab line per kind that runs `routine_run.py --agent <tool>`: the tool headless under caps | daily from this machine |
+| `cron` | one crontab line per kind: the deterministic checks only, for any other tool | daily from this machine |
+
+The CLIs have no scheduler of their own; the apps' schedulers (Claude Code scheduled
+tasks or cloud routines, Codex automations) can run the same prompt instead, set up by
+the user in the app. With `--agent`, a workflow reads `ANTHROPIC_API_KEY` or
+`OPENAI_API_KEY` from the repository's Actions secrets: Flow names the secret and never
+stores one; without it only the deterministic checks run. Issue review is installed only
+with `tracker.mode` `issues`.
+
+Each run is `routine_run.py pr-review|issue-review [--comment] [--agent T]`: the DoD of
+a PR's linked issue on the PR head (a temporary worktree, removed afterwards; PRs from
+forks are listed, never run), issues without a DoD, one Flow comment per item that is
+edited rather than repeated, then the agent with turn, budget and time caps. Comments
+need the `issues` consent; without it the run reports and writes nothing. A workflow
+gets comments and GitHub write permission on issues and PRs only when that consent was
+recorded at `apply`; to stop them, delete the flag or the file. A file already at the
+workflow's path, or one that carries the marker anywhere, is kept and reported as
+`EXISTS_DIFFERENT`, never replaced. Event and daily runs of one kind share one GitHub concurrency
+group, so they never comment at the same time; a pending run GitHub drops is covered by
+the next event or the daily run.
+
 ## Triggers and deduplication
 
 - Prefer an event: a pull-request event (opened, synchronized, review submitted) or
   an issue event, where the host or CI offers one. Poll once a day only as a safety
   net, at an odd minute rather than on the hour.
-- One routine per repository and kind, whatever the tool. Before creating one, list
-  the existing scheduled tasks of every tool the user runs and reuse a matching one.
+- One routine per repository and kind, whatever the tool. `flow_routines.py` finds
+  its own workflows and crontab lines by the `flow-routine: <kind>` marker and reports
+  `EXISTS`, `EXISTS_DIFFERENT` (left as it is) or `EXISTS_ELSEWHERE` instead of adding
+  a second one. Routines made by hand in an app are not visible to it: list them first.
 - Run one runner per repository at a time. The queue lock and claims in
   `.nobrainer/queue/` serialize runs inside one checkout only, and the `in-progress`
   label (`flow_queue.py next --claim-label in-progress`) is a visible hint, not a lock:

@@ -4,7 +4,7 @@
   "skills": "this repository's Codex marketplace, or scripts/install.py --client codex",
   "bootstrap": "none",
   "hooks": [],
-  "scheduler": "Codex automations, UNKNOWN for routines; the 48-hour tidy can run as wiki_tidy.py due/run at session start",
+  "scheduler": "crontab line from flow_routines.py running codex exec under a time cap, or a GitHub Actions workflow; Codex automations by hand; the 48-hour tidy can run as wiki_tidy.py due/run at session start",
   "compaction": "-c model_auto_compact_token_limit=<tokens> at launch (key present in codex-cli 0.169.0; firing not observed); see context-and-compaction.md",
   "background": "UNKNOWN",
   "notes": "Native skill discovery; no hook entry. Module names may be listed under the plugin name ($nobrainer-tech-flow:nobrainer-tech-flow)."

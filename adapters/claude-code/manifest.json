@@ -7,7 +7,7 @@
     "SessionStart bootstrap (hooks/claude-hooks.json)",
     "opt-in guards: pre-tool (commit guard, consent gate), pre-edit, stop, session (re-inject after compaction), wiki-tidy (scripts/install_guards.py)"
   ],
-  "scheduler": "desktop scheduled task or cloud routine for review routines; the 48-hour wiki tidy runs from the startup hook",
+  "scheduler": "crontab line from flow_routines.py running claude -p under caps, or a GitHub Actions workflow; the app's scheduled tasks or cloud routines by hand; the 48-hour wiki tidy runs from the startup hook",
   "compaction": "CLAUDE_CODE_AUTO_COMPACT_WINDOW or --autocompact at launch (flow_launch.py); the autoCompactWindow setting and /autocompact stay the user's",
   "background": "Bash run_in_background, claude --bg, Monitor",
   "notes": "See README.md in this folder. Model and effort guidance is a dated snapshot."
