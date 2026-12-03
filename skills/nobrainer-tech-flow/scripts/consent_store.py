@@ -23,7 +23,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import SCOPES, ConfigError, _git, load, config_path, main_checkout, write_atomic  # noqa: E402
 from flow_lock import held  # noqa: E402
-from flow_targets import github_target  # noqa: E402
 
 EVIDENCE_SOURCES = ("terminal", "user-message")
 # A consent for these acts on one base branch; a grant must name it and a check must match it.
@@ -122,10 +121,6 @@ def same_target(recorded: str, given: str) -> bool:
     path_like = re.compile(r"^(?:[/~.]|[A-Za-z]:[\\/])")
     if path_like.match(recorded) or path_like.match(given):
         return recorded == given
-    # github.com/owner/name (a project identity) and owner/name name the same repository.
-    canonical = github_target(recorded), github_target(given)
-    if None not in canonical:
-        return canonical[0] == canonical[1]
     return recorded.lower() == given.lower()
 
 

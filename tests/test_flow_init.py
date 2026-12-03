@@ -188,12 +188,23 @@ class TidyTests(InitCase):
 
     @unittest.skipIf(os.name == "nt", "symlinks need extra rights on Windows")
     def test_mechanical_mode_keeps_a_linked_index_linked(self) -> None:
-        shared = Path(self.tmp.name) / "shared-index.md"
+        shared = self.wiki / "shared" / "index-source.md"
+        shared.parent.mkdir()
         (self.wiki / "index.md").replace(shared)
         (self.wiki / "index.md").symlink_to(shared)
         wiki_tidy.run(self.wiki, "mechanical")
         self.assertTrue((self.wiki / "index.md").is_symlink())
         self.assertIn("* [Cadence]", shared.read_text(encoding="utf-8"))
+
+    @unittest.skipIf(os.name == "nt", "symlinks need extra rights on Windows")
+    def test_mechanical_mode_never_writes_through_a_link_out_of_the_wiki(self) -> None:
+        outside = Path(self.tmp.name) / "elsewhere.md"
+        (self.wiki / "index.md").replace(outside)
+        before = outside.read_bytes()
+        (self.wiki / "index.md").symlink_to(outside)
+        wiki_tidy.run(self.wiki, "mechanical")
+        self.assertTrue((self.wiki / "index.md").is_symlink())
+        self.assertEqual(before, outside.read_bytes())
 
     def test_mechanical_mode_keeps_file_permissions(self) -> None:
         index = self.wiki / "index.md"

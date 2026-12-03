@@ -238,14 +238,6 @@ class ConsentTests(unittest.TestCase):
         self.grant(scope="issues", target="Example/Shop", base_branch=None)
         self.assertTrue(consent_store.check(self.project, "issues", "example/shop")[0])
 
-    def test_one_issues_grant_serves_the_queue_and_the_routines(self) -> None:
-        # The queue checks owner/name; routines check the project identity with its host.
-        self.grant(scope="issues", target="github.com/example/shop", base_branch=None)
-        self.assertTrue(consent_store.check(self.project, "issues", "example/shop")[0])
-        self.grant(scope="issues", target="example/shop", base_branch=None)
-        self.assertTrue(consent_store.check(self.project, "issues", "github.com/Example/Shop")[0])
-        self.assertFalse(consent_store.check(self.project, "issues", "gitlab.com/example/shop")[0])
-
     def test_scope_change_denial_and_revoke(self) -> None:
         self.grant()
         allowed, reason = consent_store.check(self.project, "auto_merge", "example/other")

@@ -1201,6 +1201,22 @@ class InstallerTests(unittest.TestCase):
             for name in published:
                 self.assertFalse((destination / name).is_symlink(), name)
 
+            # Interrupted after the publish but before it was recorded: said, not hidden.
+            def publish_and_interrupt(source: Path, target: Path):
+                real_publish(source, target)
+                raise KeyboardInterrupt
+
+            stderr = io.StringIO()
+            with (
+                mock.patch.object(sys, "argv", argv),
+                mock.patch.object(module, "stage_and_publish_symlink", side_effect=publish_and_interrupt),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(stderr),
+            ):
+                self.assertEqual(130, module.main())
+            self.assertIn("rollback was incomplete", stderr.getvalue())
+            self.assertIn("left in place", stderr.getvalue())
+
     def test_symlink_publish_binds_identity_before_concurrent_replacement(self) -> None:
         spec = importlib.util.spec_from_file_location(
             "skill_installer_symlink_publish_race_test", INSTALLER

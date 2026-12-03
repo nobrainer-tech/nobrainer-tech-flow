@@ -700,6 +700,7 @@ def roll_back_interrupted_apply(
     new_skills: list[str],
     profile_target: Path,
     profile_preimage: tuple[bytes, int] | None,
+    profile_started: bool,
 ) -> int:
     """Take back what an interrupted apply wrote before its record was saved."""
 
@@ -712,8 +713,9 @@ def roll_back_interrupted_apply(
     if remaining:
         problems.append("new skill targets changed and were preserved: " + ",".join(remaining))
     try:
-        current = profile_target.read_bytes() if profile_target.is_file() else None
-        if current is not None and (profile_preimage is None or current != profile_preimage[0]):
+        # Only a file the personalization step may have written, and only with its block in it.
+        current = profile_target.read_bytes() if profile_started and profile_target.is_file() else None
+        if current is not None and BLOCK_START in current and (profile_preimage is None or current != profile_preimage[0]):
             if not restore_file_preimage(profile_target, hashlib.sha256(current).hexdigest(), profile_preimage):
                 problems.append(f"personalization changed during rollback: {profile_target}")
     except (OSError, ValueError) as exc:
@@ -1516,6 +1518,7 @@ def main(argv: list[str] | None = None) -> int:
         # the run stops here instead of leaving links and a block that no record describes.
         state.parent.mkdir(parents=True, exist_ok=True)
         profile_preimage = read_file_preimage(profile_target)
+        profile_started = False
         try:
             if args.apply:
                 # One skill per run: a failed run then preserves at most one rollback claim.
@@ -1527,6 +1530,7 @@ def main(argv: list[str] | None = None) -> int:
                         return code
             if not inherited or args.preferences:
                 profile_args.append("--apply")
+                profile_started = True
                 code, profile_output = run(profile_args)
                 if code:
                     # A profile write can race after preflight. Reverse only the
@@ -1575,7 +1579,7 @@ def main(argv: list[str] | None = None) -> int:
             # if the record cannot be saved.
         except KeyboardInterrupt:
             # Nothing has recorded these writes yet, so an undo could not find them.
-            return roll_back_interrupted_apply(destination, new_skills, profile_target, profile_preimage)
+            return roll_back_interrupted_apply(destination, new_skills, profile_target, profile_preimage, profile_started)
         retired_claims = []
         try:
             retired_claims = claim_retired_links(destination, previous)

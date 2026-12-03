@@ -518,6 +518,33 @@ class GuidedOnboardingTests(unittest.TestCase):
                 self.assertEqual([], [path.name for path in destination.iterdir()] if destination.exists() else [])
                 self.assertFalse((home / ".nobrainer-flow-onboarding-codex.json").exists())
 
+    def test_an_interrupt_before_the_block_never_touches_the_instruction_file(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            destination = root / "skills"
+            home = root / "home"
+            instruction = home / ".codex" / "AGENTS.md"
+            real_run = GUIDED.run
+
+            def link_then_user_writes_then_interrupt(command, hide=()):
+                result = real_run(command, hide)
+                if "install_skills.py" in command[1] and "--apply" in command:
+                    instruction.parent.mkdir(parents=True, exist_ok=True)
+                    instruction.write_bytes(b"Written by the user meanwhile.\n")
+                    raise KeyboardInterrupt
+                return result
+
+            arguments = [
+                *self.common(destination, home), "--work-profile", "research", "--goal",
+                "compare current evidence", "--tools", "Codex", "--existing-setup", "none",
+                "--selection", "01", "--apply",
+            ]
+            with mock.patch.object(GUIDED, "run", side_effect=link_then_user_writes_then_interrupt), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(130, GUIDED.main(arguments))
+            self.assertEqual(b"Written by the user meanwhile.\n", instruction.read_bytes())
+            self.assertEqual([], list(destination.iterdir()))
+
     def test_state_save_failure_restores_first_and_repeated_setup_preimages(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

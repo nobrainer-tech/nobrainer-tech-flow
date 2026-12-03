@@ -957,6 +957,12 @@ def main() -> int:
                 rollback_errors.append(
                     f"{target} (legacy preserved at {claim}): {rollback_exc}"
                 )
+        if isinstance(exc, KeyboardInterrupt):
+            # An interrupt can land after a publish and before it was recorded above.
+            recorded = {target for target, _, _ in created}
+            for _, source, target, state in plan:
+                if state == "missing" and target not in recorded and (target.exists() or target.is_symlink()):
+                    rollback_errors.append(f"{target}: published before the interrupt and left in place")
         if rollback_errors:
             print(
                 "ERROR: installation failed and rollback was incomplete: "
