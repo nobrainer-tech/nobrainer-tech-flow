@@ -69,7 +69,10 @@ def protected_reason(path: Path, cwd: Path) -> str | None:
     state = state_dir(cwd).resolve()
     if (real == state or state in real.parents) and (state / "tmp") not in real.parents:
         return "Flow's own state (only paths under .nobrainer/tmp/ may be registered)"
-    if ".git" in real.parts:
+    common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                            capture_output=True, text=True, check=False).stdout.strip()
+    gitdir = Path(common).resolve() if common else repo / ".git"
+    if ".git" in real.parts or real == gitdir or gitdir in real.parents or real in gitdir.parents:
         return "Git metadata"
     if not target.exists() and not target.is_symlink():
         return None
@@ -83,12 +86,18 @@ def protected_reason(path: Path, cwd: Path) -> str | None:
             return f"it holds files tracked by Git in {owner}"
     if target.is_dir() and not target.is_symlink():
         for folder, names, _ in os.walk(target):  # links are not followed
+            if is_git_dir(Path(folder)):  # a repository's database, whatever the folder is called
+                return f"a Git directory in {folder}"
             if ".git" in names or os.path.lexists(os.path.join(folder, ".git")):
                 names[:] = [name for name in names if name != ".git"]
                 work = unsaved_work(Path(folder))
                 if work:
                     return f"{work} in {folder}"
     return None
+
+
+def is_git_dir(folder: Path) -> bool:
+    return (folder / "HEAD").is_file() and (folder / "objects").is_dir() and (folder / "refs").is_dir()
 
 
 def unsaved_work(checkout: Path) -> str | None:

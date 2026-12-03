@@ -142,7 +142,7 @@ class TaskCloseTests(unittest.TestCase):
 
     def test_a_commit_on_a_detached_head_keeps_the_clone(self) -> None:
         origin = self.root / "origin.git"
-        git(self.root, "init", "-q", "--bare", str(origin))
+        git(self.root, "init", "-q", "--bare", "-b", "main", str(origin))
         git(self.repo, "push", "-q", str(origin), "HEAD:refs/heads/main")
         clone = self.root / "clone"
         git(self.root, "clone", "-q", str(origin), str(clone))
@@ -152,6 +152,19 @@ class TaskCloseTests(unittest.TestCase):
         done = self.run_tasks("close", task_id)
         self.assertIn("KEEP: " + str(clone), done.stdout)
         self.assertTrue(clone.exists())
+
+    def test_a_git_directory_is_kept_whatever_its_name(self) -> None:
+        task_id = flow_tasks.new(self.repo, "Git data", "P2", [], [str(self.scratch)])
+        data = self.scratch / "git-data"  # made after registration
+        git(self.root, "init", "-q", "--separate-git-dir", str(data), str(self.root / "work"))
+        git(self.root / "work", "commit", "-q", "--allow-empty", "-m", "only copy")
+        done = self.run_tasks("close", task_id)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("KEEP: " + str(self.scratch), done.stdout)
+        self.assertTrue((data / "HEAD").exists())
+        common = Path(git(self.repo, "rev-parse", "--path-format=absolute", "--git-common-dir").strip())
+        with self.assertRaises(flow_tasks.TaskError):
+            flow_tasks.new(self.repo, "Objects", "P2", [], [str(common / "objects")])
 
     def test_unknown_task_and_bad_ids_change_nothing(self) -> None:
         self.assertEqual(4, self.run_tasks("close", "missing").returncode)

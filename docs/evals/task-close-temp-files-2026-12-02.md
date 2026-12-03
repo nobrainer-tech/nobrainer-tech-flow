@@ -44,9 +44,15 @@ another checkout lost a file that became tracked and was edited after registrati
 a clone whose only new commit sat on a detached HEAD was deleted. Close now checks the
 checkout a path lies in for tracked files, and counts commits reachable from HEAD.
 
+The third review: a Git database kept outside a `.git` folder (`git init
+--separate-git-dir <scratch>/git-data`) was deleted with its commits. Close now keeps any
+folder holding a Git directory (by its HEAD, objects and refs, whatever its name), and
+nothing in or around this repository's own Git directory can be registered. The test's
+bare remote names its branch, so it no longer depends on the runner's default branch.
+
 ## Results
 
-TASK_CLOSE_RESULT: PASS (deterministic, 8 tests)
+TASK_CLOSE_RESULT: PASS (deterministic, 9 tests)
 
 Not checked here: a real agent session that registers its temporary paths and closes
 its task through this helper.
