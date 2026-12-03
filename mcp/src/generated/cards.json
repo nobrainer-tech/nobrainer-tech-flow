@@ -1,7 +1,7 @@
 {
-  "flow_version": "2.13.1",
-  "tag": "v2.13.1",
-  "commit": "157ed85c3b43d1f1007db592123833c0cbbe664a",
+  "flow_version": "2.14.0",
+  "tag": "v2.14.0",
+  "commit": "505ed0662a5148cf7d64ff10b813f2663db90f9c",
   "repo": "https://github.com/nobrainer-tech/nobrainer-tech-flow",
   "modules": [
     "nobrainer-auto-fine-tune",
@@ -38,7 +38,7 @@
     "stage:DRIFT_CHECK": {
       "rules": [
         "Inspect the actual inputs, instructions, callers, tests and dirty state.",
-        "Summaries, wiki and worker reports are context, not proof.",
+        "For large documents or data and repositories, inspect structure first, then read selected contracts in full within the context budget",
         "Preserve unrelated work.",
         "Use current primary-source research only when the remedy depends on external, niche, uncertain or high-stakes facts",
         "`PROBLEM_GATE`: start with the literal failure and local evidence; do not infer that a documented command produced the failure.",
@@ -51,7 +51,7 @@
       "rules": [
         "Use one focused requirements round only when evidence cannot resolve scope, architecture, safety or acceptance.",
         "Code, schema, tests or conventions settle it; do not make them questions for the user.",
-        "Ask only questions whose answers change the result; if scope is already clear, proceed immediately.",
+        "If scope is already clear, proceed immediately.",
         "Use `nobrainer-decide` for consequential choices and `nobrainer-spec-driven-development` when architecture, interfaces, migration, rollback or resumability justify a spec."
       ],
       "source": "skills/nobrainer-tech-flow/SKILL.md#buddy-clarify-once",
@@ -73,8 +73,7 @@
         "Stop for a changed frozen input, scope-changing discovery, unrecoverable blocker or real approval gate.",
         "Autonomy does not expand authority.",
         "Merge, deploy, publish, spend, delete, contact people, change credentials, migrate data, mutate production or weaken safety controls remain explicit gates unless the user already authorized that exact action.",
-        "Corrective-attempt budget (also Build and RCA): two attempts per observed failure, each with new evidence, or the user's smaller budget; then diagnose or report the blocker.",
-        "Timeouts, partial results, dead sessions, failed checks and exhausted retries never prove completion."
+        "Corrective-attempt budget (also Build and RCA): two attempts per observed failure, each with new evidence, or the user's smaller budget; then diagnose or report the blocker."
       ],
       "source": "skills/nobrainer-tech-flow/SKILL.md#autopilot-execute-the-bounded-scope",
       "next": "VERIFY"
@@ -82,7 +81,7 @@
     "stage:VERIFY": {
       "rules": [
         "Prove every acceptance item at its actual layer.",
-        "Static validation, local runtime, deployed runtime, production behavior, external delivery and user usefulness are different evidence levels.",
+        "Audit native-worker output against its exact returned ID, assigned scope, current artifact and tests",
         "a finished report is not proof.",
         "A verified review finding returns to `nobrainer-build`; changed work invalidates old proof and must be re-tested and re-reviewed.",
         "Before done, list each place the task touched where docs and code disagree; agents follow stale docs."
