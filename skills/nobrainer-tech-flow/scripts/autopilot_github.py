@@ -46,7 +46,9 @@ def prepare_worktree(repo: Path, base: str, path: Path, branch: str) -> None:
     """A fresh worktree on BRANCH from the just-fetched origin/BASE, or the item's own one."""
     if path.exists():
         return  # resume the item's own worktree
-    git(repo, "fetch", "-q", "origin", base)
+    fetched = git(repo, "fetch", "-q", "origin", base)
+    if fetched.returncode != 0:  # never start from a stale base
+        raise RuntimeError(f"could not fetch origin/{base}: {fetched.stderr.strip()[:200]}")
     made = git(repo, "worktree", "add", "-q", "-b", branch, str(path), f"origin/{base}")
     if made.returncode != 0:  # the branch exists from an earlier run: reuse it
         made = git(repo, "worktree", "add", "-q", str(path), branch)

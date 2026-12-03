@@ -91,9 +91,15 @@ slot each run once its claim ran out. Consents are now checked for the origin
 repository, and waiting items are skipped without using a slot (a claim picked twice in
 one run is given back).
 
+
+The sixth review found that a failed fetch of `origin/<base>` was ignored when the base
+was already cached, so the agent started from a stale base. The fetch result is now
+checked: the item ends as `ERROR` with the reason, the claim is released and no agent
+runs (test failing first).
+
 ## Results
 
-AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 21 tests, fake CLI and gh)
+AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 22 tests, fake CLI and gh)
 DOD_INFORMS_RESULT: PASS (no hook path denies or blocks on a DoD or a proof line; the unattended merge still needs PASS)
 
 Not checked here: a live run over a sandbox repository's issue queue with a real

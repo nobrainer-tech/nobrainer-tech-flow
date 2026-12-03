@@ -257,7 +257,7 @@ class Runner:
                 self.notify(picked["next"], f"could not run: {exc}")
             self.save()
             entry = self.item(picked["next"])
-            print(f"ITEM {picked['next']}: {entry['state']} (rounds {entry['rounds']}, DoD {entry.get('dod', '-')})")
+            print(f"ITEM {picked['next']}: {entry['state']} (rounds {entry['rounds']}, DoD {entry.get('dod', '-')}){' ' + entry.get('error', '') if entry['state'] == 'ERROR' else ''}")
         self.save()
         if not handled and not seen:
             print("QUEUE_EMPTY: nothing ready")

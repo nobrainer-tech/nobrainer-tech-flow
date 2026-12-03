@@ -200,6 +200,15 @@ class FifthReviewTests(FourthReviewTests):
         self.assertIn("ITEM 6: READY_TO_MERGE", again.stdout)
 
 
+
+class SixthReviewTests(base.AutopilotCase):
+    def test_no_agent_runs_on_a_stale_base(self) -> None:
+        self.origin.rename(self.origin.with_name("gone.git"))  # origin/main stays cached, the fetch fails
+        done = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertFalse(any("args" in call for call in self.calls()))
+        self.assertIn("fetch", done.stdout + done.stderr)
+        self.assertFalse((self.repo / ".claude" / "worktrees" / "autopilot-5").exists())
+
 if __name__ == "__main__":
     import unittest
 
