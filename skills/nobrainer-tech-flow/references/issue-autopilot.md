@@ -28,7 +28,9 @@ own base (read from GitHub); checks still running are awaited `--checks-wait-min
 and they and a merge queue are checked again on the next run. A task-file item's PR
 names the file and closes no issue. A PR GitHub failed to open is tried again on the next run, and
 a runner error releases the item's claim so a later run can take it. Claim and outcome labels need
-the `issues` consent. A line `NEEDS_DECISION: ...` in the agent's output is a gate: one
+the `issues` consent. Every consent is checked for the repository `origin` points to, where the
+pushes and PRs land. Items still waiting (a person, checks, a merge queue) are skipped
+without using a `--max-items` slot. A line `NEEDS_DECISION: ...` in the agent's output is a gate: one
 notification, then the next item. State lives in `.nobrainer/autopilot/state.json` in
 the main checkout.
 
