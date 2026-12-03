@@ -64,6 +64,44 @@ class ReviewFixTests(base.AutopilotCase):
         self.assertEqual(1, len(self.notes.read_text(encoding="utf-8").splitlines()))
 
 
+class SecondReviewTests(ReviewFixTests):
+    test_text_in_a_dod_item_is_never_read_as_the_verdict = None
+    test_the_claim_label_needs_the_issues_consent = None
+    test_running_checks_are_checked_again_on_the_next_run = None
+    test_a_manual_dod_item_opens_the_pr_and_hands_over = None
+
+    def test_a_resumed_merge_needs_consent_for_the_prs_own_base(self) -> None:
+        self.auto_merge()
+        self.env["FAKE_CHECKS"] = "8"
+        self.autopilot("--execute", "--checks-wait-minutes", "0", plan={"5": "commit"})
+        self.env.update(FAKE_CHECKS="0", NOBRAINER_CONSENT_DIR=str(Path(self.tmp.name) / "other-consents"))
+        self.grant("open_pr")
+        self.grant("auto_merge", "develop")  # consent for another base only
+        again = self.autopilot("--execute", "--base", "develop", plan={"5": "commit"})
+        self.assertNotIn("MERGED", again.stdout)
+        self.assertEqual([], self.merges())
+
+    def test_a_task_file_pr_closes_no_issue(self) -> None:
+        flow_config.set_values(flow_config.config_path(self.repo), ["tracker.mode=files"])
+        tasks = self.repo / ".nobrainer" / "tasks"
+        tasks.mkdir(parents=True)
+        (tasks / "5.md").write_text("# Add feature\nSTATUS: OPEN\n\n" + base.DOD, encoding="utf-8")
+        self.grant("open_pr")
+        self.autopilot("--execute", plan={"5": "commit"})
+        create = next(c["gh"] for c in self.calls() if "gh" in c and c["gh"][:2] == ["pr", "create"])
+        self.assertNotIn("Fixes #5", " ".join(create))
+        self.assertIn(".nobrainer/tasks/5.md", " ".join(create))
+
+    def test_a_queued_merge_is_checked_until_it_lands(self) -> None:
+        self.auto_merge()
+        self.env["FAKE_MERGE_QUEUE"] = "1"
+        first = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: MERGE_QUEUED", first.stdout)
+        del self.env["FAKE_MERGE_QUEUE"]
+        second = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: MERGED (checks rechecked)", second.stdout)
+
+
 if __name__ == "__main__":
     import unittest
 

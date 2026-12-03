@@ -5,6 +5,7 @@ Each function runs one `gh` or Flow command and returns a plain value; the runne
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -55,6 +56,15 @@ def checks(repo: Path, branch: str, wait_minutes: float) -> str:
         if time.monotonic() >= deadline:
             return "PENDING"
         time.sleep(min(30.0, max(1.0, deadline - time.monotonic())))
+
+
+def pr_state(repo: Path, branch: str) -> dict:
+    """The PR's state (OPEN, MERGED, CLOSED) and actual base; empty when GitHub cannot tell."""
+    done = gh(repo, "pr", "view", branch, "--json", "state,baseRefName")
+    try:
+        return json.loads(done.stdout) if done.returncode == 0 else {}
+    except ValueError:
+        return {}
 
 
 def merge(repo: Path, branch: str, head: str) -> bool:

@@ -60,9 +60,17 @@ good; a `NEEDS_MANUAL` verdict never opened the PR. Now the verdict is the one
 `CHECKS_PENDING` and are checked again on the next run, and pushed work gets its PR
 whatever the verdict.
 
+
+The second review found three more, again failing first: a resumed merge checked the
+consent for this run's `--base`, not the PR's base; a task file named `5.md` got a PR
+with `Fixes #5`; and a merge accepted into a merge queue was recorded as merged. Now the
+consent is checked for the base GitHub reports for the PR, task-file PRs name the file,
+and a queued merge stays `MERGE_QUEUED` and is checked again until it lands. The agent
+also runs in its own process group, stopped whole at the time cap (`routine_run.run_capped`).
+
 ## Results
 
-AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 10 tests, fake CLI and gh)
+AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 13 tests, fake CLI and gh)
 DOD_INFORMS_RESULT: PASS (no hook path denies or blocks on a DoD or a proof line; the unattended merge still needs PASS)
 
 Not checked here: a live run over a sandbox repository's issue queue with a real

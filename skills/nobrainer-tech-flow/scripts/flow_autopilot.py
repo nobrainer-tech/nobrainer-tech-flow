@@ -1,25 +1,22 @@
 #!/usr/bin/env python3
 """Work the issue queue unattended: pick, branch, run the agent headless, push, check the DoD.
 
-`run` is a dry run until `--execute`: it shows the next item, the worktree, the branch
-and the exact agent command, and writes nothing. With `--execute`, per item:
+`run` is a dry run until `--execute` (it shows the next item and the agent command and
+writes nothing). With `--execute`, per item (references/issue-autopilot.md, Runner):
 
-1. `flow_queue.py next` picks and claims it; 2. a fresh worktree `.claude/worktrees/
+1. `flow_queue.py next` picks and claims it; a fresh worktree `.claude/worktrees/
    autopilot-<id>` on `autopilot/<id>` from the fetched `origin/<base>` (or resumed).
-3. The host CLI runs headless in it with hard caps: turns and budget where the CLI has
-   them, a wall-clock timeout always, the project's launch window (`flow_launch.py`).
-   The agent commits; the runner pushes, and only to `autopilot/<id>`.
-4. The DoD is checked on the pushed head. A failed round goes back to the agent with
-   the verdict; after `--max-rounds` (3) failed rounds the item is `BLOCKED`. A verdict
-   only a person can settle (`NEEDS_MANUAL`, `UNTRUSTED`) ends the rounds: `NEEDS_REVIEW`.
-5. With `pr.open` `allowed` and the `open_pr` consent, a PR (`Fixes #N`) is opened for
-   pushed work whatever the verdict (it informs). An unattended merge needs all of:
-   `pr.auto_merge`, the `auto_merge` consent for this repository and base, DoD `PASS`
-   on the head and green checks; running checks are awaited `--checks-wait-minutes` and
-   then rechecked on the next run (`CHECKS_PENDING`). Otherwise a person merges.
-6. When the agent's output has a line `NEEDS_DECISION: <question>`, or a cap is hit,
-   one notification is sent (`--notify` command, else stderr) and the next item starts.
-   Labels (claim and outcome) need the `issues` consent.
+2. The host CLI runs headless there under caps (turns and budget where the CLI has
+   them, a time cap that stops its whole process group, the launch window). The agent
+   commits; the runner pushes, and only to `autopilot/<id>`.
+3. The DoD is checked on the pushed head; failed rounds go back to the agent, and after
+   `--max-rounds` the item is `BLOCKED`. `NEEDS_MANUAL`/`UNTRUSTED` go to a person.
+4. Pushed work gets a PR whatever the verdict (`pr.open` allowed, `open_pr` consent;
+   `Fixes #N` only for issues). An unattended merge needs `pr.auto_merge`, the
+   `auto_merge` consent for the PR's own base, DoD `PASS` and green checks; running
+   checks and merge queues are checked again on the next run.
+5. `NEEDS_DECISION: <question>` from the agent, or a cap: one notification, next item.
+   Labels need the `issues` consent.
 
 State: `.nobrainer/autopilot/state.json` in the main checkout. Exit 0 when the run
 finished, 2 when it could not run, 4 on an empty queue.
@@ -45,7 +42,7 @@ import flow_config  # noqa: E402
 import flow_launch  # noqa: E402
 import routine_run  # noqa: E402
 
-WAITING = ("NEEDS_DECISION", "READY_TO_MERGE", "NEEDS_REVIEW", "MERGED", "CHECKS_PENDING")
+WAITING = ("NEEDS_DECISION", "READY_TO_MERGE", "NEEDS_REVIEW", "MERGED", "CHECKS_PENDING", "MERGE_QUEUED")
 FOR_A_PERSON = ("NEEDS_MANUAL", "UNTRUSTED")  # verdicts another round cannot change
 DECISION = re.compile(r"^\s*NEEDS_DECISION:\s*(.+)$", re.M)
 
@@ -146,21 +143,22 @@ class Runner:
             return False  # nothing new to push
         return git(path, "push", "-q", "origin", f"HEAD:refs/heads/{branch}").returncode == 0
 
-    def allowed(self, scope: str) -> bool:
+    def allowed(self, scope: str, base: str | None = None) -> bool:
         repo = self.project.split("github.com/", 1)[-1]
-        bound = self.base if scope in consent_store.BRANCH_SCOPES else None
+        bound = (base or self.base) if scope in consent_store.BRANCH_SCOPES else None
         return consent_store.check(self.project, scope, target=repo, base_branch=bound)[0]
 
-    def mark(self, picked: dict, state: str) -> None:
-        """Show the outcome on the item: a label (with the issues consent) or the task file's STATUS."""
+    def mark(self, picked: dict, state: str) -> None:  # a label (issues consent) or the task file STATUS
         hub.mark(self.repo, flow_config.state_dir(self.repo) / "tasks", picked, state,
                  picked["source"] == "issues" and self.allowed("issues"))
 
     def open_pr(self, picked: dict, entry: dict) -> None:
         """A PR for pushed work, whatever the verdict (it informs), when the project allows it."""
         if self.config["pr"]["open"] == "allowed" and self.allowed("open_pr") and not entry.get("pr"):
+            link = (f"Fixes #{picked['next']}" if picked["source"] == "issues"  # a task file closes no issue
+                    else f"Task file `.nobrainer/tasks/{picked['next']}.md`")
             entry["pr"] = hub.open_pr(self.repo, entry["branch"], self.base, picked["title"],
-                                      f"Fixes #{picked['next']}\n\nOpened by Flow autopilot after {entry['rounds']} "
+                                      f"{link}\n\nOpened by Flow autopilot after {entry['rounds']} "
                                       f"round(s); DoD {entry['dod']} on {entry['head'][:12]}. A person decides.")
 
     def finish(self, picked: dict, entry: dict) -> None:
@@ -168,13 +166,20 @@ class Runner:
         item_id, branch = picked["next"], entry["branch"]
         self.open_pr(picked, entry)
         entry["state"] = "READY_TO_MERGE" if entry["dod"] == "PASS" else "NEEDS_REVIEW"
-        if entry["dod"] == "PASS" and self.config["pr"]["auto_merge"] and self.allowed("auto_merge") and entry.get("pr"):
+        pr = hub.pr_state(self.repo, branch) if entry.get("pr") else {}
+        if pr.get("state") == "MERGED":
+            entry["state"] = "MERGED"
+            return
+        # the consent must cover the PR's own base, read from GitHub, not this run's --base
+        if (entry["dod"] == "PASS" and self.config["pr"]["auto_merge"] and pr.get("state") == "OPEN"
+                and self.allowed("auto_merge", pr.get("baseRefName"))):
             checks = hub.checks(self.repo, branch, self.args.checks_wait_minutes)
             if checks == "PENDING":
                 entry["state"] = "CHECKS_PENDING"  # the next run checks again
                 return
             if checks == "PASS" and hub.merge(self.repo, branch, entry["head"]):
-                entry["state"] = "MERGED"
+                merged = hub.pr_state(self.repo, branch).get("state") == "MERGED"
+                entry["state"] = "MERGED" if merged else "MERGE_QUEUED"  # a merge queue: checked again
                 return
         self.mark(picked, entry["state"])
         self.notify(item_id, f"DoD {entry['dod']} on {entry['head'][:12]}; {entry['state'].lower().replace('_', ' ')}: "
@@ -192,11 +197,8 @@ class Runner:
             entry["rounds"] += 1
             self.save()
             command, env = self.command(self.brief(picked, feedback))
-            try:
-                done = subprocess.run(command, cwd=path, env=env, capture_output=True, text=True,
-                                      timeout=self.args.timeout_minutes * 60, check=False)
-                output = (done.stdout or "") + (done.stderr or "")
-            except subprocess.TimeoutExpired:
+            code, output = routine_run.run_capped(command, path, env, self.args.timeout_minutes)
+            if code is None:  # the whole process group was stopped at the cap
                 output, feedback = "", f"stopped at the {self.args.timeout_minutes}-minute cap"
                 continue
             decision = DECISION.search(output)
@@ -228,15 +230,15 @@ class Runner:
                 return 4
             path, branch = self.worktree(picked["next"])
             command, _ = self.command(self.brief(picked, ""))
-            print(f"DRY_RUN: next {picked['source']} item {picked['next']}: {picked['title']}")
-            print(f"  worktree {path} on {branch} from origin/{self.base}")
+            print(f"DRY_RUN: next {picked['source']} item {picked['next']}: {picked['title']}\n"
+                  f"  worktree {path} on {branch} from origin/{self.base}")
             print(f"  agent: {' '.join(shlex.quote(part) for part in command[:2])} ... "
                   f"(caps: {self.args.max_turns} turns, ${self.args.max_budget_usd}, {self.args.timeout_minutes} min, "
                   f"{self.args.max_rounds} rounds)")
             print("  nothing was written; add --execute to run")
             return 0
         for item_id, entry in list(self.state["items"].items()):  # checks that were still running
-            if entry.get("state") == "CHECKS_PENDING":
+            if entry.get("state") in ("CHECKS_PENDING", "MERGE_QUEUED"):
                 self.finish({"next": item_id, "title": entry.get("title", ""), "source": entry.get("source")}, entry)
                 print(f"ITEM {item_id}: {entry['state']} (checks rechecked)")
         handled = 0

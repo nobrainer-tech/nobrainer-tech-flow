@@ -29,7 +29,7 @@ FAKE_AGENT = textwrap.dedent('''\
     with open(os.environ["FAKE_LOG"], "a") as log:
         log.write(json.dumps({"args": args, "window": os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW")}) + "\\n")
     prompt = args[args.index("-p") + 1]
-    item = re.search(r"issue #(\\d+)", prompt).group(1)
+    item = re.search(r"(?:issue #|task file )(\\d+)", prompt).group(1)
     mode = json.loads(os.environ["FAKE_PLAN"]).get(item, "nothing")
     if mode == "decide":
         print("I need a call.\\nNEEDS_DECISION: pay for the API plan? I recommend the free tier.")
@@ -60,7 +60,13 @@ FAKE_GH = textwrap.dedent('''\
         print("https://github.com/example/demo/pull/42")
     elif args[:2] == ["pr", "checks"]:
         sys.exit(int(os.environ.get("FAKE_CHECKS", "0")))
-    elif args[:2] in (["pr", "merge"], ["issue", "edit"]):
+    elif args[:2] == ["pr", "view"]:
+        merged = os.path.exists(os.environ["FAKE_LOG"] + ".merged")
+        print(json.dumps({"state": "MERGED" if merged else "OPEN", "baseRefName": os.environ.get("FAKE_PR_BASE", "main")}))
+    elif args[:2] == ["pr", "merge"]:
+        if not os.environ.get("FAKE_MERGE_QUEUE"):  # a merge queue takes it later
+            open(os.environ["FAKE_LOG"] + ".merged", "w").close()
+    elif args[:2] == ["issue", "edit"]:
         pass
     else:
         sys.exit("fake gh: unsupported " + " ".join(args))

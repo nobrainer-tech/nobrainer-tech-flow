@@ -23,8 +23,10 @@ the caps above and the project's launch window, pushes only `autopilot/<id>`, ch
 DoD on that head, and after 3 failed rounds marks the item blocked. A verdict only a
 person can settle (`NEEDS_MANUAL`, `UNTRUSTED`) ends the rounds at once. Pushed work
 gets a PR whatever the verdict (with `pr.open` `allowed` and the `open_pr` consent); only
-the unattended merge waits for `PASS`, and checks still running are awaited
-`--checks-wait-minutes` and checked again on the next run. Claim and outcome labels need
+the unattended merge waits for `PASS` and needs the `auto_merge` consent for the PR's
+own base (read from GitHub); checks still running are awaited `--checks-wait-minutes`,
+and they and a merge queue are checked again on the next run. A task-file item's PR
+names the file and closes no issue. Claim and outcome labels need
 the `issues` consent. A line `NEEDS_DECISION: ...` in the agent's output is a gate: one
 notification, then the next item. State lives in `.nobrainer/autopilot/state.json` in
 the main checkout.
