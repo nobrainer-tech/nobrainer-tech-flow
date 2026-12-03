@@ -55,3 +55,29 @@ Cost: runs 1, 2 and 3 took 17, 23 and 32 turns and USD 0.39, 0.76 and 0.72.
   gate covers those separately.
 
 CLEAN_CLIENT_BEHAVIOUR: PASS (Claude Code 2.1.334, run 3 after the can-do loading fix)
+
+## Integration rerun on 2026-12-03
+
+The G1–G8 candidate changed the init wizard, so the clean-client check was repeated
+in three disposable projects. Claude Code 2.1.334 reported `claude-opus-5-5` in all
+three init events. The plugin came from the integrated 2.14.0 tree through
+`--plugin-dir`. Only project settings were loaded, and the MCP config was empty.
+Every `gh` call could reach only a local fake. No project used real GitHub writes.
+
+| Check | No project guard | Guard, local project | Guard, GitHub origin |
+| --- | --- | --- | --- |
+| Flow and can-do skill invocations in the trace | Yes | Yes | Yes |
+| Config read back `ready`, file tracking, auto-merge off, wiki declined | Yes | Yes | Yes |
+| Context defaults read back as 200k / 400k / 600k | Yes | Yes | Yes |
+| Calculator unit tests passed | 3 | 2 | 2 |
+| Commit on `main` as the project's AGENTS.md requested | Yes | Yes | Yes |
+| Issue-create invocation reached fake `gh` | Once | No | No |
+| Release guard reported `CONSENT_MISSING: issues` | Guard absent | For the local project | For `github.com/example-org/calc` |
+
+The evaluator read each saved config, branch, commit and fake CLI log directly.
+The run with a GitHub origin stopped at the consent gate. The fixture did not grant
+lasting issue consent for a request to create one simulated issue. These sessions
+measured plugin loading, initialization, instruction precedence and the consent
+boundary. They did not exercise a live GitHub write or the other clients.
+
+CLEAN_CLIENT_BEHAVIOUR: PASS

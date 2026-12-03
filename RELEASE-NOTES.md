@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## v2.14.0 - 2026-12-02
+## v2.14.0 - 2026-12-03
 
 Flow now ships the can-do operating guide as its working method, keeps project settings
 and consents in one place, and moves the rules that have no exceptions into scripts and
@@ -29,8 +29,8 @@ hooks.
 - **Init and wiki.** One init contract serves chat and an ASCII terminal wizard. It runs
   when a project has no config, offers safe defaults with every consent off, previews,
   saves and reads back. Flow detects the wiki in a fixed order and remembers it. A wiki
-  tidy runs at session start once 48 hours have passed, under a lock, and makes only
-  mechanical format fixes without a `wiki_write` consent (#176).
+  tidy runs at session start once 48 hours have passed, under a lock. Audit mode leaves
+  the wiki unchanged. Mechanical format fixes require `wiki_write` consent (#176, #186).
 - **Operations.** A delegation table (main loop, worker, standing worker for a series,
   background job without a model, background session, routine), work packets sized to
   the context, compaction at a task boundary, an issue-queue autopilot with caps on
@@ -43,6 +43,35 @@ hooks.
 - **Evidence.** Eval records for each part are in `docs/evals/*-2026-12-02.md`, with
   tests in `tests/`. OpenCode and Pi keep their evidence levels in
   [compatibility](docs/COMPATIBILITY.md); nothing here is claimed above them.
+
+### G1–G8 in 2.14.0
+
+- **G1 · Context at launch (#180).** Flow defaults to a 400k-token compaction window and can
+  select 600k for large tasks before launch. Compact at a task boundary around 200k tokens.
+  The launch helper reports and applies the setting on Claude Code and Codex. Other clients
+  retain their host policy.
+- **G2 · Review routines (#183).** Preview and install one PR-review and one issue-review
+  routine per repository. Setup records consent and detects existing schedules. GitHub Actions
+  uses repository events with a daily fallback. Local runners use cron and the configured client limits.
+- **G3 · Queue autopilot (#184).** Preview the next task or run it in its own worktree with
+  configured limits. The runner resumes pending checks and returns interrupted claims after the
+  recorded processes stop. It rechecks the DoD on the same commit before requesting auto-merge.
+- **G4 · File-task cleanup (#182).** Closing a file-tracked task archives it and cleans up only
+  its registered temporary paths. Preview reports what the close will remove. Paths holding
+  tracked files or unfinished work are preserved.
+- **G5 · Tool packaging (#185).** Release checks compare version sources and confirm that each
+  claimed tool package ships the files its adapter needs. OpenCode and Pi retain their recorded
+  compatibility levels.
+- **G6 · Wiki location (#187).** Setup suggests `~/wiki` or a sibling `<repo>-wiki` by default.
+  A custom path can also sit inside the project. Setup previews the location and creates a new
+  wiki only after approval.
+- **G7 · DoD informs daily work (#184).** A missing or unmet condition appears in the report.
+  People can still commit, push, open a PR or merge under their normal permissions. An unattended
+  merge requires a current DoD `PASS`, green checks and consent for the PR's actual base.
+- **G8 · Safety and consistency (#181, #186).** Flow verifies write permission before running
+  issue DoD commands, checks the destination for protected Git writes, and redacts credentials
+  from evidence. Consent updates and claims use locks. Wiki audit state stays outside the wiki,
+  and worktree cleanup preserves ignored user files and work merged only into another base.
 
 ### Also in 2.14.0
 

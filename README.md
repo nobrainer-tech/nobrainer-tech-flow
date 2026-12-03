@@ -309,7 +309,10 @@ Flow installs can-do as its working method with one precedence order, keeps proj
 settings in a v2 config with consents stored outside the repository, and moves the rules
 that have no exceptions (next task, definition of done, worktree cleanup, commit and
 consent gates, wiki tidy) into scripts and hooks. A shared init works in chat and in the
-terminal with every consent off by default. Details: [release notes](RELEASE-NOTES.md).
+terminal with every consent off by default. Choose a wiki location, set a context window
+at launch, and opt into repository review routines or unattended queue work. The runner
+requires a current DoD `PASS`, green checks and consent before requesting an unattended
+merge. See the [release notes and evidence](RELEASE-NOTES.md).
 
 ## What's new in 2.13.1
 

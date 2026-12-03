@@ -14,7 +14,9 @@ when each channel reads back that version, or the gap is reported:
    package version equal to the release version (`--version X.Y.Z` before the tag
    exists), every tool package and every skill Flow claims present in the npm package,
    the plugin ZIP or the tracked tree (`scripts/check_tool_packages.py`), and the recorded
-   clean-client behaviour run. Any FAIL or NOT_RUN stops the release.
+   clean-client behaviour run. For a companion that was absent from the previous release,
+   pass `--companion-baseline NAME=REF` with its verified upstream baseline. Any FAIL or
+   NOT_RUN stops the release.
 1. GitHub release from the annotated `vX.Y.Z` tag, with
    `nobrainer-tech-flow-X.Y.Z-plugin.zip` (`scripts/build_plugin.py`) and the
    `npm pack` tarball built from the merge commit; download each asset and compare its
@@ -65,8 +67,9 @@ when each channel reads back that version, or the gap is reported:
    manifests, to the official MCP Registry as `io.github.nobrainer-tech/nobrainer-tech-flow`
    through GitHub OIDC. It refuses to run until the live server serves the release.
 6. Website changelog: add the `X.Y.Z` entry, written from `RELEASE-NOTES.md`, to
-   `sources/flow-www/site/changelog/index.html` and its `public_html/flow/changelog/` copy
-   in `nobrainer-tech-www`, deploy it and read back https://nobrainer.tech/flow/changelog/.
+   `sources/flow-www/site/changelog/index.html` in the website repository and update its
+   assembled copy in `www/flow/changelog/`. Follow the website deployment instructions to
+   publish it to `public_html/flow/changelog/` and read it back at https://nobrainer.tech/flow/changelog/.
    Add any earlier version the page is missing.
 7. Claude directory (claude.ai/directory/manage) picks up the native plugin repository's
    default branch; OpenAI plugin directory (platform.openai.com/plugins) takes the
