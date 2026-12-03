@@ -117,8 +117,8 @@ check, init, 48-hour wiki tidy) are Python standard-library scripts:
 |---|---|---|---|---|
 | Scripts run from the skill folder | `REPOSITORY_CHECKED` | `REPOSITORY_CHECKED` | `REPOSITORY_CHECKED` | `REPOSITORY_CHECKED` |
 | Guards: commit guard, consent gate, compaction re-inject, wiki tidy at startup | `REPOSITORY_CHECKED` (opt-in hooks, `install_guards.py`) | `NOT_SUPPORTED`: no hook entry | `NOT_SUPPORTED` | `NOT_SUPPORTED` |
-| Context-window setting | documented knobs, see `adapters/claude-code/context-and-compaction.md` | `UNKNOWN` | `UNKNOWN` | none |
-| Scheduler for review routines | desktop task or cloud routine, `NOT_VERIFIED` here | automations, `NOT_VERIFIED` | `UNKNOWN` | cron or launchd |
+| Context-window setting at launch (`flow_launch.py`) | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` / `--autocompact`, flags read from `claude --help` 2.1.334; `REPOSITORY_CHECKED` | `-c model_auto_compact_token_limit`, key present in codex-cli 0.169.0; compaction at the set value not observed | `UNKNOWN`: compact at a task boundary | `UNKNOWN` |
+| Review routines (`flow_routines.py`) | crontab line running `claude -p` with `--max-turns` and `--max-budget-usd`; `REPOSITORY_CHECKED` with a fake CLI | crontab line running `codex exec`, time cap only; `REPOSITORY_CHECKED` with a fake CLI | crontab line, deterministic checks only | GitHub Actions workflow for any tool; `REPOSITORY_CHECKED` (not run on GitHub) |
 | can-do loaded beside Flow in a clean session | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_VERIFIED` |
 
 Where a tool has no hooks, the same rules stay as written rules in the skills and the
@@ -191,6 +191,15 @@ an empty `CODEX_HOME` added the 2.4.0 source checkout as a local marketplace
 skills (`CLIENT_LOADED`; routing unverified). An old `nobrainer-tech-skills-dev`
 install stays enabled next to the new one until it is removed; see the
 [migration guide](MIGRATION_TO_FLOW.md#existing-installation-identities).
+
+OpenCode `2.2.5` (macOS, 2026-12-02, isolated `XDG_*` folders, no model request):
+`opencode debug config` read a project `opencode.json` that names this checkout's
+`.opencode/plugins/nobrainer-tech-skills.js`, but the local server's `/api/plugin` and
+`/api/skill` listed no plugin and none of Flow's skills, also with the plugin linked
+into the project's `.opencode/plugins/` and with an explicit `skills.paths`. OpenCode
+2.x did not load the adapter this way, so OpenCode stays `REPOSITORY_CHECKED`; the
+adapter needs a check against the OpenCode 2 plugin and skill format. The `pi` CLI is
+not installed on that machine, so Pi keeps its `0.87.1` loader readback.
 
 The other rows above keep their earlier level: no readback of OpenCode, Cursor,
 Gemini CLI, Kimi Code or Copilot CLI was made for this source. The Windows job

@@ -9,7 +9,8 @@ the last `--claim-hours`, and items without a DoD (listed as "write DoD first").
 picked item is claimed under a lock in `.nobrainer/queue/`, so two runners never take
 the same item. `release N [--claim-label in-progress]` drops a claim, and the label with it. The lock and claims are local to one checkout: when several
 checkouts or cloud runs share a queue, pass `--claim-label in-progress` so the claim also
-lives on the issue, where every run sees it. Items labelled `in-progress` or
+lives on the issue, where every run sees it; the label is a write to the tracker, so it
+needs the user's `issues` consent (without it the claim stays local and a note says so). Items labelled `in-progress` or
 `ready-to-merge` (files: `STATUS: IN_REVIEW`) are skipped. Exit 0 with one item, 4 when
 nothing is ready.
 """
@@ -18,20 +19,30 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
 import time
-from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import load, config_path, state_dir, write_atomic  # noqa: E402
 from flow_dod import parse  # noqa: E402
+from flow_lock import held  # noqa: E402
+
+
+def label_consent(cwd: Path) -> tuple[bool, str]:
+    """A claim label writes to the issue tracker: it needs the user's `issues` consent."""
+    import consent_store  # noqa: PLC0415
+    from flow_gates import repo_of  # noqa: PLC0415
+
+    repo = repo_of("gh issue edit", str(cwd))
+    if not repo:
+        return False, "the repository could not be resolved"
+    return consent_store.check(consent_store.project_identity(cwd), "issues", target=repo)
 
 SKIP = {"blocked", "needs-decision", "wontfix", "duplicate", "on-hold", "in-progress", "ready-to-merge"}
-PRIORITY_LABEL = re.compile(r"^(?:p([0-3])|priority[:/ -]?(critical|high|medium|low))$", re.I)
+PRIORITY_LABEL = re.compile(r"^(?:p([0-3])|priority\s*[:/ -]?\s*(critical|high|medium|low))$", re.I)
 WORDS = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 FILE_FIELD = re.compile(r"^(PRIORITY|STATUS|CREATED):\s*(\S.*)$", re.M)
 
@@ -79,28 +90,10 @@ def from_files(folder: Path) -> list[dict]:
     return items
 
 
-@contextmanager
 def queue_lock(folder: Path, wait: float = 10.0):
-    folder.mkdir(parents=True, exist_ok=True)
-    lock = folder / "lock"
-    deadline = time.monotonic() + wait
-    while True:
-        try:
-            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            break
-        except FileExistsError:
-            if time.time() - lock.stat().st_mtime > 300:  # a crashed runner's lock
-                lock.unlink(missing_ok=True)
-                continue
-            if time.monotonic() > deadline:
-                raise RuntimeError("another runner holds the queue lock")
-            time.sleep(0.2)
-    try:
-        os.write(fd, str(os.getpid()).encode())
-        yield
-    finally:
-        os.close(fd)
-        lock.unlink(missing_ok=True)
+    """An OS-held lock on `queue/lock`: released when the holder exits, never unlinked, so two
+    runners can never both think they hold it."""
+    return held(folder / "lock", wait, what="the queue lock")
 
 
 def read_claims(folder: Path) -> dict:
@@ -146,7 +139,11 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "release":
                 claims.pop(args.id, None)
                 write_atomic(folder / "claims.json", json.dumps(claims) + "\n")
-                if args.claim_label:
+                allowed, reason = label_consent(args.cwd) if args.claim_label else (False, "")
+                if args.claim_label and not allowed:
+                    print(f"CLAIM_LABEL_KEPT: {reason}; remove the label by hand or record the issues consent",
+                          file=sys.stderr)
+                elif args.claim_label:
                     removed = subprocess.run(["gh", "issue", "edit", args.id, "--remove-label", args.claim_label],
                                              cwd=args.cwd, capture_output=True, text=True, check=False)
                     if removed.returncode != 0:
@@ -173,7 +170,10 @@ def main(argv: list[str] | None = None) -> int:
                 print("QUEUE_EMPTY: nothing ready")
                 return 4
             if not args.no_claim:
-                if args.claim_label and source == "issues":
+                allowed, reason = label_consent(args.cwd) if args.claim_label and source == "issues" else (False, "")
+                if args.claim_label and source == "issues" and not allowed:
+                    print(f"CLAIM_LABEL_SKIPPED: {reason}; claimed in this checkout only", file=sys.stderr)
+                elif args.claim_label and source == "issues":
                     # The shared claim first: a failure leaves no local claim behind.
                     labelled = subprocess.run(["gh", "issue", "edit", chosen["id"], "--add-label", args.claim_label],
                                               cwd=args.cwd, capture_output=True, text=True, check=False)

@@ -166,9 +166,14 @@ worktrees.
 - Task files live in the main checkout's `.nobrainer/` and stay out of Git through
   `.git/info/exclude` ([config](config.md)). The commit guard refuses to commit them.
 - Temporary files are deleted on the exact path recorded when they were made, never
-  moved to a trash folder. Keep only small evidence (logs, JSON, screenshots).
+  moved to a trash folder. Keep only small evidence (logs, JSON, screenshots). With
+  task files, register each temporary path with its task (`flow_tasks.py new --temp`
+  or `register`); `flow_tasks.py close` deletes exactly those paths and archives the
+  task file ([tools](tools.md)).
 - After a merge, the task's own cleanup above (writer readback and lifecycle gates)
   removes its worktree. `flow_worktrees.py prune --apply` is the sweep for the rest:
   it removes only clean, merged task worktrees that no running process uses, and
-  reports any worktree with uncommitted or unpushed work, a live process, or no way
-  to check ([tools](tools.md)).
+  reports any worktree with uncommitted or unpushed work, ignored files that are not
+  regenerable caches or builds (`git worktree remove` would delete them), a live
+  process, or no way to check ([tools](tools.md)). With `--gh`, a merged PR counts only
+  when it targeted the requested base and its merge commit is on the fetched base.

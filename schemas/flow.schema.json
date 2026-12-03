@@ -65,10 +65,12 @@
     "context": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["compact_after_task_tokens", "safety_window_tokens"],
+      "required": ["compact_after_task_tokens", "safety_window_tokens", "large_task_window_tokens"],
+      "description": "Flow's defaults: compact at a task boundary above 200000 tokens, a 400000-token window, up to 600000 for a large task. The launcher (scripts/flow_launch.py) applies a window before the run; the agent never changes it mid-run. compact_after_task_tokens < safety_window_tokens <= large_task_window_tokens.",
       "properties": {
-        "compact_after_task_tokens": {"type": ["integer", "null"], "minimum": 100000, "maximum": 1000000, "description": "null follows the host policy."},
-        "safety_window_tokens": {"type": ["integer", "null"], "minimum": 100000, "maximum": 1000000, "description": "null follows the host policy; set by the launcher, never by the agent mid-run."}
+        "compact_after_task_tokens": {"type": ["integer", "null"], "minimum": 100000, "maximum": 1000000, "default": 200000, "description": "Compact at the next task boundary once the context is above this; null follows the host policy."},
+        "safety_window_tokens": {"type": ["integer", "null"], "minimum": 100000, "maximum": 1000000, "default": 400000, "description": "The compaction window for ordinary tasks; null follows the host policy."},
+        "large_task_window_tokens": {"type": ["integer", "null"], "minimum": 100000, "maximum": 1000000, "default": 600000, "description": "The window the launcher sets before a large task; null follows the host policy."}
       }
     },
     "workers": {

@@ -17,8 +17,8 @@ line, ``#`` comments, relative to the project root) or to the guard's own files 
 before new text that looks like a credential, and, while ``.nobrainer/fix-mode`` exists,
 before an edit to a test file. It never denies and reads only those project files: no
 network, no subprocess.
-``stop`` reads a Stop or SubagentStop payload and blocks the stop once when a turn that
-edited files or ran commands ends without a proof line. All three fail open: input they
+``stop`` reads a Stop or SubagentStop payload and shows a note (never a block) when a
+turn that edited files or ran commands ends without a proof line. All three fail open: input they
 cannot read is allowed, with a note on stderr.
 ``session`` reads a SessionStart payload and, when the project has active Flow goal
 files, tells the agent to re-read them; after compaction in a v2 project it adds one
@@ -113,9 +113,9 @@ EDITING_TOOLS = {"Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"}
 # A proof line may sit in a bulleted or numbered list item, with the label in bold.
 PROOF_LINE = re.compile(r"^[\s>*_\-]*(?:\d+[.)]\s*)?(?:\*\*|__)?(?:Proof|Checked)(?:\*\*|__)?:", re.MULTILINE)
 STOP_REASON = (
-    "Flow guard: this turn changed files or ran commands, but the final message has no "
-    "proof. Add a line starting with 'Proof:' or 'Checked:' that names the command, test "
-    "or readback showing the result, or say UNVERIFIED and what is missing."
+    "Flow guard (a note, not a block): this turn changed files or ran commands, but the final "
+    "message has no proof line. Next time add a line starting with 'Proof:' or 'Checked:' that "
+    "names the command, test or readback showing the result, or say UNVERIFIED and what is missing."
 )
 # A goal file as nobrainer-context's context_inventory.goal_state finds it: Markdown with a
 # GOAL_ID line whose first STATUS is not COMPLETE, in the project root or one or two levels
@@ -474,7 +474,7 @@ def stop(payload: dict) -> dict | None:
     text = message if isinstance(message, str) else final
     if PROOF_LINE.search(text) or "UNVERIFIED" in text:
         return None
-    return {"decision": "block", "reason": STOP_REASON}
+    return {"systemMessage": STOP_REASON}  # informs; a missing proof line never stops the session
 
 
 def project_root(cwd: Path) -> Path:

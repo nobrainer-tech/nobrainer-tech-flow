@@ -37,10 +37,11 @@ def make_repo(root: Path) -> Path:
 
 
 class SchemaTests(unittest.TestCase):
-    def test_default_document_is_valid_and_leaves_thresholds_to_the_host(self) -> None:
+    def test_default_document_is_valid_and_carries_flows_context_policy(self) -> None:
         document = flow_config.validate(json.loads(json.dumps(flow_config.DEFAULT)))
         self.assertEqual(2, document["schema_version"])
-        self.assertEqual({"compact_after_task_tokens": None, "safety_window_tokens": None}, document["context"])
+        self.assertEqual({"compact_after_task_tokens": 200_000, "safety_window_tokens": 400_000,
+                          "large_task_window_tokens": 600_000}, document["context"])
         self.assertEqual("files", document["tracker"]["mode"])
         self.assertFalse(document["pr"]["auto_merge"])
         self.assertIsNone(document["decisions"])
@@ -72,8 +73,13 @@ class SchemaTests(unittest.TestCase):
             "unknown key": {"extra": True},
             "bad tracker": {"tracker": {"mode": "jira", "priorities": False}},
             "priorities without issues": {"tracker": {"mode": "files", "priorities": True}},
-            "window too small": {"context": {"compact_after_task_tokens": 5000, "safety_window_tokens": None}},
-            "compact above window": {"context": {"compact_after_task_tokens": 600000, "safety_window_tokens": 400000}},
+            "window too small": {"context": {"compact_after_task_tokens": 5000, "safety_window_tokens": None,
+                                             "large_task_window_tokens": None}},
+            "compact above window": {"context": {"compact_after_task_tokens": 600000, "safety_window_tokens": 400000,
+                                                 "large_task_window_tokens": 600000}},
+            "large below window": {"context": {"compact_after_task_tokens": 200000, "safety_window_tokens": 400000,
+                                               "large_task_window_tokens": 300000}},
+            "context key missing": {"context": {"compact_after_task_tokens": None, "safety_window_tokens": None}},
             "consent in the repository": {"consents": {"auto_merge": {"decision": "allow"}}},
             "too many workers": {"workers": {"series": "reuse", "max_parallel": 99}},
         }

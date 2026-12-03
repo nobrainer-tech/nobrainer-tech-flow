@@ -8,16 +8,19 @@ backticks that starts with `$ `, for example: - [ ] tests pass `$ python3 -m uni
 
 Verdicts: PASS (every item has a command and each exits 0 on a clean tree), FAIL,
 NEEDS_MANUAL (commands pass but some items need a person), BLOCKED (no DoD: write one
-first), UNTRUSTED (issue text from someone without write access: commands not run),
+first), UNTRUSTED (issue text from someone GitHub does not confirm has write access: commands
+not run),
 DIRTY_TREE (uncommitted or untracked changes: a pass would not describe a commit),
 CHANGED_BY_DOD (a DoD command changed the commit or the files, for example a formatter).
 Captured output is stored redacted. A pass on an old
-commit counts for nothing: `status` reports STALE when HEAD moved.
+commit counts for nothing: `status` reports STALE when HEAD moved, and CHANGED_DOD when
+the DoD's criteria changed since the check.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -34,7 +37,8 @@ INLINE = re.compile(r"^\s*(?:\*\*)?(?:dod|definition of done|done when)(?:\*\*)?
 ANY_HEADING = re.compile(r"^\s{0,3}(#{1,6})\s")
 ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+)$")
 COMMAND = re.compile(r"`\$ ([^`]+)`")
-TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")
+TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")  # a first filter; write access is then verified
+WRITE_PERMISSIONS = ("admin", "maintain", "write")
 
 
 def parse(text: str) -> list[dict]:
@@ -62,13 +66,39 @@ def parse(text: str) -> list[dict]:
     return items
 
 
+def can_write(cwd: Path, login: str | None) -> bool:
+    """True only when GitHub says LOGIN has write access to the repository.
+
+    An author association such as MEMBER is not enough: an organization member can
+    have read-only access. Any error counts as no access.
+    """
+    if not login or not re.match(r"^[A-Za-z0-9-]{1,39}(\[bot\])?$", login):
+        return False
+    done = subprocess.run(["gh", "api", f"repos/{{owner}}/{{repo}}/collaborators/{login}/permission"], cwd=cwd,
+                          capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        return False
+    try:
+        return json.loads(done.stdout).get("permission") in WRITE_PERMISSIONS
+    except ValueError:
+        return False
+
+
 def issue_source(cwd: Path, number: int) -> tuple[str, bool]:
     raw = subprocess.run(["gh", "api", f"repos/{{owner}}/{{repo}}/issues/{number}"], cwd=cwd,
                          capture_output=True, text=True, check=False)
     if raw.returncode != 0:
         raise RuntimeError(raw.stderr.strip() or "gh api failed")
     data = json.loads(raw.stdout)
-    return data.get("body") or "", data.get("author_association") in TRUSTED
+    if data.get("author_association") not in TRUSTED:
+        return data.get("body") or "", False
+    return data.get("body") or "", can_write(cwd, (data.get("user") or {}).get("login"))
+
+
+def fingerprint(items: list[dict]) -> str:
+    """Identifies the DoD's criteria, so a pass for edited criteria does not count."""
+    text = "\n".join(f"{item['text']}\x00{item['command'] or ''}" for item in items)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
 def result_path(cwd: Path, key: str, head: str) -> Path:
@@ -80,7 +110,7 @@ def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dir
     head = _git(cwd, "rev-parse", "HEAD") or "no-commit"
     items = parse(text)
     result = {"key": key, "head": head, "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-              "items": items, "verdict": None}
+              "items": items, "verdict": None, "dod_fingerprint": fingerprint(items)}
     dirty = bool(tree_changes(cwd))  # untracked inputs count: a pass must describe the commit
     if not items:
         result["verdict"] = "BLOCKED"
@@ -118,11 +148,15 @@ def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dir
     return result
 
 
-def status(cwd: Path, key: str) -> str:
+def status(cwd: Path, key: str, text: str | None = None) -> str:
+    """The verdict for HEAD; CHANGED_DOD when TEXT's criteria differ from the checked ones."""
     head = _git(cwd, "rev-parse", "HEAD") or "no-commit"
     current = result_path(cwd, key, head)
     if current.exists():
-        return json.loads(current.read_text(encoding="utf-8"))["verdict"]
+        stored = json.loads(current.read_text(encoding="utf-8"))
+        if text is not None and stored.get("dod_fingerprint") != fingerprint(parse(text)):
+            return "CHANGED_DOD"
+        return stored["verdict"]
     folder = current.parent
     prefix = current.name.rsplit("-", 1)[0] + "-"
     return "STALE" if folder.exists() and any(p.name.startswith(prefix) for p in folder.iterdir()) else "NONE"
@@ -143,8 +177,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     key = f"issue-{args.issue}" if args.issue else f"file-{args.file.stem}"
     if args.command == "status":
-        verdict = status(args.cwd, key)
-        print(verdict)
+        try:
+            text = issue_source(args.cwd, args.issue)[0] if args.issue else args.file.read_text(encoding="utf-8")
+        except (OSError, RuntimeError, ValueError):
+            text = None
+        verdict = status(args.cwd, key, text)
+        print(verdict + ("" if text is not None else " (the DoD source could not be re-read)"))
         return 0 if verdict == "PASS" else 1
     try:
         if args.issue:

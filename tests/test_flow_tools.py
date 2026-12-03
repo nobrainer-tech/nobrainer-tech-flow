@@ -186,7 +186,13 @@ class QueueTests(RepoCase):
                    "--issues-json", str(self.issues_file(issues)))
         self.assertEqual(4, done.returncode)
 
+    def allow_labels(self) -> None:
+        allowed = mock.patch.object(flow_queue, "label_consent", return_value=(True, "CONSENT_ALLOWED: issues"))
+        allowed.start()
+        self.addCleanup(allowed.stop)
+
     def test_a_failed_shared_claim_leaves_no_local_claim_and_custom_labels_are_skipped(self) -> None:
+        self.allow_labels()
         path = self.issues_file([self.ISSUES[1]])
         failing = subprocess.CompletedProcess([], 1, "", "boom")
         with mock.patch.object(flow_queue.subprocess, "run", return_value=failing):
@@ -200,6 +206,7 @@ class QueueTests(RepoCase):
         self.assertEqual(4, done.returncode)
 
     def test_release_removes_the_shared_label(self) -> None:
+        self.allow_labels()
         calls = []
 
         def fake_run(argv, **kwargs):

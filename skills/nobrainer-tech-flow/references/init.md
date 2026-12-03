@@ -25,8 +25,8 @@ and gets a working, safe setup.
 In chat:
 
 1. Find the wiki first: `flow_init.py wiki` lists candidates in the detection order
-   below. Recommend the first one that exists, or say none was found and offer to
-   create one with `nobrainer-wiki` (`SETUP`) or to skip.
+   below. Recommend the first one that exists. When none exists, ask where a new one
+   goes ([Wiki place](#wiki-place)) and offer to create it, or to skip.
 2. Show the preview: `flow_init.py apply --defaults --wiki-path <path>` prints it and
    saves nothing. It looks like this:
 
@@ -50,6 +50,9 @@ In chat:
 4. Save what the user agreed to: write their answers to a small JSON file
    (`{"tracker": "issues"}`; unanswered items keep the default) and run
    `flow_init.py apply --answers <file> --wiki-path <path> --yes`, or `--defaults --yes`.
+   To create a new wiki, add `--create-wiki --evidence-text "<the user's words>"`: the
+   helper creates the OKF skeleton, reads it back and records those words as the
+   `wiki_write` consent for that folder.
    The helper saves through `flow_config.py`, keeps `.nobrainer/` out of Git and reads
    the file back. Report `INIT_SAVED` only after that read-back.
 5. For each `CONSENT_NEEDED` line, the user's yes in this conversation is the evidence:
@@ -65,12 +68,29 @@ reports `INIT_PENDING`.
 | Setting | Default | Why |
 |---|---|---|
 | Wiki | connected when one is found | Knowledge is required; nothing is written without a task. |
+| Wiki place | `home`: one wiki in `~/wiki` for all projects | Knowledge compounds across projects and survives deleting a repository. |
 | Wiki tidy | audit every 48 hours | Reads only; `mechanical` also needs `wiki_write`. |
 | Tasks | files in `.nobrainer/tasks/` | Survive restarts, never reach Git, need no account. |
 | Priorities, auto-merge | off | They write outside the working copy. |
 | Pull requests | ask | The user decides per change until they allow more. |
 | Workers | reuse one, one at a time | Cheapest and safest; raise only for file-disjoint work. |
-| Context | host default | A larger window is set by the launcher, never mid-run. |
+| Context | 400k window, 600k for a large task, compact at a task boundary above 200k | Set by the launcher before a run (`flow_launch.py`), never mid-run. |
+
+## Wiki place
+
+A new wiki goes where the user chooses; Flow suggests places outside the repository:
+
+| Choice | Folder | When |
+|---|---|---|
+| `home` (default) | `~/wiki` | One knowledge base for all projects that grows across them and outlives any one repository. |
+| `beside` | `<parent>/<repo>-wiki`, next to the repository | Knowledge that belongs to this project only. |
+| `custom` | a folder the user names | Anything else, including a folder inside the repository. |
+
+A folder inside the repository is accepted without extra questions; the preview says
+once that its files become part of the repository and its commits. Creating a wiki
+needs an empty or new folder: Flow previews the skeleton (`WIKI.md`, `index.md` with
+`okf_version: "0.3"`, `log.md`, `pages/`, `sources/`), creates it after the user's yes,
+reads it back and records that answer as the `wiki_write` consent for the folder.
 
 ## Wiki detection order
 
@@ -78,20 +98,25 @@ reports `INIT_PENDING`.
 2. The saved `wiki.path`.
 3. Project instructions or the installer block (`AGENTS.md`, `CLAUDE.md`): a
    `.../WIKI.md` path or a `Knowledge root:` line.
-4. `WIKI.md` in the repository root, or `docs/wiki/` or `wiki/` with an `index.md`.
-5. Parent folders the user configured in `NOBRAINER_WIKI_ROOTS`.
+4. `<parent>/<repo>-wiki` beside the repository.
+5. `~/wiki` in the user's home.
+6. Parent folders the user configured in `NOBRAINER_WIKI_ROOTS`.
+7. An existing wiki inside the repository (`WIKI.md` in the root, or `docs/wiki/` or
+   `wiki/` with an `index.md`): found and kept, never suggested for a new one.
 
-Recommend one candidate. A decline is saved (`wiki.state` `declined`) and not asked
+Recommend the first one that exists. A decline is saved (`wiki.state` `declined`) and not asked
 again.
 
 ## The 48-hour wiki tidy
 
 With a connected wiki and `wiki.tidy.mode` not `off`, the tidy runs when more than
-`interval_hours` (48) passed since the stamp `<wiki>/.okf/last-tidy`. It needs no
-scheduler, so it works in every tool: the Claude Code guard runs it at session start
-(`scripts/install_guards.py`); other tools run
-`python3 <wiki-skill-dir>/scripts/wiki_tidy.py due <wiki>` and then `run`. A lock
-(`.okf/tidy.lock`) keeps two sessions from tidying at once. The run audits first
-(`check_okf.py`), applies only mechanical format fixes in `mechanical` mode, writes
-the report to `.okf/tidy-report.json` and the new stamp. It never rewrites content,
+`interval_hours` (48) passed since the last tidy. The stamp, the lock and the report
+live in one local state folder per wiki (`$XDG_STATE_HOME/nobrainer/wiki-tidy/<wiki id>`,
+else `~/.local/state/...`), shared by every project and runner that uses that wiki and
+never inside it, so an audit writes nothing there. It needs no scheduler, so it works in every tool: the
+Claude Code guard runs it at session start (`scripts/install_guards.py`); other tools
+run `python3 <wiki-skill-dir>/scripts/wiki_tidy.py due <wiki> --state <folder>` and
+then `run`. The lock keeps two sessions from tidying at once, and a run that waited
+checks the stamp again. The run audits first (`check_okf.py`), applies only mechanical
+format fixes in `mechanical` mode, then writes the report and the new stamp. It never rewrites content,
 commits or pushes; the model acts only on what the report names.

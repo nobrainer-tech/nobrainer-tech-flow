@@ -484,9 +484,9 @@ Opt-in hooks in your Claude Code user `settings.json`, never in the plugin:
   strict mode is not enforcement; managed settings and permission `deny` rules
   are;
 - when a turn that edited files or ran commands ends without a line starting
-  with `Proof:` or `Checked:` and without `UNVERIFIED`, the stop is blocked once
-  so the agent adds one. A read-only turn, a second stop and an unreadable
-  transcript are let through;
+  with `Proof:` or `Checked:` and without `UNVERIFIED`, a note says so; the stop
+  is never blocked. A read-only turn, a second stop and an unreadable transcript
+  get no note;
 - after compaction, resume or clear, the agent is told to re-read up to three
   active Flow goal files (a `GOAL_ID:` line and a `STATUS` other than `COMPLETE`,
   in the project root, `tasks/`, `docs/` or `.nobrainer/`). It prints only each

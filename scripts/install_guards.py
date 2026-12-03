@@ -4,7 +4,7 @@
 The guards are six hooks in the Claude Code user settings.json: a PreToolUse hook
 that asks before common risky shell commands, a PreToolUse hook for the edit tools
 that asks before edits to protected paths, credential-like text or, in fix mode,
-tests, Stop and SubagentStop hooks that ask for a proof line once, and a SessionStart
+tests, Stop and SubagentStop hooks that note a missing proof line (never a block), and a SessionStart
 hook that, after compaction, resume or clear, names the active Flow goal files to
 re-read, and a SessionStart hook at startup that starts a due 48-hour wiki tidy in a
 Flow v2 project. Every run is a preview until
