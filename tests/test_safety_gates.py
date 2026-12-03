@@ -258,7 +258,8 @@ class QuotedTextTests(GateCase):  # finding 16
         self.assertIn("auto_merge", flow_gates.consent_gate("cat <<EOF\n$(true;\ngh pr merge 5)\nEOF", str(self.repo)))
         for command in ('echo "$(case x in x) true;; esac; gh pr merge 5)"', "echo \\ #not-comment; gh pr merge 5",
                         "echo $'don\\'t'; gh pr merge 5 # '",
-                        "cat <<'END-EOF'\nDon't merge\nEND-EOF\ngh pr merge 5\n# '"):
+                        "cat <<'END-EOF'\nDon't merge\nEND-EOF\ngh pr merge 5\n# '",
+                        'echo "${x:-"don\'t"}"; gh pr merge 5 # \'', 'echo "$(( 1 ))"; gh pr merge 5'):
             self.assertIn("auto_merge", flow_gates.consent_gate(command, str(self.repo)) or "", command)
         message = "git commit -m \"$(cat <<'EOF'\nDon't run gh pr merge 5 here\nEOF\n)\""
         self.assertIsNone(flow_gates.consent_gate(message, str(self.repo)))

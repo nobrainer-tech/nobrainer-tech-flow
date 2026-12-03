@@ -33,10 +33,11 @@ def run(cwd: str | None, *args: str, timeout: float = 5) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
-# Shell forms the scanner does not model exactly: ANSI-C and locale quotes, any here-document
-# (delimiters take many forms), `case` patterns and backslash escapes. For these the gates
-# also split the command plainly on every separator, so a misread can only ask for more consent.
-UNMODELLED = re.compile(r"\$['\"]|<<|\bcase\b|\\")
+# Shell forms the scanner does not model exactly: ANSI-C and locale quotes, parameter and
+# arithmetic expansions (quotes inside start a new context), any here-document (delimiters
+# take many forms), `case` patterns and backslash escapes. For these the gates also split the
+# command plainly on every separator, so a misread can only ask for more consent.
+UNMODELLED = re.compile(r"\$['\"{]|\$\(\(|<<|\bcase\b|\\")
 HEREDOC = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 
 
