@@ -1166,6 +1166,57 @@ class InstallerTests(unittest.TestCase):
             )
             self.assertIn("ownership changed after creation", stderr.getvalue())
 
+    def test_an_interrupt_mid_install_takes_the_published_links_out(self) -> None:
+        spec = importlib.util.spec_from_file_location(
+            "skill_installer_interrupt_test", INSTALLER
+        )
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        with tempfile.TemporaryDirectory() as temp:
+            destination = Path(temp) / "skills"
+            real_publish = module.stage_and_publish_symlink
+            published: list[str] = []
+
+            def publish_then_interrupt(source: Path, target: Path):
+                if len(published) == 2:
+                    raise KeyboardInterrupt
+                published.append(target.name)
+                return real_publish(source, target)
+
+            argv = [str(INSTALLER), "--client", "codex", "--dest", str(destination), "--apply"]
+            stderr = io.StringIO()
+            with (
+                mock.patch.object(sys, "argv", argv),
+                mock.patch.object(module, "stage_and_publish_symlink", side_effect=publish_then_interrupt),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(stderr),
+            ):
+                result = module.main()
+
+            self.assertEqual(130, result, stderr.getvalue())
+            self.assertEqual(2, len(published))
+            for name in published:
+                self.assertFalse((destination / name).is_symlink(), name)
+
+            # Interrupted after the publish but before it was recorded: said, not hidden.
+            def publish_and_interrupt(source: Path, target: Path):
+                real_publish(source, target)
+                raise KeyboardInterrupt
+
+            stderr = io.StringIO()
+            with (
+                mock.patch.object(sys, "argv", argv),
+                mock.patch.object(module, "stage_and_publish_symlink", side_effect=publish_and_interrupt),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(stderr),
+            ):
+                self.assertEqual(130, module.main())
+            self.assertIn("rollback was incomplete", stderr.getvalue())
+            self.assertIn("left in place", stderr.getvalue())
+
     def test_symlink_publish_binds_identity_before_concurrent_replacement(self) -> None:
         spec = importlib.util.spec_from_file_location(
             "skill_installer_symlink_publish_race_test", INSTALLER

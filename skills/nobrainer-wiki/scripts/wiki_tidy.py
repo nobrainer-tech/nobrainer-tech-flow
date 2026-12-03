@@ -39,6 +39,8 @@ LOG_FIX = re.compile(r"^[-+] (\S.*)$")
 
 def write_atomic(path: Path, text: str) -> None:
     """Replace `path` atomically, keeping its permission bits (mkstemp creates 0600)."""
+    if path.is_symlink():
+        path = path.resolve(strict=True)  # replace the file it points to; the link stays
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         mode = path.stat().st_mode & 0o7777
@@ -55,6 +57,14 @@ def write_atomic(path: Path, text: str) -> None:
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
+
+
+def inside_wiki(path: Path, root: Path) -> bool:
+    """Whether PATH, links followed, is a file in this wiki: a tidy never writes elsewhere."""
+    try:
+        return path.resolve(strict=True).is_relative_to(root.resolve(strict=True))
+    except OSError:
+        return False
 
 
 def default_state(root: Path) -> Path:
@@ -109,7 +119,7 @@ def mechanical_fixes(root: Path) -> list[str]:
     changed = []
     for name, pattern in (("index.md", INDEX_FIX), ("log.md", LOG_FIX)):
         for path in sorted(root.rglob(name)):
-            if check_okf.SKIP_DIRS & set(path.relative_to(root).parts):
+            if check_okf.SKIP_DIRS & set(path.relative_to(root).parts) or not inside_wiki(path, root):
                 continue
             lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
             fixed, count, in_front = [], 0, False
@@ -134,7 +144,7 @@ def mechanical_fixes(root: Path) -> list[str]:
 
 def add_log_entry(root: Path, text: str) -> None:
     log = root / "log.md"
-    if not log.exists():
+    if not log.exists() or not inside_wiki(log, root):
         return
     today = f"## {date.today().isoformat()}"
     lines = log.read_text(encoding="utf-8").splitlines()

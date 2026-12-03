@@ -11,7 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: validate-${{ github.workflow }}-${{ github.ref }}
+  # A newer push supersedes a branch run, but every commit on main keeps its own result.
+  group: validate-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -152,6 +153,35 @@ jobs:
 
       - name: Run deterministic tests
         run: python3 -m unittest discover -s tests -v
+
+  source-archive:
+    name: Source archive without Git (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NOBRAINER_ARCHIVE_ACCEPTANCE: "1"
+      NOBRAINER_REQUIRE_RELEASE_TAG: "1"
+      NOBRAINER_REQUIRE_SYMLINKS: "1"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Run the whole suite from a copy without Git metadata
+        run: python3 -m unittest tests.test_suite.SuiteTests.test_full_acceptance_suite_passes_without_git_metadata -v
 
   mcp-server:
     name: MCP server (mcp/)

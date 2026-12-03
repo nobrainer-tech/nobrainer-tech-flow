@@ -302,10 +302,12 @@ class SixthReviewTests(base.AutopilotCase):
         edits = self.interrupted(gone.pid)
         self.assertTrue(any("5" in c and "--remove-label" in c and "in-progress" in c for c in edits), edits)
 
-    def test_an_item_whose_runner_still_runs_is_left_alone(self) -> None:
+    def test_a_runner_pid_reused_by_another_process_does_not_block_the_queue(self) -> None:
         import os  # noqa: PLC0415
 
-        self.assertFalse(any("--remove-label" in c for c in self.interrupted(os.getpid())))
+        # The lock proves the recorded runner is gone; this live pid belongs to someone else.
+        edits = self.interrupted(os.getpid())
+        self.assertTrue(any("5" in c and "--remove-label" in c and "in-progress" in c for c in edits), edits)
 
     def test_an_item_whose_agent_survived_the_runner_is_left_alone(self) -> None:
         import os  # noqa: PLC0415

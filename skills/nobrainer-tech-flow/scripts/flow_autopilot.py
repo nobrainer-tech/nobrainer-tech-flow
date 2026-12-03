@@ -275,9 +275,10 @@ class Runner:
                   f"{self.args.max_rounds} rounds)")
             print("  nothing was written; add --execute to run")
             return 0
+        # This run holds the autopilot lock, so the runner that wrote a WORKING entry has
+        # exited; a live process under its pid is another program. Only its agent can remain.
         for item_id, entry in self.state["items"].items():
-            if entry.get("state") == "WORKING" and (hub.alive(entry.get("pid"))
-                                                    or hub.alive(entry.get("agent_pid"), group=True)):
+            if entry.get("state") == "WORKING" and hub.alive(entry.get("agent_pid"), group=True):
                 print(f"AUTOPILOT_BUSY: item {item_id} still has a running process")
                 return 0
         reported = False

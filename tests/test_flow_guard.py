@@ -171,11 +171,8 @@ class PreToolTests(unittest.TestCase):
                 self.assertEqual("ask", decision["permissionDecision"])
                 self.assertIn("Flow guard", decision["permissionDecisionReason"])
 
-    def test_never_denies_and_ignores_other_tools(self) -> None:
-        for command, _ in COMMANDS:
-            output = self.decide(command)
-            if output:
-                self.assertNotEqual("deny", output["hookSpecificOutput"]["permissionDecision"])
+    def test_ignores_other_tools(self) -> None:
+        # test_command_table already proves every listed command asks and none is denied.
         self.assertIsNone(self.decide("git reset --hard", tool_name="Write"))
 
     def test_relative_paths_inside_a_temporary_cwd_pass(self) -> None:

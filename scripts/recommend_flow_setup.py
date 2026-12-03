@@ -695,6 +695,38 @@ def remove_exact_created_links(destination: Path, names: list[str]) -> None:
             target.unlink()
 
 
+def roll_back_interrupted_apply(
+    destination: Path,
+    new_skills: list[str],
+    profile_target: Path,
+    profile_preimage: tuple[bytes, int] | None,
+    profile_started: bool,
+) -> int:
+    """Take back what an interrupted apply wrote before its record was saved."""
+
+    problems: list[str] = []
+    try:
+        remove_exact_created_links(destination, new_skills)
+    except OSError as exc:
+        problems.append(f"skill rollback failed: {exc}")
+    remaining = [name for name in new_skills if (destination / name).exists() or (destination / name).is_symlink()]
+    if remaining:
+        problems.append("new skill targets changed and were preserved: " + ",".join(remaining))
+    try:
+        # Only a file the personalization step may have written, and only with its block in it.
+        current = profile_target.read_bytes() if profile_started and profile_target.is_file() else None
+        if current is not None and BLOCK_START in current and (profile_preimage is None or current != profile_preimage[0]):
+            if not restore_file_preimage(profile_target, hashlib.sha256(current).hexdigest(), profile_preimage):
+                problems.append(f"personalization changed during rollback: {profile_target}")
+    except (OSError, ValueError) as exc:
+        problems.append(f"personalization rollback failed: {exc}")
+    if problems:
+        print(f"ERROR: setup interrupted; rollback incomplete: {'; '.join(problems)}", file=sys.stderr)
+    else:
+        print("ERROR: setup interrupted; applied changes were rolled back", file=sys.stderr)
+    return 130
+
+
 def physical_path(path: Path) -> Path:
     """PATH with the links on the way resolved, whether or not all of it exists yet."""
 
@@ -1469,77 +1501,92 @@ def main(argv: list[str] | None = None) -> int:
         require_utf8(*(physical_path(path) for path in new_directories))
         # Inspect every target before writing any of them. This keeps a later
         # conflict from leaving a partial selection installed.
-        for name in install_names:
-            command = [sys.executable, str(ROOT / "scripts" / "install_skills.py"), "--client", args.client, "--dest", str(destination), "--skill", name, *recorded_retired_args(previous)]
-            code, _ = run(command, hide=("NOTE: ",))
-            if code:
-                return code
+        install_command = [
+            sys.executable,
+            str(ROOT / "scripts" / "install_skills.py"),
+            "--client",
+            args.client,
+            "--dest",
+            str(destination),
+            *(argument for name in install_names for argument in ("--skill", name)),
+            *recorded_retired_args(previous),
+        ]
+        code, _ = run(install_command, hide=("NOTE: ", "DRY_RUN: "))
+        if code:
+            return code
         # The record's folder is made before anything else is written: when it cannot be made,
         # the run stops here instead of leaving links and a block that no record describes.
         state.parent.mkdir(parents=True, exist_ok=True)
         profile_preimage = read_file_preimage(profile_target)
-        if args.apply:
-            for name in install_names:
-                command = [sys.executable, str(ROOT / "scripts" / "install_skills.py"), "--client", args.client, "--dest", str(destination), "--skill", name, "--apply", *recorded_retired_args(previous)]
-                code, _ = run(command, hide=("NOTE: ",))
+        profile_started = False
+        try:
+            if args.apply:
+                # One skill per run: a failed run then preserves at most one rollback claim.
+                for name in install_names:
+                    command = [sys.executable, str(ROOT / "scripts" / "install_skills.py"), "--client", args.client, "--dest", str(destination), "--skill", name, "--apply", *recorded_retired_args(previous)]
+                    code, _ = run(command, hide=("NOTE: ",))
+                    if code:
+                        remove_exact_created_links(destination, new_skills)
+                        return code
+            if not inherited or args.preferences:
+                profile_args.append("--apply")
+                profile_started = True
+                code, profile_output = run(profile_args)
                 if code:
+                    # A profile write can race after preflight. Reverse only the
+                    # exact new symlinks from this invocation before returning.
                     remove_exact_created_links(destination, new_skills)
                     return code
-        if not inherited or args.preferences:
-            profile_args.append("--apply")
-            code, profile_output = run(profile_args)
-            if code:
-                # A profile write can race after preflight. Reverse only the
-                # exact new symlinks from this invocation before returning.
-                remove_exact_created_links(destination, new_skills)
-                return code
-        backup_match = re.search(r"^BACKUP: (.+)$", profile_output, re.MULTILINE)
-        if inherited and not args.preferences:
-            profile = {}
-        else:
-            if old_profile.get("target"):
-                # Undo puts the block back as it was before the first setup, so a later
-                # run keeps the first backup (or its absence), not the one it just made.
-                recorded_backup = old_profile.get("backup")
-            elif backup_match:
-                recorded_backup = backup_match.group(1)
-            elif profile_preimage is not None:
-                # The file already held this exact block, so nothing was written and no
-                # backup was made: keep its preimage so undo leaves that block in place.
-                recorded_backup = str(save_preimage(profile_target, profile_preimage))
+            backup_match = re.search(r"^BACKUP: (.+)$", profile_output, re.MULTILINE)
+            if inherited and not args.preferences:
+                profile = {}
             else:
-                recorded_backup = None
-            profile = {
-                "target": str(profile_target),
-                "backup": recorded_backup,
-                "written_sha256": hashlib.sha256(profile_target.read_bytes()).hexdigest(),
-            }
-        # A retired module's link is gone once retired; then the record drops its name.
-        kept = {name for name in previous.get("created_skills", []) if name in BY_SKILL or owns_link(destination / name, name)}
-        created = sorted(kept | {name for name in new_skills if (destination / name).is_symlink()})
-        next_state = {"destination": str(destination), "created_skills": created, "profile": profile}
-        # Folders an earlier run made stay in the record as recorded, links already resolved
-        # then. Resolving them again would follow a link put in their place since, and hand the
-        # folder it points to over to the undo. A record from before this field existed has
-        # none: its folders may have been there already, so none is claimed. A folder this run
-        # made is written the way it really is, links resolved, so that runs from different
-        # installers and spellings of the same path list it once.
-        previous_dirs = {str(path) for path in recorded_directories(previous, state)} if previous else set()
-        made_dirs = {str(physical_path(path)) for path in new_directories if path.is_dir() and not path.is_symlink()}
-        created_dirs = sorted(previous_dirs | made_dirs)
-        # A record that has no folder list is from an earlier version. It keeps that form until
-        # a run makes a folder, so that its undo follows the rule it was made under.
-        if created_dirs or not previous or "created_dirs" in previous:
-            next_state["created_dirs"] = created_dirs
-        # The retired links the record lists go last, after every other write, and come back
-        # if the record cannot be saved.
+                if old_profile.get("target"):
+                    # Undo puts the block back as it was before the first setup, so a later
+                    # run keeps the first backup (or its absence), not the one it just made.
+                    recorded_backup = old_profile.get("backup")
+                elif backup_match:
+                    recorded_backup = backup_match.group(1)
+                elif profile_preimage is not None:
+                    # The file already held this exact block, so nothing was written and no
+                    # backup was made: keep its preimage so undo leaves that block in place.
+                    recorded_backup = str(save_preimage(profile_target, profile_preimage))
+                else:
+                    recorded_backup = None
+                profile = {
+                    "target": str(profile_target),
+                    "backup": recorded_backup,
+                    "written_sha256": hashlib.sha256(profile_target.read_bytes()).hexdigest(),
+                }
+            # A retired module's link is gone once retired; then the record drops its name.
+            kept = {name for name in previous.get("created_skills", []) if name in BY_SKILL or owns_link(destination / name, name)}
+            created = sorted(kept | {name for name in new_skills if (destination / name).is_symlink()})
+            next_state = {"destination": str(destination), "created_skills": created, "profile": profile}
+            # Folders an earlier run made stay in the record as recorded, links already resolved
+            # then. Resolving them again would follow a link put in their place since, and hand the
+            # folder it points to over to the undo. A record from before this field existed has
+            # none: its folders may have been there already, so none is claimed. A folder this run
+            # made is written the way it really is, links resolved, so that runs from different
+            # installers and spellings of the same path list it once.
+            previous_dirs = {str(path) for path in recorded_directories(previous, state)} if previous else set()
+            made_dirs = {str(physical_path(path)) for path in new_directories if path.is_dir() and not path.is_symlink()}
+            created_dirs = sorted(previous_dirs | made_dirs)
+            # A record that has no folder list is from an earlier version. It keeps that form until
+            # a run makes a folder, so that its undo follows the rule it was made under.
+            if created_dirs or not previous or "created_dirs" in previous:
+                next_state["created_dirs"] = created_dirs
+            # The retired links the record lists go last, after every other write, and come back
+            # if the record cannot be saved.
+        except KeyboardInterrupt:
+            # Nothing has recorded these writes yet, so an undo could not find them.
+            return roll_back_interrupted_apply(destination, new_skills, profile_target, profile_preimage, profile_started)
         retired_claims = []
         try:
             retired_claims = claim_retired_links(destination, previous)
             retired_names = {target.name for target, _, _ in retired_claims}
             next_state["created_skills"] = [name for name in created if name not in retired_names]
             save_state(state, next_state)
-        except (OSError, RuntimeError, TypeError, ValueError) as exc:
+        except (OSError, RuntimeError, TypeError, ValueError, KeyboardInterrupt) as exc:
             rollback_errors: list[str] = []
             if isinstance(exc, _sibling(INSTALL_SKILLS).ClaimRestoreError):
                 rollback_errors.append(str(exc))
@@ -1601,7 +1648,11 @@ def main(argv: list[str] | None = None) -> int:
             if not state_restored:
                 rollback_errors.append(f"setup state changed during rollback: {state}")
 
-            detail = f"{exc}; rollback incomplete: {'; '.join(rollback_errors)}" if rollback_errors else f"{exc}; applied changes were rolled back and read back"
+            reason = str(exc) or type(exc).__name__
+            detail = f"{reason}; rollback incomplete: {'; '.join(rollback_errors)}" if rollback_errors else f"{reason}; applied changes were rolled back and read back"
+            if isinstance(exc, KeyboardInterrupt):
+                print(f"ERROR: setup interrupted while saving its record: {detail}", file=sys.stderr)
+                return 130
             print(f"ERROR: setup state save failed: {detail}", file=sys.stderr)
             return 3 if rollback_errors else 2
         commit_retired_links(retired_claims)

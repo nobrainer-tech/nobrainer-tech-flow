@@ -64,7 +64,9 @@ readback below.
 
 GitHub Actions runs these deterministic layers on Linux and macOS, and the whole
 suite once more on Python 3.13 (a symlink-loop check that relied on an exception
-Python 3.13 no longer raises went unnoticed on 3.11). It checks
+Python 3.13 no longer raises went unnoticed on 3.11), and once from a copy of the
+source without Git metadata in a separate job (it is skipped elsewhere; set
+`NOBRAINER_ARCHIVE_ACCEPTANCE=1` to run it locally). It checks
 Python, Node and shell syntax plus deterministic adapter contracts, and runs a
 checksum-pinned Gitleaks tree scan on Linux. A Windows job runs the structure
 validators, the adapter tests (including the LF pins for the hook scripts and the
