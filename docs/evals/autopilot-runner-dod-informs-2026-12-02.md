@@ -68,9 +68,16 @@ consent is checked for the base GitHub reports for the PR, task-file PRs name th
 and a queued merge stays `MERGE_QUEUED` and is checked again until it lands. The agent
 also runs in its own process group, stopped whole at the time cap (`routine_run.run_capped`).
 
+
+The third review found three more, again failing first: a PR that GitHub failed to open
+was never tried again; a runner error left the shared `in-progress` claim, so the item
+never came back; and a task key with spaces broke the verdict line. Now a failed PR is
+`PR_FAILED` and retried on the next run, an error releases the claim (and its label), and
+the verdict line accepts any key.
+
 ## Results
 
-AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 13 tests, fake CLI and gh)
+AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 16 tests, fake CLI and gh)
 DOD_INFORMS_RESULT: PASS (no hook path denies or blocks on a DoD or a proof line; the unattended merge still needs PASS)
 
 Not checked here: a live run over a sandbox repository's issue queue with a real

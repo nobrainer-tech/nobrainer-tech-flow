@@ -42,7 +42,8 @@ import flow_config  # noqa: E402
 import flow_launch  # noqa: E402
 import routine_run  # noqa: E402
 
-WAITING = ("NEEDS_DECISION", "READY_TO_MERGE", "NEEDS_REVIEW", "MERGED", "CHECKS_PENDING", "MERGE_QUEUED")
+RECHECK = ("CHECKS_PENDING", "MERGE_QUEUED", "PR_FAILED")  # every run settles these first
+WAITING = ("NEEDS_DECISION", "READY_TO_MERGE", "NEEDS_REVIEW", "MERGED", *RECHECK)
 FOR_A_PERSON = ("NEEDS_MANUAL", "UNTRUSTED")  # verdicts another round cannot change
 DECISION = re.compile(r"^\s*NEEDS_DECISION:\s*(.+)$", re.M)
 
@@ -104,18 +105,6 @@ class Runner:
         safe = re.sub(r"[^A-Za-z0-9._-]", "-", item_id)[:60]
         return self.repo / ".claude" / "worktrees" / f"autopilot-{safe}", f"autopilot/{safe}"
 
-    def prepare(self, item_id: str) -> Path:
-        path, branch = self.worktree(item_id)
-        if path.exists():
-            return path  # resume the item's own worktree
-        git(self.repo, "fetch", "-q", "origin", self.base)
-        made = git(self.repo, "worktree", "add", "-q", "-b", branch, str(path), f"origin/{self.base}")
-        if made.returncode != 0:  # the branch exists from an earlier run: reuse it
-            made = git(self.repo, "worktree", "add", "-q", str(path), branch)
-        if made.returncode != 0:
-            raise RuntimeError(f"worktree for {item_id}: {made.stderr.strip()[:200]}")
-        return path
-
     def brief(self, picked: dict, feedback: str) -> str:
         source = f"issue #{picked['next']}" if picked["source"] == "issues" else f"task file {picked['next']}.md"
         _, branch = self.worktree(picked["next"])
@@ -137,11 +126,6 @@ class Runner:
         source = (["--issue", picked["next"]] if picked["source"] == "issues"
                   else ["--file", str(flow_config.state_dir(self.repo) / "tasks" / f"{picked['next']}.md")])
         return hub.dod_verdict(path, source)
-
-    def push(self, path: Path, branch: str) -> bool:
-        if git(path, "rev-list", "--count", f"origin/{self.base}..HEAD").stdout.strip() in ("", "0"):
-            return False  # nothing new to push
-        return git(path, "push", "-q", "origin", f"HEAD:refs/heads/{branch}").returncode == 0
 
     def allowed(self, scope: str, base: str | None = None) -> bool:
         repo = self.project.split("github.com/", 1)[-1]
@@ -165,6 +149,9 @@ class Runner:
         """Open the PR; merge unattended only on PASS with consent and green checks."""
         item_id, branch = picked["next"], entry["branch"]
         self.open_pr(picked, entry)
+        if not entry.get("pr") and self.config["pr"]["open"] == "allowed" and self.allowed("open_pr"):
+            entry["state"] = "PR_FAILED"  # GitHub refused or failed: the next run tries again
+            return self.notify(item_id, f"could not open the PR for {branch}; the next run tries again")
         entry["state"] = "READY_TO_MERGE" if entry["dod"] == "PASS" else "NEEDS_REVIEW"
         pr = hub.pr_state(self.repo, branch) if entry.get("pr") else {}
         if pr.get("state") == "MERGED":
@@ -188,8 +175,8 @@ class Runner:
     def work(self, picked: dict) -> None:
         item_id = picked["next"]
         entry = self.item(item_id)
-        path = self.prepare(item_id)
-        _, branch = self.worktree(item_id)
+        path, branch = self.worktree(item_id)
+        hub.prepare_worktree(self.repo, self.base, path, branch)
         entry.update(branch=branch, worktree=str(path), state="WORKING", title=picked["title"],
                      source=picked["source"])
         feedback = entry.get("feedback", "")
@@ -207,7 +194,7 @@ class Runner:
                 self.mark(picked, "NEEDS_DECISION")
                 self.notify(item_id, f"needs a decision: {entry['question']}")
                 return
-            pushed = self.push(path, branch)
+            pushed = hub.push_own_branch(path, self.base, branch)
             entry["head"] = git(path, "rev-parse", "HEAD").stdout.strip()
             verdict = self.dod(path, picked) if pushed else "NOTHING_PUSHED"
             entry["dod"] = verdict
@@ -238,7 +225,7 @@ class Runner:
             print("  nothing was written; add --execute to run")
             return 0
         for item_id, entry in list(self.state["items"].items()):  # checks that were still running
-            if entry.get("state") in ("CHECKS_PENDING", "MERGE_QUEUED"):
+            if entry.get("state") in RECHECK:
                 self.finish({"next": item_id, "title": entry.get("title", ""), "source": entry.get("source")}, entry)
                 print(f"ITEM {item_id}: {entry['state']} (checks rechecked)")
         handled = 0
@@ -252,7 +239,9 @@ class Runner:
                 continue
             try:
                 self.work(picked)
-            except (OSError, RuntimeError) as exc:
+            except (OSError, RuntimeError) as exc:  # release the claim so a later run can retry
+                labels = ["--claim-label", "in-progress"] if self.tracker == "issues" and self.allowed("issues") else []
+                script("flow_queue.py", self.repo, "release", picked["next"], *labels)
                 self.item(picked["next"]).update(state="ERROR", error=str(exc)[:300])
                 self.notify(picked["next"], f"could not run: {exc}")
             self.save()

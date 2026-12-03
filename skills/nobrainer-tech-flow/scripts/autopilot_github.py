@@ -1,4 +1,5 @@
-"""The GitHub steps of the autopilot runner (flow_autopilot.py): DoD verdict, PR, checks, merge, labels.
+"""The Git and GitHub steps of the autopilot runner (flow_autopilot.py): worktree, push, DoD
+verdict, PR, checks, merge, labels.
 
 Each function runs one `gh` or Flow command and returns a plain value; the runner decides.
 """
@@ -17,7 +18,7 @@ sys.path.insert(0, str(HERE))
 import flow_config  # noqa: E402
 
 PR_LINK = re.compile(r"https://\S+/pull/\d+")
-VERDICT = re.compile(r"^DOD_([A-Z_]+): \S+ at \S+$")
+VERDICT = re.compile(r"^DOD_([A-Z_]+): .+ at \S+$")  # a task key may hold spaces
 CHECKS_PENDING = 8  # `gh pr checks` exit code for checks still running
 LABELS = {"BLOCKED": "blocked", "NEEDS_DECISION": "needs-decision", "READY_TO_MERGE": "ready-to-merge",
           "NEEDS_REVIEW": "needs-review"}
@@ -27,6 +28,29 @@ FILE_STATUS = {"BLOCKED": "BLOCKED", "NEEDS_DECISION": "OWNER_DECISION_REQUIRED"
 
 def gh(repo: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True, check=False)
+
+
+def git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False)
+
+
+def prepare_worktree(repo: Path, base: str, path: Path, branch: str) -> None:
+    """A fresh worktree on BRANCH from the just-fetched origin/BASE, or the item's own one."""
+    if path.exists():
+        return  # resume the item's own worktree
+    git(repo, "fetch", "-q", "origin", base)
+    made = git(repo, "worktree", "add", "-q", "-b", branch, str(path), f"origin/{base}")
+    if made.returncode != 0:  # the branch exists from an earlier run: reuse it
+        made = git(repo, "worktree", "add", "-q", str(path), branch)
+    if made.returncode != 0:
+        raise RuntimeError(f"worktree {path.name}: {made.stderr.strip()[:200]}")
+
+
+def push_own_branch(path: Path, base: str, branch: str) -> bool:
+    """Push HEAD to BRANCH only; False when there is nothing new or the push failed."""
+    if git(path, "rev-list", "--count", f"origin/{base}..HEAD").stdout.strip() in ("", "0"):
+        return False
+    return git(path, "push", "-q", "origin", f"HEAD:refs/heads/{branch}").returncode == 0
 
 
 def dod_verdict(path: Path, source: list[str]) -> str:

@@ -102,6 +102,38 @@ class SecondReviewTests(ReviewFixTests):
         self.assertIn("ITEM 5: MERGED (checks rechecked)", second.stdout)
 
 
+class ThirdReviewTests(SecondReviewTests):
+    test_a_resumed_merge_needs_consent_for_the_prs_own_base = None
+    test_a_task_file_pr_closes_no_issue = None
+    test_a_queued_merge_is_checked_until_it_lands = None
+
+    def test_a_failed_pr_is_tried_again(self) -> None:
+        self.grant("open_pr")
+        self.env["FAKE_PR_FAIL"] = "1"
+        first = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: PR_FAILED", first.stdout)
+        del self.env["FAKE_PR_FAIL"]
+        second = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: READY_TO_MERGE (checks rechecked)", second.stdout)
+        self.assertEqual("https://github.com/example/demo/pull/42", self.state()["items"]["5"]["pr"])
+
+    def test_a_runner_error_releases_the_claim(self) -> None:
+        self.grant("issues")
+        broken = self.autopilot("--execute", "--base", "no-such-branch", plan={"5": "commit"})
+        self.assertIn("ITEM 5: ERROR", broken.stdout)
+        gh = [c["gh"] for c in self.calls() if "gh" in c]
+        self.assertTrue(any(c[:2] == ["issue", "edit"] and "--remove-label" in c and "in-progress" in c for c in gh))
+        self.assertFalse((self.repo / ".nobrainer" / "queue" / "claims.json").read_text(encoding="utf-8").count('"5"'))
+
+    def test_a_task_key_with_spaces_still_passes(self) -> None:
+        flow_config.set_values(flow_config.config_path(self.repo), ["tracker.mode=files"])
+        tasks = self.repo / ".nobrainer" / "tasks"
+        tasks.mkdir(parents=True)
+        (tasks / "5 extra.md").write_text("# Add feature\nSTATUS: OPEN\n\n" + base.DOD, encoding="utf-8")
+        done = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("DoD PASS", done.stdout)
+
+
 if __name__ == "__main__":
     import unittest
 

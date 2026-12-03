@@ -57,6 +57,8 @@ FAKE_GH = textwrap.dedent('''\
         issue = next(i for i in issues if str(i["number"]) == number)
         print(json.dumps({"body": issue["body"], "author_association": "OWNER", "user": {"login": "owner"}}))
     elif args[:2] == ["pr", "create"]:
+        if os.environ.get("FAKE_PR_FAIL"):
+            sys.exit("fake gh: GitHub is down")
         print("https://github.com/example/demo/pull/42")
     elif args[:2] == ["pr", "checks"]:
         sys.exit(int(os.environ.get("FAKE_CHECKS", "0")))
