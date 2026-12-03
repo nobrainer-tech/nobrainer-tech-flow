@@ -33,6 +33,12 @@ class NoOverwriteTests(base.RoutineCase):
         self.assertIn("EXISTS_DIFFERENT", done.stdout)
         self.assertFalse((path.parent / "flow-pr-review.yml").exists())
 
+    def test_event_and_daily_runs_of_one_kind_never_overlap(self) -> None:
+        for kind in ("pr-review", "issue-review"):
+            text = base.routine_templates.workflow(kind, "9.9.9", "none", True)
+            self.assertIn(f"  group: flow-{kind}-${{{{ github.repository }}}}\n", text)
+            self.assertIn("cancel-in-progress: false", text)
+
     def test_without_the_issues_consent_the_workflow_cannot_comment(self) -> None:
         self.grant()
         done = self.routines("apply", "--kind", "pr-review")
