@@ -105,11 +105,15 @@ class Runner:
         }
         with contextlib.redirect_stdout(output):
             code = flow_queue.main(args, before_claim=self.checkpoint_claim, exclude=excluded)
+        lines = output.getvalue().splitlines()
+        for line in lines:
+            if line.startswith("WRITE_DOD_FIRST:"):
+                print(line)
         if code == 4:  # the queue's own "nothing ready"
             return None
         if code != 0:
             raise RuntimeError("could not read the queue; see the queue error above")
-        return json.loads(output.getvalue().strip().splitlines()[-1])
+        return json.loads(lines[-1])
 
     def checkpoint_claim(self, picked: dict, shared: bool) -> None:
         entry = self.item(picked["next"])

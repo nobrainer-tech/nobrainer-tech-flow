@@ -147,6 +147,14 @@ class ThirdReviewTests(SecondReviewTests):
 
 
 class RecoveryTests(base.AutopilotCase):
+    def test_missing_dod_is_reported_when_the_queue_has_no_ready_items(self) -> None:
+        issues = json.loads(self.env["FAKE_ISSUES"])
+        issues[0]["body"] = "The change still needs acceptance criteria."
+        self.env["FAKE_ISSUES"] = json.dumps(issues)
+        done = self.autopilot()
+        self.assertEqual(4, done.returncode, done.stderr)
+        self.assertIn("WRITE_DOD_FIRST: 5 Add feature", done.stdout)
+
     def test_a_lost_pr_reply_adopts_the_existing_pull_request(self) -> None:
         self.grant("open_pr")
         self.env["FAKE_PR_FAIL"] = "1"  # the result was lost; only the remote readback can settle it

@@ -220,7 +220,7 @@ class SuiteTests(unittest.TestCase):
         actual = {
             path.relative_to(ROOT)
             for path in ROOT.rglob("SKILL.md")
-            if ".git" not in path.parts
+            if ".git" not in path.parts and path.relative_to(ROOT).parts[:2] != (".claude", "worktrees")
         }
         expected = {Path("skills") / name / "SKILL.md" for name in ACTIVE | COMPANIONS}
         self.assertEqual(expected, actual)
@@ -3050,15 +3050,19 @@ class SuiteTests(unittest.TestCase):
         "avoid recursively spawning the archive acceptance suite",
     )
     def test_full_acceptance_suite_passes_without_git_metadata(self) -> None:
+        skip_generated = shutil.ignore_patterns(".git", "__pycache__", "*.pyc")
+
+        def ignore(folder, names):
+            ignored = skip_generated(folder, names)
+            if Path(folder) == ROOT / ".claude":
+                ignored.add("worktrees")  # local Git checkouts are not part of a source archive
+            return ignored
+
         with tempfile.TemporaryDirectory() as directory:
             archive = Path(directory) / "source"
-            shutil.copytree(
-                ROOT,
-                archive,
-                symlinks=True,
-                ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc"),
-            )
+            shutil.copytree(ROOT, archive, symlinks=True, ignore=ignore)
             self.assertFalse((archive / ".git").exists())
+            self.assertFalse((archive / ".claude" / "worktrees").exists())
             environment = os.environ.copy()
             environment["NOBRAINER_ARCHIVE_ACCEPTANCE_CHILD"] = "1"
             validator = subprocess.run(
