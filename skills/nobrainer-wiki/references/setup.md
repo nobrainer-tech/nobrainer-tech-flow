@@ -21,8 +21,11 @@ WIKI_ROOT/
   _inbox/WRITER.md    append-only candidates owned by one writer
 ```
 
-Do not create empty layers that have no present use. A project-local wiki may
-live under its existing docs structure.
+Do not create empty layers that have no present use. Put a new wiki outside the
+repository: one wiki for all projects in the user's home (`~/wiki`) or one beside the
+repository (`<parent>/<repo>-wiki`), so the knowledge outlives the repository. The
+user may choose any other folder, also inside the repository; its files then become
+part of the repository and its commits. An existing wiki stays where it is.
 
 `WIKI.md`, `README.md`, `AGENTS.md` and inbox files carry no `type`, so OKF
 consumers skip them as non-concepts. Give every curated page and every Markdown

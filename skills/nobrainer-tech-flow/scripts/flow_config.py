@@ -286,8 +286,9 @@ def migrate_file(path: Path) -> str:
     return "MIGRATED"
 
 
-def set_values(path: Path, assignments: list[str]) -> dict:
-    """Apply `dotted.key=json` assignments to the current (or default) document."""
+def set_values(path: Path, assignments: list[str], write: bool = True) -> dict:
+    """Apply `dotted.key=json` assignments to the current (or default) document; with
+    WRITE false, only check that they would give a valid document."""
     status, document = load(path)
     if status == "INVALID":
         raise ConfigError("the current file is not valid; it was left unchanged")
@@ -313,6 +314,8 @@ def set_values(path: Path, assignments: list[str]) -> dict:
             raise ConfigError(f"unknown key {key!r}")
         node[parts[-1]] = parsed
     validated = validate(value)
+    if not write:
+        return value
     if upgrading:
         backup_v1(path)
     write_atomic(path, dump(validated))
