@@ -60,6 +60,8 @@ FAKE_GH = textwrap.dedent('''\
             number = path.split("/")[-1]
             issue = next(i for i in state["issues"] if str(i["number"]) == number)
             out({"body": issue["body"], "author_association": "OWNER", "user": {"login": "owner"}})
+    elif args[0] == "api" and os.environ.get("FAKE_WRITE_DENIED"):
+        sys.exit("HTTP 403: Resource not accessible by integration")
     elif args[0] == "api":
         body = json.loads(sys.stdin.read())["body"]
         path = args[3]

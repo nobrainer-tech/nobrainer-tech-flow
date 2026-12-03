@@ -64,9 +64,15 @@ The third review: an item event and the daily run used different concurrency gro
 could post two comments. Both now share one group per repository and kind (test failing
 first).
 
+
+The fourth review: an event from a fork gives a read-only token, so a comment was refused
+and the whole run failed. The workflow now marks such events (`FLOW_READ_ONLY`) and the
+run only reports; any refused comment is reported for its item and the run goes on
+(test failing first).
+
 ## Results
 
-ROUTINES_SETUP_RESULT: PASS (deterministic, 18 tests, fake gh, crontab and claude)
+ROUTINES_SETUP_RESULT: PASS (deterministic, 19 tests, fake gh, crontab and claude)
 
 Not checked here: the workflow running on GitHub, a real crontab firing, and a real
 Claude Code or Codex routine run. Those stay `NOT_VERIFIED` until a recorded run.
