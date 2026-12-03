@@ -75,9 +75,17 @@ never came back; and a task key with spaces broke the verdict line. Now a failed
 `PR_FAILED` and retried on the next run, an error releases the claim (and its label), and
 the verdict line accepts any key.
 
+
+The fourth review found three more, again failing first: task keys that clean up to the
+same name shared a worktree and branch; a merged task file stayed `OPEN` and came back
+in the queue; and a queue that could not be read looked like an empty one. Now a key
+changed by the cleanup gets a short hash suffix, a merged task file is marked `DONE`,
+and only the queue's own empty answer counts as empty; anything else stops the run
+with exit 2 and the reason.
+
 ## Results
 
-AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 16 tests, fake CLI and gh)
+AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 19 tests, fake CLI and gh)
 DOD_INFORMS_RESULT: PASS (no hook path denies or blocks on a DoD or a proof line; the unattended merge still needs PASS)
 
 Not checked here: a live run over a sandbox repository's issue queue with a real

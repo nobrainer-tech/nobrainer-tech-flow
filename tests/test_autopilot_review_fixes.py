@@ -134,6 +134,43 @@ class ThirdReviewTests(SecondReviewTests):
         self.assertIn("DoD PASS", done.stdout)
 
 
+class FourthReviewTests(ThirdReviewTests):
+    test_a_failed_pr_is_tried_again = None
+    test_a_runner_error_releases_the_claim = None
+    test_a_task_key_with_spaces_still_passes = None
+
+    def files(self, *names: str) -> None:
+        flow_config.set_values(flow_config.config_path(self.repo), ["tracker.mode=files"])
+        tasks = self.repo / ".nobrainer" / "tasks"
+        tasks.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            (tasks / f"{name}.md").write_text(f"# Task {name}\nSTATUS: OPEN\n\n" + base.DOD, encoding="utf-8")
+
+    def test_similar_task_keys_get_their_own_branches(self) -> None:
+        import flow_autopilot  # noqa: PLC0415
+
+        runner = flow_autopilot.Runner.__new__(flow_autopilot.Runner)
+        runner.repo = self.repo
+        first, second = runner.worktree("5 extra"), runner.worktree("5-extra")
+        self.assertNotEqual(first[1], second[1])
+        self.assertNotEqual(first[0], second[0])
+        self.assertEqual("autopilot/5", runner.worktree("5")[1])
+
+    def test_a_merged_task_file_is_marked_done(self) -> None:
+        self.files("5")
+        self.auto_merge()
+        self.autopilot("--execute", plan={"5": "commit"})
+        text = (self.repo / ".nobrainer" / "tasks" / "5.md").read_text(encoding="utf-8")
+        self.assertIn("STATUS: DONE", text)
+
+    def test_a_broken_queue_is_not_an_empty_queue(self) -> None:
+        self.env["FAKE_ISSUES"] = "not json"
+        done = self.autopilot("--execute")
+        self.assertEqual(2, done.returncode)
+        self.assertNotIn("QUEUE_EMPTY", done.stdout)
+        self.assertIn("queue", done.stderr)
+
+
 if __name__ == "__main__":
     import unittest
 

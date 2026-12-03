@@ -23,7 +23,7 @@ CHECKS_PENDING = 8  # `gh pr checks` exit code for checks still running
 LABELS = {"BLOCKED": "blocked", "NEEDS_DECISION": "needs-decision", "READY_TO_MERGE": "ready-to-merge",
           "NEEDS_REVIEW": "needs-review"}
 FILE_STATUS = {"BLOCKED": "BLOCKED", "NEEDS_DECISION": "OWNER_DECISION_REQUIRED", "READY_TO_MERGE": "IN_REVIEW",
-               "NEEDS_REVIEW": "IN_REVIEW"}
+               "NEEDS_REVIEW": "IN_REVIEW", "MERGED": "DONE"}
 
 
 def gh(repo: Path, *args: str) -> subprocess.CompletedProcess:
@@ -98,7 +98,7 @@ def merge(repo: Path, branch: str, head: str) -> bool:
 def mark(repo: Path, tasks: Path, picked: dict, state: str, labels_ok: bool) -> None:
     """An issue gets the state's label (only when LABELS_OK); a task file gets its STATUS."""
     if picked["source"] == "issues":
-        if labels_ok:
+        if labels_ok and state in LABELS:
             gh(repo, "issue", "edit", picked["next"], "--add-label", LABELS[state], "--remove-label", "in-progress")
         return
     task = tasks / f"{picked['next']}.md"

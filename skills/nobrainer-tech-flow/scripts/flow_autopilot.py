@@ -25,6 +25,7 @@ finished, 2 when it could not run, 4 on an empty queue.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -97,12 +98,16 @@ class Runner:
         if claim and self.tracker == "issues" and self.allowed("issues"):
             args += ["--claim-label", "in-progress"]
         done = script("flow_queue.py", self.repo, *args)
-        if done.returncode != 0:
+        if done.returncode == 4:  # the queue's own "nothing ready"
             return None
+        if done.returncode != 0:  # anything else is a failure, never an empty queue
+            raise RuntimeError(f"could not read the queue: {(done.stderr or done.stdout).strip()[-300:]}")
         return json.loads(done.stdout.strip().splitlines()[-1])
 
     def worktree(self, item_id: str) -> tuple[Path, str]:
         safe = re.sub(r"[^A-Za-z0-9._-]", "-", item_id)[:60]
+        if safe != item_id:  # changed by the cleanup: a suffix keeps distinct keys apart
+            safe = f"{safe[:51]}-{hashlib.sha256(item_id.encode()).hexdigest()[:8]}"
         return self.repo / ".claude" / "worktrees" / f"autopilot-{safe}", f"autopilot/{safe}"
 
     def brief(self, picked: dict, feedback: str) -> str:
@@ -156,7 +161,7 @@ class Runner:
         pr = hub.pr_state(self.repo, branch) if entry.get("pr") else {}
         if pr.get("state") == "MERGED":
             entry["state"] = "MERGED"
-            return
+            return self.mark(picked, "MERGED")  # a task file becomes DONE; an issue closes by its PR
         # the consent must cover the PR's own base, read from GitHub, not this run's --base
         if (entry["dod"] == "PASS" and self.config["pr"]["auto_merge"] and pr.get("state") == "OPEN"
                 and self.allowed("auto_merge", pr.get("baseRefName"))):
@@ -167,7 +172,7 @@ class Runner:
             if checks == "PASS" and hub.merge(self.repo, branch, entry["head"]):
                 merged = hub.pr_state(self.repo, branch).get("state") == "MERGED"
                 entry["state"] = "MERGED" if merged else "MERGE_QUEUED"  # a merge queue: checked again
-                return
+                return self.mark(picked, "MERGED") if merged else None
         self.mark(picked, entry["state"])
         self.notify(item_id, f"DoD {entry['dod']} on {entry['head'][:12]}; {entry['state'].lower().replace('_', ' ')}: "
                              f"{entry.get('pr') or branch}")
