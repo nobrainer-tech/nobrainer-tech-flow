@@ -1,8 +1,9 @@
 """What a shell command acts on, for the gates in flow_gates.py: no network, no writes.
 
 - `segments`: the simple commands of a command line, split on unquoted `;`, `&`, `|`
-  and newlines; a quoted example is text, not a command. Command substitutions
-  (`$(...)`, backticks) outside single quotes run, so they count as commands too.
+  and newlines; a quoted example, a comment or a quoted here-document is text, not a
+  command. Command substitutions (`$(...)`, backticks) outside single quotes run, so
+  they count as commands too. Malformed text is also split plainly (fail closed).
 - `commit_scope`: what a `git commit` takes besides the index: `-a` takes every
   tracked change, pathspecs (with or without `-i`/`-o`) take those paths.
 - `push_branches`: the remote branches a `git push` writes, resolved the way Git does
@@ -32,34 +33,48 @@ def run(cwd: str | None, *args: str, timeout: float = 5) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
-def _closing(text: str, start: int) -> int:
-    """Index of the `)` that closes the `$(` whose body starts at START (len(text) if none)."""
-    depth, quote, index = 1, None, start
+HEREDOC = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+
+
+def _here_documents(text: str, index: int, pending: list) -> tuple[int, list[str], bool]:
+    """Skip the bodies of PENDING here-documents from INDEX; an unquoted delimiter lets
+    `$(...)` and backticks in the body run. (index after, their commands, closed)."""
+    found = []
+    for delimiter, tabs, quoted in pending:
+        while True:
+            if index >= len(text):
+                return len(text), found, False
+            end = text.find("\n", index)
+            end = len(text) if end < 0 else end
+            line = text[index:end]
+            index = end + 1
+            if (line.lstrip("\t") if tabs else line) == delimiter:
+                break
+            if not quoted:
+                found += _substitutions(line)
+    return index, found, True
+
+
+def _substitutions(text: str) -> list[str]:
+    found, index = [], 0
     while index < len(text):
-        char = text[index]
-        if char == "\\" and quote != "'":
-            index += 2
-            continue
-        if quote:
-            quote = None if char == quote else quote
-        elif char in "'\"":
-            quote = char
-        elif char == "(":
-            depth += 1
-        elif char == ")":
-            depth -= 1
-            if depth == 0:
-                return index
-        index += 1
-    return len(text)
+        if text.startswith("$(", index):
+            parts, inner, index, _ = _scan(text, index + 2, True)
+            found += [part.strip() for part in parts if part.strip()] + inner
+        elif text[index] == "`" and text.find("`", index + 1) > 0:
+            close = text.find("`", index + 1)
+            found += segments(text[index + 1:close])
+            index = close + 1
+        else:
+            index += 1
+    return found
 
 
-def segments(command: str) -> list[str]:
-    """Simple commands, split on unquoted `;`, `&`, `|` and newlines, the way the shell
-    reads quotes: text in single quotes and comments runs nothing; `$(...)` and
-    backticks run outside single quotes (inside double quotes too) and are split again."""
-    text = command.replace("\\\n", " ")
-    parts, current, inner, quote, index = [], [], [], None, 0
+def _scan(text: str, index: int, nested: bool) -> tuple[list[str], list[str], int, bool]:
+    """Split TEXT from INDEX the way the shell reads it: quotes, comments, here-documents,
+    `$(...)` and backticks (outside single quotes). NESTED stops at the closing `)`.
+    Returns (simple commands, commands inside substitutions, index after, well formed)."""
+    parts, current, inner, quote, depth, pending = [], [], [], None, 0, []
     while index < len(text):
         char = text[index]
         if char == "\\" and quote != "'" and index + 1 < len(text):
@@ -69,14 +84,17 @@ def segments(command: str) -> list[str]:
         if quote == "'":
             quote = None if char == "'" else quote
         elif char == "$" and text[index + 1:index + 2] == "(":
-            close = _closing(text, index + 2)
-            inner += segments(text[index + 2:close])
-            current.append(text[index:close + 1])
-            index = close + 1
+            sub, sub_inner, end, ok = _scan(text, index + 2, True)
+            inner += [part.strip() for part in sub if part.strip()] + sub_inner
+            if not ok:
+                return parts + ["".join(current)], inner, len(text), False
+            current.append(text[index:end])
+            index = end
             continue
         elif char == "`":
             close = text.find("`", index + 1)
-            close = len(text) if close < 0 else close
+            if close < 0:
+                return parts + ["".join(current)], inner, len(text), False
             inner += segments(text[index + 1:close])
             current.append(text[index:close + 1])
             index = close + 1
@@ -89,15 +107,46 @@ def segments(command: str) -> list[str]:
             newline = text.find("\n", index)
             index = len(text) if newline < 0 else newline  # a comment runs nothing
             continue
+        elif char == "<" and text.startswith("<<", index) and not text.startswith("<<<", index) \
+                and HEREDOC.match(text, index):
+            match = HEREDOC.match(text, index)
+            pending.append((match.group(3), match.group(1) == "-", bool(match.group(2))))
+            current.append(match.group(0))
+            index = match.end()
+            continue
+        elif nested and char == "(":
+            depth += 1
+        elif nested and char == ")":
+            if depth == 0:
+                return parts + ["".join(current)], inner, index + 1, True
+            depth -= 1
         elif char in ";&|\n":
             parts.append("".join(current))
             current = []
             index += 1
+            if char == "\n" and pending:
+                index, found, ok = _here_documents(text, index, pending)
+                inner += found
+                pending = []
+                if not ok:
+                    return parts, inner, len(text), False
             continue
         current.append(char)
         index += 1
     parts.append("".join(current))
-    return [part.strip() for part in parts if part.strip()] + inner
+    return parts, inner, index, quote is None and not nested and not pending
+
+
+def segments(command: str) -> list[str]:
+    """Simple commands, split on unquoted `;`, `&`, `|` and newlines, the way the shell
+    reads them (`_scan`). When the text is not well formed (an open quote, substitution
+    or here-document), a plain split on every separator is added: the gates fail closed."""
+    text = command.replace("\\\n", " ")
+    parts, inner, _, ok = _scan(text, 0, False)
+    found = [part.strip() for part in parts if part.strip()] + inner
+    if not ok:
+        found += [part.strip() for part in re.split(r"[;&|\n]", text) if part.strip()]
+    return found
 
 
 def env_prefix(part: str) -> tuple[dict[str, str], str]:
