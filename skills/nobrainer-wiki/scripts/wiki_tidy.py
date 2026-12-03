@@ -39,6 +39,8 @@ LOG_FIX = re.compile(r"^[-+] (\S.*)$")
 
 def write_atomic(path: Path, text: str) -> None:
     """Replace `path` atomically, keeping its permission bits (mkstemp creates 0600)."""
+    if path.is_symlink():
+        path = path.resolve(strict=True)  # replace the file it points to; the link stays
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         mode = path.stat().st_mode & 0o7777

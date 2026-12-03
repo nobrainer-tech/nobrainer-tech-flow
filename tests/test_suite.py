@@ -3045,9 +3045,12 @@ class SuiteTests(unittest.TestCase):
         )
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
-    @unittest.skipIf(
-        os.environ.get("NOBRAINER_ARCHIVE_ACCEPTANCE_CHILD") == "1",
-        "avoid recursively spawning the archive acceptance suite",
+    # It reruns the whole suite in a copy, so it doubles any run that includes it. CI runs
+    # it in its own job; set NOBRAINER_ARCHIVE_ACCEPTANCE=1 to run it locally.
+    @unittest.skipUnless(
+        os.environ.get("NOBRAINER_ARCHIVE_ACCEPTANCE") == "1"
+        and os.environ.get("NOBRAINER_ARCHIVE_ACCEPTANCE_CHILD") != "1",
+        "set NOBRAINER_ARCHIVE_ACCEPTANCE=1; never inside the archive copy itself",
     )
     def test_full_acceptance_suite_passes_without_git_metadata(self) -> None:
         skip_generated = shutil.ignore_patterns(".git", "__pycache__", "*.pyc")

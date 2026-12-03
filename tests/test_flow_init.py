@@ -186,6 +186,15 @@ class TidyTests(InitCase):
         self.assertLess(log.index("* **Tidy**"), log.index("## 2026-11-20"))
         self.assertEqual(page_before, (self.wiki / "pages" / "cadence.md").read_bytes())
 
+    @unittest.skipIf(os.name == "nt", "symlinks need extra rights on Windows")
+    def test_mechanical_mode_keeps_a_linked_index_linked(self) -> None:
+        shared = Path(self.tmp.name) / "shared-index.md"
+        (self.wiki / "index.md").replace(shared)
+        (self.wiki / "index.md").symlink_to(shared)
+        wiki_tidy.run(self.wiki, "mechanical")
+        self.assertTrue((self.wiki / "index.md").is_symlink())
+        self.assertIn("* [Cadence]", shared.read_text(encoding="utf-8"))
+
     def test_mechanical_mode_keeps_file_permissions(self) -> None:
         index = self.wiki / "index.md"
         os.chmod(index, 0o644)

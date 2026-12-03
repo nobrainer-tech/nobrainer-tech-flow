@@ -943,7 +943,7 @@ def main() -> int:
                 target
             ):
                 raise RuntimeError(f"copy readback mismatch for {target}")
-    except Exception as exc:
+    except (Exception, KeyboardInterrupt) as exc:
         rollback_errors: list[str] = []
         for target, fingerprint, manifest in reversed(created):
             try:
@@ -964,8 +964,8 @@ def main() -> int:
                 file=sys.stderr,
             )
         else:
-            print(f"ERROR: installation rolled back: {exc}", file=sys.stderr)
-        return 4
+            print(f"ERROR: installation rolled back: {str(exc) or type(exc).__name__}", file=sys.stderr)
+        return 130 if isinstance(exc, KeyboardInterrupt) else 4
 
     changed_backups: list[str] = []
     for _, claim, _, expected in migrated:

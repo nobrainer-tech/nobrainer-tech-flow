@@ -465,6 +465,59 @@ class GuidedOnboardingTests(unittest.TestCase):
             self.assertFalse((destination / "nobrainer-tech-flow").exists())
             self.assertEqual(edited, instruction.read_bytes())
 
+    def test_an_interrupted_apply_takes_back_its_links_and_block(self) -> None:
+        # A Ctrl-C before the record is saved used to leave links and a block that no
+        # record described: undo then found nothing, and a rerun adopted them as the
+        # user's own, so its undo left them in place.
+        stages = {
+            "after the third link": lambda command: "install_skills.py" in command[1]
+            and "--apply" in command
+            and command[command.index("--skill") + 1] == "nobrainer-build",
+            "after the instruction block": lambda command: "install_personalization.py" in command[1]
+            and "--apply" in command,
+            "while saving the record": None,
+        }
+        for stage, interrupt_after in stages.items():
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                destination = root / "skills"
+                home = root / "home"
+                instruction = home / ".codex" / "AGENTS.md"
+                instruction.parent.mkdir(parents=True)
+                original = b"Owner rules outside Flow.\n"
+                instruction.write_bytes(original)
+                real_run = GUIDED.run
+
+                def run_then_interrupt(command, hide=()):
+                    result = real_run(command, hide)
+                    if interrupt_after is not None and interrupt_after(command):
+                        raise KeyboardInterrupt
+                    return result
+
+                def interrupt_save(path, state):
+                    raise KeyboardInterrupt
+
+                arguments = [
+                    *self.common(destination, home), "--work-profile", "research", "--goal",
+                    "compare current evidence", "--tools", "Codex", "--existing-setup", "none",
+                    "--selection", "01,03,05", "--apply",
+                ]
+                patches = (
+                    mock.patch.object(GUIDED, "run", side_effect=run_then_interrupt),
+                    mock.patch.object(GUIDED, "save_state", side_effect=interrupt_save)
+                    if interrupt_after is None
+                    else contextlib.nullcontext(),
+                )
+                stderr = io.StringIO()
+                with patches[0], patches[1], contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr):
+                    code = GUIDED.main(arguments)
+
+                self.assertEqual(130, code, stderr.getvalue())
+                self.assertIn("interrupted", stderr.getvalue())
+                self.assertEqual(original, instruction.read_bytes())
+                self.assertEqual([], [path.name for path in destination.iterdir()] if destination.exists() else [])
+                self.assertFalse((home / ".nobrainer-flow-onboarding-codex.json").exists())
+
     def test_state_save_failure_restores_first_and_repeated_setup_preimages(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
