@@ -62,6 +62,10 @@ The third review: a failed attempt removed an earlier, valid `wiki_write` consen
 folder is now checked before anything is recorded, and if creation still fails the
 earlier consent is put back (`test_a_failed_new_wiki_keeps_the_earlier_consent`, failing
 first).
+The fourth review: a write failing halfway left a `WIKI.md` that a retry took for a whole
+wiki. The skeleton is now written in a staging folder beside the target, read back and
+renamed into place in one step; on failure only the staging folder is removed
+(`test_a_failed_write_leaves_no_half_wiki`, failing first).
 
 ## Results
 

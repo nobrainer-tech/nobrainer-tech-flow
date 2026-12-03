@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 
@@ -106,11 +108,22 @@ def create(root: Path) -> list[str]:
         return []
     check_target(root)
     files = skeleton()
-    for name, text in files.items():
-        path = root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    missing = [name for name, text in files.items() if (root / name).read_text(encoding="utf-8") != text]
-    if missing or not is_wiki(root):
-        raise ValueError(f"read-back failed for {', '.join(missing) or 'the wiki'}")
+    root.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f".{root.name}.flow-new-", dir=root.parent))  # one filesystem
+    mask = os.umask(0)
+    os.umask(mask)
+    os.chmod(staging, 0o777 & ~mask)  # a normal folder once renamed, not mkdtemp's private 0700
+    try:
+        for name, text in files.items():
+            path = staging / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        missing = [name for name, text in files.items() if (staging / name).read_text(encoding="utf-8") != text]
+        if missing or not is_wiki(staging):
+            raise ValueError(f"read-back failed for {', '.join(missing) or 'the wiki'}")
+        if root.exists():
+            root.rmdir()  # empty, as check_target confirmed
+        staging.rename(root)  # all of it appears at once, or nothing does
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)  # only the staging folder this call made
     return sorted(files)

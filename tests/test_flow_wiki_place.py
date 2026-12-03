@@ -110,6 +110,23 @@ class WikiLocationTests(InitCase):
         self.assertEqual(2, again.returncode)
         self.assertTrue(self.consent(self.home / "wiki"))
 
+    def test_a_failed_write_leaves_no_half_wiki(self) -> None:
+        import flow_wiki  # noqa: PLC0415
+
+        target = Path(self.tmp.name) / "half"
+        write_text = Path.write_text
+
+        def full_disk(path: Path, *args, **kwargs):
+            if path.name == "index.md":
+                raise OSError(28, "No space left on device")
+            return write_text(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "write_text", full_disk), self.assertRaises(OSError):
+            flow_wiki.create(target)
+        self.assertFalse(target.exists())
+        self.assertEqual([], [p.name for p in target.parent.iterdir() if p.name.startswith(".half")])
+        self.assertEqual(sorted(flow_wiki.skeleton()), flow_wiki.create(target))
+
     def test_an_existing_wiki_inside_the_repository_is_still_found(self) -> None:
         write(self.repo, {"WIKI.md": "# Rules\n"})
         path, exists = flow_init.target_wiki(self.repo, {}, None)
