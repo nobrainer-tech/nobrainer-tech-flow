@@ -23,6 +23,7 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Callable, Collection
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -41,7 +42,7 @@ def label_consent(cwd: Path) -> tuple[bool, str]:
         return False, "the repository could not be resolved"
     return consent_store.check(consent_store.project_identity(cwd), "issues", target=repo)
 
-SKIP = {"blocked", "needs-decision", "wontfix", "duplicate", "on-hold", "in-progress", "ready-to-merge"}
+SKIP = {"blocked", "needs-decision", "wontfix", "duplicate", "on-hold", "in-progress", "ready-to-merge", "needs-review"}
 PRIORITY_LABEL = re.compile(r"^(?:p([0-3])|priority\s*[:/ -]?\s*(critical|high|medium|low))$", re.I)
 WORDS = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 FILE_FIELD = re.compile(r"^(PRIORITY|STATUS|CREATED):\s*(\S.*)$", re.M)
@@ -77,11 +78,11 @@ def from_files(folder: Path) -> list[dict]:
     for path in sorted(folder.glob("*.md")) if folder.is_dir() else ():
         text = path.read_text(encoding="utf-8", errors="replace")
         fields = {key: value.strip() for key, value in FILE_FIELD.findall(text)}
-        status = fields.get("STATUS", "OPEN").lower()
+        status = fields.get("STATUS", "OPEN").lower().replace("_", "-")
         if status in ("complete", "done", "closed"):
             continue
         labels = [f"p{fields['PRIORITY'].lstrip('Pp')}"] if fields.get("PRIORITY") else []
-        if status.replace("_", "-") in SKIP or status in ("owner-decision-required", "in-review"):
+        if status in SKIP or status in ("owner-decision-required", "in-review"):
             labels.append("blocked")
         title = next((line.lstrip("# ").strip() for line in text.splitlines() if line.startswith("#")), path.stem)
         items.append({"id": path.stem, "title": title, "labels": labels,
@@ -117,7 +118,8 @@ def pick(items: list[dict], claims: dict, claim_hours: float, extra_skip: str | 
     return (ready[0] if ready else None), missing_dod
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, before_claim: Callable[[dict, bool], None] | None = None,
+         exclude: Collection[str] = ()) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cwd", type=Path, default=Path.cwd())
     sub = parser.add_subparsers(dest="command", required=True)
@@ -163,14 +165,19 @@ def main(argv: list[str] | None = None) -> int:
                 items = from_issues(args.cwd, raw)
             else:
                 items = from_files(state_dir(args.cwd) / "tasks")
-            chosen, missing = pick(items, claims, args.claim_hours, args.claim_label)
+            eligible = [item for item in items if item["id"] not in exclude]
+            chosen, missing = pick(eligible, claims, args.claim_hours, args.claim_label)
             for item in missing:
                 print(f"WRITE_DOD_FIRST: {item['id']} {item['title']}")
             if chosen is None:
                 print("QUEUE_EMPTY: nothing ready")
                 return 4
+            result = {"next": chosen["id"], "title": chosen["title"], "source": source,
+                      "priority": priority(chosen["labels"])}
             if not args.no_claim:
                 allowed, reason = label_consent(args.cwd) if args.claim_label and source == "issues" else (False, "")
+                if before_claim:
+                    before_claim(result, allowed)
                 if args.claim_label and source == "issues" and not allowed:
                     print(f"CLAIM_LABEL_SKIPPED: {reason}; claimed in this checkout only", file=sys.stderr)
                 elif args.claim_label and source == "issues":
@@ -182,8 +189,7 @@ def main(argv: list[str] | None = None) -> int:
                         return 2
                 claims[chosen["id"]] = time.time()
                 write_atomic(folder / "claims.json", json.dumps(claims) + "\n")
-            print(json.dumps({"next": chosen["id"], "title": chosen["title"], "source": source,
-                              "priority": priority(chosen["labels"])}))
+            print(json.dumps(result))
             return 0
     except (OSError, RuntimeError, ValueError, KeyError) as exc:
         print(f"QUEUE_ERROR: {exc}", file=sys.stderr)

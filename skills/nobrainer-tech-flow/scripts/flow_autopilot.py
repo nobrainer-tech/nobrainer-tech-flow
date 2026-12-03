@@ -24,7 +24,9 @@ finished, 2 when it could not run, 4 on an empty queue.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -40,6 +42,9 @@ import autopilot_github as hub  # noqa: E402
 import consent_store  # noqa: E402
 import flow_config  # noqa: E402
 import flow_launch  # noqa: E402
+import flow_queue  # noqa: E402
+import flow_targets  # noqa: E402
+from flow_lock import held  # noqa: E402
 import routine_run  # noqa: E402
 from autopilot_github import git  # noqa: E402
 
@@ -88,20 +93,42 @@ class Runner:
         else:
             print(f"NOTIFY: {message}", file=sys.stderr)
 
-    def pick(self, claim: bool) -> dict | None:
-        args = ["next"] + ([] if claim else ["--no-claim"])
+    def pick(self, claim: bool, seen: set[str] | None = None) -> dict | None:
+        args = ["--cwd", str(self.repo), "next"] + ([] if claim else ["--no-claim"])
         if claim and self.tracker == "issues" and self.allowed("issues"):
             args += ["--claim-label", "in-progress"]
-        done = script("flow_queue.py", self.repo, *args)
-        if done.returncode == 4:  # the queue's own "nothing ready"
+        output = io.StringIO()
+        excluded = (seen or set()) | {
+            item_id for item_id, entry in self.state["items"].items()
+            if entry["state"] in WAITING + ("CLAIM_RELEASE_PENDING",)
+            or (entry["state"] == "BLOCKED" and entry["rounds"] >= self.args.max_rounds)
+        }
+        with contextlib.redirect_stdout(output):
+            code = flow_queue.main(args, before_claim=self.checkpoint_claim, exclude=excluded)
+        lines = output.getvalue().splitlines()
+        for line in lines:
+            if line.startswith("WRITE_DOD_FIRST:"):
+                print(line)
+        if code == 4:  # the queue's own "nothing ready"
             return None
-        if done.returncode != 0:  # anything else is a failure, never an empty queue
-            raise RuntimeError(f"could not read the queue: {(done.stderr or done.stdout).strip()[-300:]}")
-        return json.loads(done.stdout.strip().splitlines()[-1])
+        if code != 0:
+            raise RuntimeError("could not read the queue; see the queue error above")
+        return json.loads(lines[-1])
 
-    def release(self, item_id: str) -> None:
-        labels = ["--claim-label", "in-progress"] if self.tracker == "issues" and self.allowed("issues") else []
-        script("flow_queue.py", self.repo, "release", item_id, *labels)
+    def checkpoint_claim(self, picked: dict, shared: bool) -> None:
+        entry = self.item(picked["next"])
+        entry.update(state="WORKING", title=picked["title"], source=picked["source"],
+                     pid=os.getpid(), shared_claim=shared)
+        self.save()
+
+    def release(self, item_id: str) -> bool:
+        shared = self.item(item_id).get("shared_claim", self.tracker == "issues" and self.allowed("issues"))
+        labels = ["--claim-label", "in-progress"] if shared else []
+        result = script("flow_queue.py", self.repo, "release", item_id, *labels)
+        if result.returncode or "CLAIM_LABEL_KEPT:" in result.stderr:
+            self.notify(item_id, result.stderr.strip()[:250] or "could not release the claim")
+            return False
+        return True
 
     def worktree(self, item_id: str) -> tuple[Path, str]:
         safe = re.sub(r"[^A-Za-z0-9._-]", "-", item_id)[:60]
@@ -135,7 +162,7 @@ class Runner:
         return hub.dod_verdict(path, source)
 
     def allowed(self, scope: str, base: str | None = None) -> bool:
-        target = self.destination.split("/", 1)[1] if self.destination else None
+        target = flow_targets.github_target(self.destination) if self.destination else None
         bound = (base or self.base) if scope in consent_store.BRANCH_SCOPES else None
         return consent_store.check(self.project, scope, target=target, base_branch=bound)[0]
 
@@ -150,15 +177,19 @@ class Runner:
                     else f"Task file `.nobrainer/tasks/{picked['next']}.md`")
             entry["pr"] = hub.open_pr(self.repo, entry["branch"], self.base, picked["title"],
                                       f"{link}\n\nOpened by Flow autopilot after {entry['rounds']} "
-                                      f"round(s); DoD {entry['dod']} on {entry['head'][:12]}. A person decides.")
+                                      f"round(s); DoD {entry['dod']} on {entry['head'][:12]}. A person decides.",
+                                      entry["head"])
+            self.save()
 
     def finish(self, picked: dict, entry: dict) -> None:
         """Open the PR; merge unattended only on PASS with consent and green checks."""
         item_id, branch = picked["next"], entry["branch"]
-        self.open_pr(picked, entry)
         if not entry.get("pr") and self.config["pr"]["open"] == "allowed" and self.allowed("open_pr"):
-            entry["state"] = "PR_FAILED"  # GitHub refused or failed: the next run tries again
-            return self.notify(item_id, f"could not open the PR for {branch}; the next run tries again")
+            entry["state"] = "PR_FAILED"  # resume here if the server reply is lost
+            self.save()
+            self.open_pr(picked, entry)
+            if not entry.get("pr"):
+                return self.notify(item_id, f"could not open the PR for {branch}; the next run tries again")
         entry["state"] = "READY_TO_MERGE" if entry["dod"] == "PASS" else "NEEDS_REVIEW"
         pr = hub.pr_state(self.repo, branch) if entry.get("pr") else {}
         if pr.get("state") == "MERGED":
@@ -249,38 +280,36 @@ class Runner:
                                                     or hub.alive(entry.get("agent_pid"), group=True)):
                 print(f"AUTOPILOT_BUSY: item {item_id} still has a running process")
                 return 0
+        reported = False
         for item_id, entry in self.state["items"].items():  # checks still running; cut-off runs
             if entry.get("state") in RECHECK:
                 self.finish({"next": item_id, "title": entry.get("title", ""), "source": entry.get("source")}, entry)
                 print(f"ITEM {item_id}: {entry['state']} (checks rechecked)")
-            elif entry.get("state") == "WORKING":  # both the runner and agent have stopped
-                self.release(item_id)
-                entry["state"] = "INTERRUPTED"
+                reported = True
+            elif entry.get("state") in ("WORKING", "CLAIM_RELEASE_PENDING"):
+                entry["state"] = "INTERRUPTED" if self.release(item_id) else "CLAIM_RELEASE_PENDING"
+            elif entry.get("state") == "NEEDS_DECISION":
+                print(f"ITEM {item_id}: still NEEDS_DECISION")
+                reported = True
         handled, seen = 0, set()
         while handled < self.args.max_items:
-            picked = self.pick(claim=True)
-            if picked is None or picked["next"] in seen:  # came round again: give the claim back, stop
-                if picked is not None:
-                    self.release(picked["next"])
+            picked = self.pick(claim=True, seen=seen)
+            if picked is None:
                 break
             seen.add(picked["next"])
-            entry = self.item(picked["next"])  # waiting, or blocked with no rounds left: no work, no slot used
-            if entry["state"] in WAITING or (entry["state"] == "BLOCKED" and entry["rounds"] >= self.args.max_rounds):
-                print(f"ITEM {picked['next']}: still {entry['state']}")
-                continue
             handled += 1
             try:
                 self.work(picked)
             except (OSError, RuntimeError) as exc:  # release the claim so a later run can retry
-                self.release(picked["next"])
-                self.item(picked["next"]).update(state="ERROR", error=str(exc)[:300])
+                state = "ERROR" if self.release(picked["next"]) else "CLAIM_RELEASE_PENDING"
+                self.item(picked["next"]).update(state=state, error=str(exc)[:300])
                 self.notify(picked["next"], f"could not run: {exc}")
             self.save()
             entry = self.item(picked["next"])
             reason = f" {entry.get('error', '')}" if entry["state"] == "ERROR" else ""
             print(f"ITEM {picked['next']}: {entry['state']} (rounds {entry['rounds']}, DoD {entry.get('dod', '-')}){reason}")
         self.save()
-        if not handled and not seen:
+        if not handled and not reported:
             print("QUEUE_EMPTY: nothing ready")
             return 4
         return 0
@@ -308,23 +337,29 @@ def main(argv: list[str] | None = None) -> int:
         print(path.read_text(encoding="utf-8") if path.exists() else "NO_AUTOPILOT_STATE")
         return 0
     try:
-        runner = Runner(repo, args)
-        if runner.tracker == "issues" and not runner.destination:
-            raise RuntimeError("could not resolve a GitHub repository from origin")
-        previous = os.environ.get("GH_REPO")
-        if runner.destination:
-            # Bind every gh subprocess, including queue and DoD checks, to the consent target.
-            os.environ["GH_REPO"] = runner.destination
-        try:
-            return runner.run()
-        finally:
-            if previous is None:
-                os.environ.pop("GH_REPO", None)
-            else:
-                os.environ["GH_REPO"] = previous
+        lock = held(flow_config.state_dir(repo) / "autopilot" / "lock", what="the autopilot lock")
+        with lock if args.execute else contextlib.nullcontext():
+            return run_locked(repo, args)
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"AUTOPILOT_ERROR: {exc}", file=sys.stderr)
         return 2
+
+
+def run_locked(repo: Path, args: argparse.Namespace) -> int:
+    runner = Runner(repo, args)
+    if runner.tracker == "issues" and not runner.destination:
+        raise RuntimeError("could not resolve a GitHub repository from origin")
+    previous = os.environ.get("GH_REPO")
+    if runner.destination:
+        # Bind every gh subprocess, including queue and DoD checks, to the consent target.
+        os.environ["GH_REPO"] = runner.destination
+    try:
+        return runner.run()
+    finally:
+        if previous is None:
+            os.environ.pop("GH_REPO", None)
+        else:
+            os.environ["GH_REPO"] = previous
 
 
 if __name__ == "__main__":

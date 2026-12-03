@@ -12,7 +12,7 @@ Here "the user" owns the task; references call that person the owner and the mai
 
 ## Working method: can-do
 
-Load `can-do` too when installed. Precedence: the user's and the host's instructions; then can-do for working behaviour; then this skill for procedure (stages, gates, tracker, evidence, handoff).
+When a `can-do` skill is installed, load it before your first action, together with this skill. Precedence: the user's and the host's instructions; then can-do for working behaviour; then this skill for procedure (stages, gates, tracker, evidence, handoff).
 Where both say the same, can-do's wording wins; without can-do, this skill's contracts are the minimum. Never load two copies.
 
 Read a reference only when its condition holds:

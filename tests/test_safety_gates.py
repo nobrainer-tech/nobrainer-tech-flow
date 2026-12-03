@@ -135,6 +135,18 @@ class MergeBaseTests(GateCase):  # finding 4
             self.assertIsNone(flow_gates.consent_gate("gh -R owner/repo pr merge 5 --squash", str(self.repo)))
 
 
+    def test_github_target_follows_environment_and_checkout_selection(self) -> None:
+        cwd = str(self.repo)
+        command = "gh issue create"
+        with mock.patch.dict(os.environ, {"GH_REPO": "github.com/team/tools", "GH_HOST": "github.com"}):
+            self.assertEqual("team/tools", flow_gates.repo_of(command, cwd))
+            self.assertEqual("team/other", flow_gates.repo_of(f"{command} -R team/other", cwd))
+        with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(
+                flow_gates, "_run", return_value="https://github.company.example/team/tools") as resolve:
+            self.assertEqual("github.company.example/team/tools", flow_gates.repo_of(command, cwd))
+            resolve.assert_called_once_with(cwd, "gh", "repo", "view", "--json", "url", "--jq", ".url")
+
+
 class PushDestinationTests(GateCase):  # finding 5
     def test_a_branch_whose_upstream_is_main_needs_push_base(self) -> None:
         self.v2()
@@ -214,6 +226,8 @@ class QueueLabelConsentTests(GateCase):  # finding 9
         real = subprocess.run
 
         def spy(argv, **kwargs):
+            if argv[:3] == ["gh", "repo", "view"]:
+                return subprocess.CompletedProcess(argv, 0, "https://github.com/owner/repo", "")
             if argv[0] == "gh":
                 calls.append(argv)
                 return subprocess.CompletedProcess(argv, 0, "", "")
@@ -225,7 +239,7 @@ class QueueLabelConsentTests(GateCase):  # finding 9
             self.assertEqual(0, flow_queue.main(args))
             self.assertEqual(0, flow_queue.main(["--cwd", str(self.repo), "release", "9", "--claim-label", "x"]))
         self.assertEqual([], calls)
-        self.grant("issues", flow_gates.repo_of("gh issue edit", str(self.repo)))
+        self.grant("issues", "owner/repo")
         with mock.patch.object(flow_queue.subprocess, "run", side_effect=spy):
             self.assertEqual(0, flow_queue.main(args))
         self.assertIn(["gh", "issue", "edit", "9", "--add-label", "in-progress"], calls)

@@ -31,7 +31,7 @@ class CanDoWiringTests(unittest.TestCase):
         text = normalized("skills/nobrainer-tech-flow/SKILL.md")
         section = text[text.index("## Working method: can-do") : text.index("Read a reference only")]
         # Soft wording: Flow must keep working when can-do is absent.
-        self.assertIn("Load `can-do` too when installed", section)
+        self.assertIn("When a `can-do` skill is installed, load it before your first action", section)
         user = section.index("the user's and the host's instructions")
         can_do = section.index("then can-do for working behaviour")
         flow = section.index("then this skill for procedure")
