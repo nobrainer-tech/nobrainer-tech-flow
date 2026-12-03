@@ -53,11 +53,12 @@ def alive(pid: int | None, *, group: bool = False) -> bool:
 
 
 def origin_repo(repo: Path) -> str | None:
-    """The repository the origin remote names (host/owner/name, lower case), as Git and gh use it."""
+    """The owner/name named by origin, in the same form as the issue consent gate."""
     url = git(repo, "remote", "get-url", "origin").stdout.strip().removesuffix(".git")
     for prefix in ("https://", "http://", "ssh://", "git@"):
         url = url.removeprefix(prefix)
-    return url.replace(":", "/", 1).split("@")[-1].lower() or None
+    parts = url.replace(":", "/", 1).split("@")[-1].rsplit("/", 2)
+    return "/".join(parts[-2:]).lower() if len(parts) >= 2 else None
 
 
 def prepare_worktree(repo: Path, base: str, path: Path, branch: str) -> None:

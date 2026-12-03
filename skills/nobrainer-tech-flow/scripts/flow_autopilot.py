@@ -65,7 +65,7 @@ class Runner:
         self.base = args.base or self.config["project"]["base_branch"] or "main"
         self.tracker = self.config["tracker"]["mode"]
         self.project = consent_store.project_identity(repo)
-        self.destination = hub.origin_repo(repo) or self.project  # where gh and git push actually write
+        self.destination = hub.origin_repo(repo)
         self.state_path = flow_config.state_dir(repo) / "autopilot" / "state.json"
         self.state = json.loads(self.state_path.read_text(encoding="utf-8")) if self.state_path.exists() else {
             "items": {}, "notifications": []}
@@ -135,9 +135,8 @@ class Runner:
         return hub.dod_verdict(path, source)
 
     def allowed(self, scope: str, base: str | None = None) -> bool:
-        repo = self.destination.split("github.com/", 1)[-1]  # not project.id: it may name another repository
         bound = (base or self.base) if scope in consent_store.BRANCH_SCOPES else None
-        return consent_store.check(self.project, scope, target=repo, base_branch=bound)[0]
+        return consent_store.check(self.project, scope, target=self.destination, base_branch=bound)[0]
 
     def mark(self, picked: dict, state: str) -> None:  # a label (issues consent) or the task file STATUS
         hub.mark(self.repo, flow_config.state_dir(self.repo) / "tasks", picked, state,

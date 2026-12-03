@@ -85,7 +85,8 @@ class AutopilotCase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(os.path.realpath(self.tmp.name))
-        self.origin = root / "origin.git"
+        self.origin = root / "example" / "demo.git"
+        self.origin.parent.mkdir()
         git(root, "init", "-q", "--bare", "-b", "main", str(self.origin))
         self.repo = root / "repo"
         git(root, "init", "-q", "-b", "main", str(self.repo))
@@ -126,7 +127,7 @@ class AutopilotCase(unittest.TestCase):
         old = os.environ.get("NOBRAINER_CONSENT_DIR")
         os.environ["NOBRAINER_CONSENT_DIR"] = self.env["NOBRAINER_CONSENT_DIR"]
         try:
-            consent_store.grant(project, scope, decision, project, base, "user-message", "yes, do that", "user")
+            consent_store.grant(project, scope, decision, "example/demo", base, "user-message", "yes, do that", "user")
         finally:
             os.environ.pop("NOBRAINER_CONSENT_DIR") if old is None else os.environ.update(NOBRAINER_CONSENT_DIR=old)
 
