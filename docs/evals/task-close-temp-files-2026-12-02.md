@@ -39,9 +39,14 @@ a checkout nested inside a registered folder was deleted with its uncommitted fi
 a link in the folders above a registered path, retargeted before close, redirected the
 delete to another folder. Both are kept now.
 
+The second review found two more, again failing first: a registered folder inside
+another checkout lost a file that became tracked and was edited after registration, and
+a clone whose only new commit sat on a detached HEAD was deleted. Close now checks the
+checkout a path lies in for tracked files, and counts commits reachable from HEAD.
+
 ## Results
 
-TASK_CLOSE_RESULT: PASS (deterministic, 6 tests)
+TASK_CLOSE_RESULT: PASS (deterministic, 8 tests)
 
 Not checked here: a real agent session that registers its temporary paths and closes
 its task through this helper.

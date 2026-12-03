@@ -127,6 +127,32 @@ class TaskCloseTests(unittest.TestCase):
         self.assertTrue((second / "output" / "file.txt").exists())
         self.assertFalse((first / "output").exists())
 
+    def test_a_folder_inside_another_checkout_keeps_its_tracked_files(self) -> None:
+        external = self.root / "external"
+        git(self.root, "init", "-q", str(external))
+        (external / "output").mkdir()
+        task_id = flow_tasks.new(self.repo, "External", "P2", [], [str(external / "output")])
+        (external / "output" / "draft.txt").write_text("v1", encoding="utf-8")
+        git(external, "add", "output/draft.txt")
+        git(external, "commit", "-q", "-m", "draft")  # tracked after registration
+        (external / "output" / "draft.txt").write_text("v2 unsaved", encoding="utf-8")
+        done = self.run_tasks("close", task_id)
+        self.assertIn("KEEP: " + str(external / "output"), done.stdout)
+        self.assertTrue((external / "output" / "draft.txt").exists())
+
+    def test_a_commit_on_a_detached_head_keeps_the_clone(self) -> None:
+        origin = self.root / "origin.git"
+        git(self.root, "init", "-q", "--bare", str(origin))
+        git(self.repo, "push", "-q", str(origin), "HEAD:refs/heads/main")
+        clone = self.root / "clone"
+        git(self.root, "clone", "-q", str(origin), str(clone))
+        task_id = flow_tasks.new(self.repo, "Detached", "P2", [], [str(clone)])
+        git(clone, "checkout", "-q", "--detach")
+        git(clone, "commit", "-q", "--allow-empty", "-m", "only copy")
+        done = self.run_tasks("close", task_id)
+        self.assertIn("KEEP: " + str(clone), done.stdout)
+        self.assertTrue(clone.exists())
+
     def test_unknown_task_and_bad_ids_change_nothing(self) -> None:
         self.assertEqual(4, self.run_tasks("close", "missing").returncode)
         self.assertEqual(2, self.run_tasks("close", "../escape").returncode)

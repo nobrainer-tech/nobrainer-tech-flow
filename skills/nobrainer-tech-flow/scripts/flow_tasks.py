@@ -73,11 +73,14 @@ def protected_reason(path: Path, cwd: Path) -> str | None:
         return "Git metadata"
     if not target.exists() and not target.is_symlink():
         return None
-    if repo in real.parents:
-        listed = subprocess.run(["git", "-C", str(repo), "ls-files", "--", str(real.relative_to(repo))],
+    folder = real if target.is_dir() and not target.is_symlink() else real.parent
+    owner = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"], capture_output=True,
+                           text=True, check=False).stdout.strip()  # the checkout it lies in, if any
+    if owner and Path(owner).resolve() != real:
+        listed = subprocess.run(["git", "-C", owner, "ls-files", "--", str(real.relative_to(Path(owner).resolve()))],
                                 capture_output=True, text=True, check=False)
         if listed.stdout.strip():
-            return "it holds files tracked by Git"
+            return f"it holds files tracked by Git in {owner}"
     if target.is_dir() and not target.is_symlink():
         for folder, names, _ in os.walk(target):  # links are not followed
             if ".git" in names or os.path.lexists(os.path.join(folder, ".git")):
@@ -95,7 +98,7 @@ def unsaved_work(checkout: Path) -> str | None:
     status = git("status", "--porcelain")
     if status.returncode != 0 or status.stdout.strip():
         return "a Git checkout with uncommitted work"
-    if git("remote").stdout.strip() and git("log", "--branches", "--not", "--remotes", "--oneline").stdout.strip():
+    if git("remote").stdout.strip() and git("log", "HEAD", "--branches", "--not", "--remotes", "--oneline").stdout.strip():
         return "a Git checkout with commits no remote has"
     return None
 
