@@ -171,6 +171,35 @@ class FourthReviewTests(ThirdReviewTests):
         self.assertIn("queue", done.stderr)
 
 
+class FifthReviewTests(FourthReviewTests):
+    test_similar_task_keys_get_their_own_branches = None
+    test_a_merged_task_file_is_marked_done = None
+    test_a_broken_queue_is_not_an_empty_queue = None
+
+    def test_consent_is_checked_for_the_repository_actually_written(self) -> None:
+        flow_config.set_values(flow_config.config_path(self.repo), ['project.id="github.com/someone/else"',
+                                                                    "pr.auto_merge=true"])
+        import os  # noqa: PLC0415
+
+        os.environ["NOBRAINER_CONSENT_DIR"] = self.env["NOBRAINER_CONSENT_DIR"]
+        self.addCleanup(os.environ.pop, "NOBRAINER_CONSENT_DIR", None)
+        for scope, branch in (("open_pr", None), ("auto_merge", "main")):  # for the configured id's repository
+            base.consent_store.grant("github.com/someone/else", scope, "allow", "someone/else", branch,
+                                     "user-message", "yes, do that", "user")
+        self.autopilot("--execute", plan={"5": "commit"})
+        gh = [c["gh"] for c in self.calls() if "gh" in c]
+        self.assertFalse(any(c[:2] in (["pr", "create"], ["pr", "merge"]) for c in gh))
+
+    def test_waiting_items_do_not_use_up_the_run(self) -> None:
+        issues = json.loads(self.env["FAKE_ISSUES"]) + [
+            {"number": 6, "title": "Second", "labels": [{"name": "P2"}], "createdAt": "2026-12-01", "body": base.DOD}]
+        self.env["FAKE_ISSUES"] = json.dumps(issues)
+        self.autopilot("--execute", "--max-items", "1", plan={"5": "decide", "6": "commit"})
+        (self.repo / ".nobrainer" / "queue" / "claims.json").unlink()  # the 12-hour claim ran out
+        again = self.autopilot("--execute", "--max-items", "1", plan={"5": "decide", "6": "commit"})
+        self.assertIn("ITEM 6: READY_TO_MERGE", again.stdout)
+
+
 if __name__ == "__main__":
     import unittest
 

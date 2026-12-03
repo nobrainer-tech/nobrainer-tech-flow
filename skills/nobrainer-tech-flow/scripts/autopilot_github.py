@@ -34,6 +34,14 @@ def git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False)
 
 
+def origin_repo(repo: Path) -> str | None:
+    """The repository the origin remote names (host/owner/name, lower case), as Git and gh use it."""
+    url = git(repo, "remote", "get-url", "origin").stdout.strip().removesuffix(".git")
+    for prefix in ("https://", "http://", "ssh://", "git@"):
+        url = url.removeprefix(prefix)
+    return url.replace(":", "/", 1).split("@")[-1].lower() or None
+
+
 def prepare_worktree(repo: Path, base: str, path: Path, branch: str) -> None:
     """A fresh worktree on BRANCH from the just-fetched origin/BASE, or the item's own one."""
     if path.exists():

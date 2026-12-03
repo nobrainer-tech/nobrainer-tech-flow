@@ -83,9 +83,17 @@ changed by the cleanup gets a short hash suffix, a merged task file is marked `D
 and only the queue's own empty answer counts as empty; anything else stops the run
 with exit 2 and the reason.
 
+
+The fifth review found two more, again failing first: consents were checked for
+`project.id`, which may name another repository than the one `origin` points to (where
+`gh` and `git push` write); and an item waiting for a person used up a `--max-items`
+slot each run once its claim ran out. Consents are now checked for the origin
+repository, and waiting items are skipped without using a slot (a claim picked twice in
+one run is given back).
+
 ## Results
 
-AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 19 tests, fake CLI and gh)
+AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 21 tests, fake CLI and gh)
 DOD_INFORMS_RESULT: PASS (no hook path denies or blocks on a DoD or a proof line; the unattended merge still needs PASS)
 
 Not checked here: a live run over a sandbox repository's issue queue with a real

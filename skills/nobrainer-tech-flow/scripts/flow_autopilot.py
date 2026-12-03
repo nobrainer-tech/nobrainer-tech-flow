@@ -70,6 +70,7 @@ class Runner:
         self.base = args.base or self.config["project"]["base_branch"] or "main"
         self.tracker = self.config["tracker"]["mode"]
         self.project = consent_store.project_identity(repo)
+        self.destination = hub.origin_repo(repo) or self.project  # where gh and git push actually write
         self.state_path = flow_config.state_dir(repo) / "autopilot" / "state.json"
         self.state = json.loads(self.state_path.read_text(encoding="utf-8")) if self.state_path.exists() else {
             "items": {}, "notifications": []}
@@ -104,6 +105,10 @@ class Runner:
             raise RuntimeError(f"could not read the queue: {(done.stderr or done.stdout).strip()[-300:]}")
         return json.loads(done.stdout.strip().splitlines()[-1])
 
+    def release(self, item_id: str) -> None:
+        labels = ["--claim-label", "in-progress"] if self.tracker == "issues" and self.allowed("issues") else []
+        script("flow_queue.py", self.repo, "release", item_id, *labels)
+
     def worktree(self, item_id: str) -> tuple[Path, str]:
         safe = re.sub(r"[^A-Za-z0-9._-]", "-", item_id)[:60]
         if safe != item_id:  # changed by the cleanup: a suffix keeps distinct keys apart
@@ -133,7 +138,7 @@ class Runner:
         return hub.dod_verdict(path, source)
 
     def allowed(self, scope: str, base: str | None = None) -> bool:
-        repo = self.project.split("github.com/", 1)[-1]
+        repo = self.destination.split("github.com/", 1)[-1]  # not project.id: it may name another repository
         bound = (base or self.base) if scope in consent_store.BRANCH_SCOPES else None
         return consent_store.check(self.project, scope, target=repo, base_branch=bound)[0]
 
@@ -162,9 +167,8 @@ class Runner:
         if pr.get("state") == "MERGED":
             entry["state"] = "MERGED"
             return self.mark(picked, "MERGED")  # a task file becomes DONE; an issue closes by its PR
-        # the consent must cover the PR's own base, read from GitHub, not this run's --base
         if (entry["dod"] == "PASS" and self.config["pr"]["auto_merge"] and pr.get("state") == "OPEN"
-                and self.allowed("auto_merge", pr.get("baseRefName"))):
+                and self.allowed("auto_merge", pr.get("baseRefName"))):  # the PR's own base, not --base
             checks = hub.checks(self.repo, branch, self.args.checks_wait_minutes)
             if checks == "PENDING":
                 entry["state"] = "CHECKS_PENDING"  # the next run checks again
@@ -233,27 +237,29 @@ class Runner:
             if entry.get("state") in RECHECK:
                 self.finish({"next": item_id, "title": entry.get("title", ""), "source": entry.get("source")}, entry)
                 print(f"ITEM {item_id}: {entry['state']} (checks rechecked)")
-        handled = 0
+        handled, seen = 0, set()
         while handled < self.args.max_items:
             picked = self.pick(claim=True)
-            if picked is None:
+            if picked is None or picked["next"] in seen:  # came round again: give the claim back, stop
+                if picked is not None:
+                    self.release(picked["next"])
                 break
-            handled += 1
-            if self.item(picked["next"])["state"] in WAITING:  # waits for a person; never redone
+            seen.add(picked["next"])
+            if self.item(picked["next"])["state"] in WAITING:  # waits for a person: no work, no slot used
                 print(f"ITEM {picked['next']}: still {self.item(picked['next'])['state']}")
                 continue
+            handled += 1
             try:
                 self.work(picked)
             except (OSError, RuntimeError) as exc:  # release the claim so a later run can retry
-                labels = ["--claim-label", "in-progress"] if self.tracker == "issues" and self.allowed("issues") else []
-                script("flow_queue.py", self.repo, "release", picked["next"], *labels)
+                self.release(picked["next"])
                 self.item(picked["next"]).update(state="ERROR", error=str(exc)[:300])
                 self.notify(picked["next"], f"could not run: {exc}")
             self.save()
             entry = self.item(picked["next"])
             print(f"ITEM {picked['next']}: {entry['state']} (rounds {entry['rounds']}, DoD {entry.get('dod', '-')})")
         self.save()
-        if not handled:
+        if not handled and not seen:
             print("QUEUE_EMPTY: nothing ready")
             return 4
         return 0
