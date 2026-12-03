@@ -54,6 +54,10 @@ checked the other answers, so a rejected setup (priorities without the issues tr
 left both behind. Now the whole configuration is checked first (`flow_config.set_values`
 with `write=False`); test `test_invalid_answers_create_no_wiki_and_record_no_consent`
 failed before and passes now.
+The second review: words too short for a consent record were rejected only after the wiki
+was created. The consent is now recorded first (that checks the words) and removed again
+if the wiki cannot be created; test `test_words_too_short_for_consent_create_no_wiki`
+failed before and passes now, and a retry with proper words records the consent.
 
 ## Results
 

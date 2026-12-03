@@ -92,6 +92,14 @@ class WikiLocationTests(InitCase):
         self.assertFalse(self.consent(target))
         self.assertFalse(flow_config.config_path(self.repo).exists())
 
+    def test_words_too_short_for_consent_create_no_wiki(self) -> None:
+        done = self.init("apply", "--defaults", "--create-wiki", "--evidence-text", "y", "--yes")
+        self.assertEqual(2, done.returncode)
+        self.assertFalse((self.home / "wiki").exists())
+        again = self.init("apply", "--defaults", "--create-wiki", "--evidence-text", "yes, create it", "--yes")
+        self.assertEqual(0, again.returncode, again.stderr)
+        self.assertTrue(self.consent(self.home / "wiki"))
+
     def test_an_existing_wiki_inside_the_repository_is_still_found(self) -> None:
         write(self.repo, {"WIKI.md": "# Rules\n"})
         path, exists = flow_init.target_wiki(self.repo, {}, None)

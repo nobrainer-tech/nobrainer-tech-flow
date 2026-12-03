@@ -156,14 +156,18 @@ def target_wiki(cwd: Path, answers: dict, explicit: str | None) -> tuple[str | N
 
 
 def create_wiki(cwd: Path, path: str, source: str, words: str, answers: dict) -> None:
-    """Check the whole setup first, then create the skeleton and record the user's answer
-    as the wiki_write consent for it: a rejected setup leaves no wiki and no consent."""
+    """Check the whole setup, record the user's answer as the wiki_write consent (which
+    checks the words), then create the skeleton: a rejected step leaves neither behind."""
     import consent_store  # noqa: PLC0415
 
     flow_config.set_values(flow_config.config_path(cwd), answers_to_assignments(answers, path), write=False)
-    created = flow_wiki.create(Path(path))
-    consent_store.grant(consent_store.project_identity(cwd), "wiki_write", "allow", str(Path(path).resolve()),
-                        None, source, words, "user")
+    project = consent_store.project_identity(cwd)
+    consent_store.grant(project, "wiki_write", "allow", str(Path(path).resolve()), None, source, words, "user")
+    try:
+        created = flow_wiki.create(Path(path))
+    except (OSError, ValueError):
+        consent_store.revoke(project, "wiki_write")
+        raise
     print(f"WIKI_CREATED: {path} ({', '.join(created) or 'already a wiki'}); wiki_write recorded for it")
 
 
