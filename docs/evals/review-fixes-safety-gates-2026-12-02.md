@@ -68,6 +68,10 @@ current branch (as with `-u`), so a bare `git push` on the protected base now ne
 `push_base`. And `-u<mode>` in a commit bundle (`-uall`) is an attached value, so its `a`
 no longer reads as `-a`.
 
+The eighth review found quotes nested in a parameter expansion (`"${x:-"don't"}"`), which
+start a new quoting context. Parameter and arithmetic expansions (`${`, `$((`) joined the
+`UNMODELLED` list, so they also get the plain split (test failing first).
+
 ## Results
 
 SAFETY_GATES_RESULT: PASS (16 new tests, the last extended failed before and pass after; `tests/test_flow_tools.py` unchanged in intent, label tests now mock the consent)
