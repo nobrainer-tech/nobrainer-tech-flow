@@ -192,6 +192,15 @@ skills (`CLIENT_LOADED`; routing unverified). An old `nobrainer-tech-skills-dev`
 install stays enabled next to the new one until it is removed; see the
 [migration guide](MIGRATION_TO_FLOW.md#existing-installation-identities).
 
+OpenCode `2.2.5` (macOS, 2026-12-02, isolated `XDG_*` folders, no model request):
+`opencode debug config` read a project `opencode.json` that names this checkout's
+`.opencode/plugins/nobrainer-tech-skills.js`, but the local server's `/api/plugin` and
+`/api/skill` listed no plugin and none of Flow's skills, also with the plugin linked
+into the project's `.opencode/plugins/` and with an explicit `skills.paths`. OpenCode
+2.x did not load the adapter this way, so OpenCode stays `REPOSITORY_CHECKED`; the
+adapter needs a check against the OpenCode 2 plugin and skill format. The `pi` CLI is
+not installed on that machine, so Pi keeps its `0.87.1` loader readback.
+
 The other rows above keep their earlier level: no readback of OpenCode, Cursor,
 Gemini CLI, Kimi Code or Copilot CLI was made for this source. The Windows job
 runs the validators and the modules listed in [Testing](TESTING.md), not the

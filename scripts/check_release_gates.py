@@ -12,6 +12,9 @@ Gates (each prints `GATE <name>: PASS|FAIL|NOT_RUN`):
   the deterministic test modules that cover v1 -> v2 migration and idempotence, consent
   denial, the scripts on good and broken samples, the tidy lock and queue claims, and a
   clean-home install of the pinned companion.
+- `versions`, `packages` (`check_tool_packages.py`): every plugin, extension and package
+  version equals the release version, and every file a tool needs is in the npm
+  package, the plugin ZIP or the tracked tree, as Flow claims for that tool.
 - `clean-client-behaviour`: a clean client session loads can-do and Flow and follows
   them. A model run cannot be automated here: pass `--behaviour-evidence FILE` holding
   the line `CLEAN_CLIENT_BEHAVIOUR: PASS`, or the gate is NOT_RUN.
@@ -29,6 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import check_tool_packages  # noqa: E402
 import sync_companions  # noqa: E402
 
 TEST_GATES = {
@@ -107,6 +111,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base-ref", help="baseline for the additions check (default: the latest v* release tag)")
     parser.add_argument("--behaviour-evidence", type=Path)
+    parser.add_argument("--version", help="release version for the versions gate (default: v* tag on HEAD, "
+                        "else package.json)")
     parser.add_argument("--release", action="store_true", help="NOT_RUN gates also fail")
     parser.add_argument("--skip-tests", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -116,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
     results.append(("companion-additions", *companion_additions(args.base_ref or previous_release())))
     for name, modules in TEST_GATES.items():
         results.append((name, *(("NOT_RUN", "skipped") if args.skip_tests else test_gate(modules))))
+    results.append(("versions", *check_tool_packages.check_versions(args.version)))
+    results.append(("packages", *check_tool_packages.check_packages()))
     results.append(("clean-client-behaviour", *behaviour(args.behaviour_evidence)))
     failed = False
     for name, status, detail in results:
