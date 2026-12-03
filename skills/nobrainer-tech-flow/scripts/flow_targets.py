@@ -33,6 +33,10 @@ def run(cwd: str | None, *args: str, timeout: float = 5) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
+# Shell forms the scanner does not model exactly: ANSI-C and locale quotes, any here-document
+# (delimiters take many forms), `case` patterns and backslash escapes. For these the gates
+# also split the command plainly on every separator, so a misread can only ask for more consent.
+UNMODELLED = re.compile(r"\$['\"]|<<|\bcase\b|\\")
 HEREDOC = re.compile(r"<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 
 
@@ -142,12 +146,12 @@ def _scan(text: str, index: int, nested: bool) -> tuple[list[str], list[str], in
 def segments(command: str) -> list[str]:
     """Simple commands, split on unquoted `;`, `&`, `|` and newlines, the way the shell
     reads them (`_scan`). When the text is not well formed (an open quote, substitution
-    or here-document) or uses a form the scanner does not model (`case` patterns, escaped
-    whitespace), a plain split on every separator is added: the gates fail closed."""
+    or here-document) or uses a form the scanner does not model (`UNMODELLED`), a plain
+    split on every separator is added: the gates fail closed."""
     text = command.replace("\\\n", " ")
     parts, inner, _, ok = _scan(text, 0, False)
     found = [part.strip() for part in parts if part.strip()] + inner
-    if not ok or re.search(r"\bcase\b|\\\s", text):  # forms this scanner does not model: fail closed
+    if not ok or UNMODELLED.search(text):  # forms this scanner does not model: fail closed
         found += [part.strip() for part in re.split(r"[;&|\n]", text) if part.strip()]
     return found
 
