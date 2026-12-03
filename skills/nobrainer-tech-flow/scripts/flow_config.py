@@ -36,13 +36,17 @@ DEFAULT = {
              "tidy": {"mode": "audit", "interval_hours": 48}},
     "tracker": {"mode": "files", "priorities": False},
     "pr": {"open": "ask", "auto_merge": False},
-    "context": {"compact_after_task_tokens": None, "safety_window_tokens": None},
+    # Flow's context policy: a 400k window by default, up to 600k for a large task set by the
+    # launcher before the run, and compaction at a task boundary once above about 200k.
+    "context": {"compact_after_task_tokens": 200_000, "safety_window_tokens": 400_000,
+                "large_task_window_tokens": 600_000},
     "workers": {"series": "reuse", "max_parallel": 1},
     # null until the user answers the optional-decisions question once (ask-once).
     "decisions": None,
     # Always empty here: consent records live in the user's store, never in the repo.
     "consents": {},
 }
+CONTEXT_KEYS = ("compact_after_task_tokens", "safety_window_tokens", "large_task_window_tokens")
 SCOPES = ("issues", "priorities", "open_pr", "auto_merge", "wiki_write", "wiki_schedule",
           "push_base", "delete")
 
@@ -188,8 +192,12 @@ def validate(value) -> dict:
     context = value["context"]
     if not all(_tokens(context[k]) for k in context):
         errors.append("context values must be null (host policy) or integers from 100000 to 1000000")
-    elif None not in context.values() and context["compact_after_task_tokens"] >= context["safety_window_tokens"]:
-        errors.append("context.compact_after_task_tokens must be below context.safety_window_tokens")
+    else:
+        compact, window, large = (context[k] for k in CONTEXT_KEYS)
+        if None not in (compact, window) and compact >= window:
+            errors.append("context.compact_after_task_tokens must be below context.safety_window_tokens")
+        if None not in (window, large) and large < window:
+            errors.append("context.large_task_window_tokens must not be below context.safety_window_tokens")
     workers = value["workers"]["max_parallel"]
     if type(workers) is not int or not 1 <= workers <= 16:
         errors.append("workers.max_parallel must be an integer from 1 to 16")
@@ -248,6 +256,9 @@ def load(path: Path) -> tuple[str, dict | None]:
             return "V1", decision_config.validate(raw)
         except (ValueError, TypeError):
             return "INVALID", None
+    if isinstance(raw, dict) and isinstance(raw.get("context"), dict):
+        # Early v2 files predate the large-task window: read them as the host policy (null).
+        raw["context"].setdefault("large_task_window_tokens", None)
     try:
         return "V2", validate(raw)
     except ConfigError:

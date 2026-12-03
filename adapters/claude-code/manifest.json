@@ -8,7 +8,7 @@
     "opt-in guards: pre-tool (commit guard, consent gate), pre-edit, stop, session (re-inject after compaction), wiki-tidy (scripts/install_guards.py)"
   ],
   "scheduler": "desktop scheduled task or cloud routine for review routines; the 48-hour wiki tidy runs from the startup hook",
-  "compaction": "autoCompactWindow setting, --autocompact at launch, CLAUDE_CODE_AUTO_COMPACT_WINDOW; /autocompact is a user command",
+  "compaction": "CLAUDE_CODE_AUTO_COMPACT_WINDOW or --autocompact at launch (flow_launch.py); the autoCompactWindow setting and /autocompact stay the user's",
   "background": "Bash run_in_background, claude --bg, Monitor",
   "notes": "See README.md in this folder. Model and effort guidance is a dated snapshot."
 }

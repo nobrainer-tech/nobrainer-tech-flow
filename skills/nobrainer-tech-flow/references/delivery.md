@@ -300,8 +300,10 @@ packets along file or feature boundaries, never mid-change.
 
 **Compaction at a task boundary.** After a task closes (tracker updated, evidence
 recorded, no write in flight), compact with a focus line, or start fresh from the
-tracker when the next task is unrelated. Do not compact mid-edit. The context window
-itself is the host's or the launcher's setting; the agent never changes it mid-run.
+tracker when the next task is unrelated. Do not compact mid-edit. Flow compacts at a
+boundary once the context is above `context.compact_after_task_tokens` (200k by
+default). The window itself is a launch setting (`flow_launch.py`, [config](config.md#context-window));
+the agent never changes it mid-run.
 
 **Handoff = tracker link + `AGENTS.md`.** The receiver needs no chat history: the
 tracker entry holds goal, DoD, evidence, unfinished scope and the next action.

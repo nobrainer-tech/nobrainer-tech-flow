@@ -125,7 +125,11 @@ def preview(answers: dict, wiki_path: str | None, project: str) -> str:
         lines.append(f"      {question['says']}")
         if question["id"] == "wiki":
             lines.append(f"      found: {wiki_path or 'none yet (you can add one later)'}")
-    lines.append(" Context: host default. Change any answer later with flow_config.py set.")
+    context = flow_config.DEFAULT["context"]
+    lines.append(f" Context: {context['safety_window_tokens'] // 1000}k window, up to "
+                 f"{context['large_task_window_tokens'] // 1000}k for a large task (set at launch);")
+    lines.append(f"      compact at a task boundary above {context['compact_after_task_tokens'] // 1000}k.")
+    lines.append(" Change any answer later with flow_config.py set.")
     return "\n".join(lines)
 
 

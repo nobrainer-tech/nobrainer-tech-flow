@@ -8,15 +8,26 @@ the docs before relying on one.
 
 - With the `auto` setting on current 1M-context models, Claude Code compacts at a
   400k window (about 367k used) and raises the window itself in documented cases (a
-  large fixed prompt, a session resumed past 400k, scheduled tasks). Flow's config
-  leaves `context.*_tokens` at `null`, which means this host policy.
-- A larger window for a large task is set **before the run**, by the user or the
-  launcher: `claude --autocompact <tokens>`, the environment variable
-  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (it wins over everything), the `autoCompactWindow`
-  setting, or the user's `/autocompact` command. The agent does not edit settings
-  mid-run to change it. A project may record its own values in `context.*_tokens`;
-  the launcher reads them.
-- Smaller windows make every later request cheaper. Raise the window only when the
+  large fixed prompt, a session resumed past 400k, scheduled tasks).
+- Flow sets its own policy in the project config (`context` in
+  [config](../../skills/nobrainer-tech-flow/references/config.md)): a window for
+  ordinary tasks, a larger one for a large task, and the context size above which the
+  agent compacts at the next task boundary. A project can change or null each value;
+  `null` means this host policy.
+- The window is set **before the run**, by the user or the launcher, never by the agent
+  editing settings mid-run. Flow's launcher prints and applies it:
+
+  ```sh
+  python3 <flow-skill-dir>/scripts/flow_launch.py window --task-size large --tool claude-code
+  eval "$(python3 <flow-skill-dir>/scripts/flow_launch.py window --task-size large --tool claude-code --apply)"
+  python3 <flow-skill-dir>/scripts/flow_launch.py run --task-size large -- claude -p "..."
+  ```
+
+  It uses the environment variable `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (it wins over
+  every setting); `claude --autocompact <tokens>` (at least 100k) is the same setting as
+  a flag. A value the user already exported is kept. The `autoCompactWindow` setting
+  and the user's `/autocompact` command remain the user's own choices.
+- Smaller windows make every later request cheaper. Choose `large` only when the
   packet cannot be split.
 
 ## What survives compaction

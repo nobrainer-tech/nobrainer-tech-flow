@@ -34,6 +34,6 @@ Every `manifest.json` has the same keys; `tests/test_adapter_manifests.py` check
 | `bootstrap` | How `bootstrap.md` reaches the session (`hook`, `plugin`, `context-file`, `none`). |
 | `hooks` | Which Flow guards and hooks the tool can run, or `[]`. |
 | `scheduler` | How the 48-hour wiki tidy and the review routines run there. |
-| `compaction` | The tool's own context-window setting, or `null` when unknown; Flow then uses "compact at a task boundary". |
+| `compaction` | How the tool takes a context window at launch (`flow_launch.py` applies it), or `UNKNOWN`; Flow then uses "compact at a task boundary". |
 | `background` | How a long command waits without a model, or `null`. |
 | `notes` | Known limits. `UNKNOWN` marks a fact not verified for that tool. |

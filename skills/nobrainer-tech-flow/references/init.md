@@ -70,7 +70,7 @@ reports `INIT_PENDING`.
 | Priorities, auto-merge | off | They write outside the working copy. |
 | Pull requests | ask | The user decides per change until they allow more. |
 | Workers | reuse one, one at a time | Cheapest and safest; raise only for file-disjoint work. |
-| Context | host default | A larger window is set by the launcher, never mid-run. |
+| Context | 400k window, 600k for a large task, compact at a task boundary above 200k | Set by the launcher before a run (`flow_launch.py`), never mid-run. |
 
 ## Wiki detection order
 
