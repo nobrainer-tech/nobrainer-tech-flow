@@ -280,12 +280,17 @@ class Runner:
                                                     or hub.alive(entry.get("agent_pid"), group=True)):
                 print(f"AUTOPILOT_BUSY: item {item_id} still has a running process")
                 return 0
+        reported = False
         for item_id, entry in self.state["items"].items():  # checks still running; cut-off runs
             if entry.get("state") in RECHECK:
                 self.finish({"next": item_id, "title": entry.get("title", ""), "source": entry.get("source")}, entry)
                 print(f"ITEM {item_id}: {entry['state']} (checks rechecked)")
+                reported = True
             elif entry.get("state") in ("WORKING", "CLAIM_RELEASE_PENDING"):
                 entry["state"] = "INTERRUPTED" if self.release(item_id) else "CLAIM_RELEASE_PENDING"
+            elif entry.get("state") == "NEEDS_DECISION":
+                print(f"ITEM {item_id}: still NEEDS_DECISION")
+                reported = True
         handled, seen = 0, set()
         while handled < self.args.max_items:
             picked = self.pick(claim=True, seen=seen)
@@ -304,7 +309,7 @@ class Runner:
             reason = f" {entry.get('error', '')}" if entry["state"] == "ERROR" else ""
             print(f"ITEM {picked['next']}: {entry['state']} (rounds {entry['rounds']}, DoD {entry.get('dod', '-')}){reason}")
         self.save()
-        if not handled and not seen:
+        if not handled and not reported:
             print("QUEUE_EMPTY: nothing ready")
             return 4
         return 0
