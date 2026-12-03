@@ -5,6 +5,39 @@ through the queue on its own ("autopilot", "work the issues"). The work source i
 queue instead of one approved plan; the [approved-plan loop](autopilot.md) still owns
 how each item is executed and checked.
 
+## Runner
+
+`flow_autopilot.py` drives the loop below without a model in the driver's seat. It is a
+dry run until `--execute`:
+
+```sh
+python3 <flow-skill-dir>/scripts/flow_autopilot.py run                       # shows the next item and the command
+python3 <flow-skill-dir>/scripts/flow_autopilot.py run --execute --tool claude-code \
+  --max-items 5 --max-turns 60 --max-budget-usd 10 --timeout-minutes 60 --notify "<notifier>"
+python3 <flow-skill-dir>/scripts/flow_autopilot.py status
+```
+
+Per item it picks and claims (`flow_queue.py`), creates `.claude/worktrees/autopilot-<id>`
+on `autopilot/<id>` from the just-fetched `origin/<base>`, runs the host CLI headless with
+the caps above and the project's launch window, pushes only `autopilot/<id>`, checks the
+DoD on that head, and after 3 failed rounds marks the item blocked; later runs skip it until
+a person resets it. A task-file item's prompt names the file in the main checkout. A verdict only a
+person can settle (`NEEDS_MANUAL`, `UNTRUSTED`) ends the rounds at once. Pushed work
+gets a PR whatever the verdict (with `pr.open` `allowed` and the `open_pr` consent); only
+the unattended merge waits for `PASS` and needs the `auto_merge` consent for the PR's
+own base (read from GitHub). `--checks-wait-minutes` controls how long a run waits for CI.
+The next run checks pending CI and queued merges again. Before asking GitHub to merge,
+the runner checks the current DoD against the same commit once CI passes. A task-file item's PR
+names the file and closes no issue. A PR GitHub failed to open is tried again on the next run, and
+a runner error releases the item's claim so a later run can take it. After an interruption,
+the next run releases the claim once the runner and the agent's recorded process group
+have both stopped. Claim and outcome labels need
+the `issues` consent. The runner binds GitHub commands to the repository named by `origin`
+and checks consent for that repository. Items waiting for a person, checks or a merge queue are skipped
+without using a `--max-items` slot. A line `NEEDS_DECISION: ...` in the agent's output is a gate: one
+notification, then the next item. State lives in `.nobrainer/autopilot/state.json` in
+the main checkout.
+
 ## Start record
 
 Before the first item, write these answers to the tracker (one comment or one task
@@ -43,10 +76,15 @@ lives in this text is a wish.
 6. **Fix.** Address review findings, reply on each thread, rerun checks. Stop after
    3 failed rounds on the same check: mark the item `blocked` with the evidence and
    move on.
-7. **DoD.** `flow_dod.py check` on the PR head. `PASS` is required for done.
+7. **DoD.** `flow_dod.py check` on the PR head. The verdict informs: an unmet DoD is
+   reported on the item, with what is unmet and the command that checks it, and never
+   stops a person from committing, pushing, opening a PR or merging. Only the
+   unattended merge in step 8 waits for `PASS`.
 8. **Merge only with consent.** With `pr.auto_merge` true **and** the `auto_merge`
    consent recorded for this repository and base branch, merge after DoD `PASS`,
-   green CI, the required reviews and zero unresolved threads. Otherwise leave the PR
+   green CI, the required reviews and zero unresolved threads. This is a merge with
+   no person present, so it is the one place a DoD `PASS` is required; when the DoD is
+   unmet, report it once and take the next item. Otherwise leave the PR
    ready, label the item `ready-to-merge` (task file: `STATUS: IN_REVIEW`) so the queue
    skips it, remove `in-progress`, and say so on the item. An agent's approval never
    counts as a human review.

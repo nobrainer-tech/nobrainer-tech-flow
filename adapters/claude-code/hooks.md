@@ -21,7 +21,7 @@ fails open: a missing or broken guard never blocks work.
 |---|---|---|
 | `PreToolUse` (`Bash`) | `pre-tool` | Denies a commit that adds `.nobrainer/`, logs, environment files or credential-like lines. In a Flow v2 project, denies merge, issue creation, push to the base branch and deletes without the user's recorded consent. Asks before force-push, `reset --hard`, `clean -f`, recursive `rm` outside temporary folders, deploys and publishes. |
 | `PreToolUse` (edit tools) | `pre-edit` | Asks before edits to protected paths, credential-like text, or tests in fix mode. |
-| `Stop`, `SubagentStop` | `stop` | Blocks a stop once when the turn changed files but the final message has no `Proof:` or `Checked:` line. |
+| `Stop`, `SubagentStop` | `stop` | Shows a note (never a block) when the turn changed files but the final message has no `Proof:` or `Checked:` line. |
 | `SessionStart` (`compact\|resume\|clear`) | `session` | Re-injects active goal files and, after compaction in a v2 project, branch, commit, tracker and DoD verdicts. |
 | `SessionStart` (`startup`) | `wiki-tidy` | Starts a due 48-hour wiki tidy in the background for a connected wiki. |
 

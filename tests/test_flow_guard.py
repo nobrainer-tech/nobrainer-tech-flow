@@ -474,13 +474,19 @@ class StopTests(unittest.TestCase):
             prompt("fix the bug"), assistant(tool("Edit")), result(), assistant(tool("Bash")), result(), assistant(text(final))
         )
 
-    def test_edit_turn_without_proof_is_blocked_once(self) -> None:
+    def noted(self, completed) -> bool:
+        """The stop hook informs: a note for the person, never a block decision."""
+        output = json.loads(completed.stdout)
+        self.assertNotIn("decision", output)
+        return "proof line" in output["systemMessage"]
+
+    def test_edit_turn_without_proof_gets_a_note_not_a_block(self) -> None:
         final = "Fixed the parser."
         completed = self.stop(self.payload(self.edited(final), final))
         output = json.loads(completed.stdout)
-        self.assertEqual("block", output["decision"])
-        self.assertIn("Proof:", output["reason"])
-        self.assertIn("UNVERIFIED", output["reason"])
+        self.assertTrue(self.noted(completed))
+        self.assertIn("Proof:", output["systemMessage"])
+        self.assertIn("UNVERIFIED", output["systemMessage"])
 
     def test_proof_line_or_unverified_allows(self) -> None:
         for final in (
@@ -506,8 +512,7 @@ class StopTests(unittest.TestCase):
         self.assertEqual("", self.stop(self.payload(transcript, "It parses dates.")).stdout)
 
     def test_final_text_falls_back_to_the_transcript(self) -> None:
-        blocked = self.stop(self.payload(self.edited("Fixed."), None))
-        self.assertEqual("block", json.loads(blocked.stdout)["decision"])
+        self.assertTrue(self.noted(self.stop(self.payload(self.edited("Fixed."), None))))
         allowed = self.stop(self.payload(self.edited("Fixed.\nProof: tests pass."), None))
         self.assertEqual("", allowed.stdout)
 
@@ -519,7 +524,7 @@ class StopTests(unittest.TestCase):
             encoding="utf-8",
         )
         payload = self.payload(main, "Edited.", hook_event_name="SubagentStop", agent_transcript_path=str(agent))
-        self.assertEqual("block", json.loads(self.stop(payload).stdout)["decision"])
+        self.assertTrue(self.noted(self.stop(payload)))
 
     def test_malformed_input_or_transcript_is_allowed_with_a_note(self) -> None:
         cases = (
@@ -537,7 +542,7 @@ class StopTests(unittest.TestCase):
 
     def test_a_partial_last_line_does_not_hide_the_turn(self) -> None:
         transcript = self.transcript(prompt("fix"), assistant(tool("Edit")), result(), raw='{"type": "assist')
-        self.assertEqual("block", json.loads(self.stop(self.payload(transcript, "Fixed.")).stdout)["decision"])
+        self.assertTrue(self.noted(self.stop(self.payload(transcript, "Fixed."))))
 
 
 def load_goal_state():

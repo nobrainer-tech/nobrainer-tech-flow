@@ -22,6 +22,7 @@ import re
 import signal
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -173,15 +174,25 @@ def comment_permission(repo: Path, installed: bool) -> tuple[bool, str]:
     return consent_store.check(project, "issues", project)
 
 
-def run_capped(command: list[str], cwd: Path, env: dict, minutes: float) -> tuple[int | None, str]:
+def run_capped(command: list[str], cwd: Path, env: dict, minutes: float,
+               *, on_start: Callable[[int], None] | None = None) -> tuple[int | None, str]:
     """Run COMMAND in its own process group; at the cap stop the whole group, children
     included. Returns (exit code, or None at the cap; the combined output)."""
     posix = os.name == "posix"
     process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                text=True, start_new_session=posix)
     try:
+        if on_start is not None:
+            on_start(process.pid)
         output, _ = process.communicate(timeout=minutes * 60)
         return process.returncode, output or ""
+    except OSError:
+        try:
+            os.killpg(process.pid, signal.SIGKILL) if posix else process.kill()
+        except ProcessLookupError:
+            pass
+        process.communicate()
+        raise
     except subprocess.TimeoutExpired:
         for sig in (signal.SIGTERM, signal.SIGKILL if posix else signal.SIGTERM):
             try:
