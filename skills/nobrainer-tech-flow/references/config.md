@@ -16,6 +16,9 @@ The folder never reaches Git: `flow_config.py exclude` adds `/.nobrainer/` to th
 shared `.git/info/exclude`, which changes neither `.gitignore` nor anything other
 people see. A cloud routine clones the repository and does not see this folder; when
 work must survive into routines, use the `issues` tracker.
+With `tracker.mode` `files`, `flow_tasks.py` creates the task files, and its `close`
+deletes the temporary paths registered with a task and archives the file
+([tools](tools.md)).
 
 Run from the project directory, with `<flow-skill-dir>` set to this skill's folder:
 
