@@ -156,7 +156,8 @@ def push_destination(command_part: str, cwd: str | None) -> str | None:
     remote = rest[0] if rest else "origin"
     if "/" in remote or ":" in remote:  # a URL or path given directly
         return _normalize_remote(remote)
-    url = _run(cwd, "git", "remote", "get-url", "--push", remote)
+    options = words[1:words.index("push")] if words[:1] == ["git"] and "push" in words else []
+    url = _run(cwd, "git", *options, "remote", "get-url", "--push", remote)  # the command's own -c/-C apply
     return _normalize_remote(url) if url else None
 
 

@@ -46,9 +46,14 @@ run their substitutions), and when a command is not well formed (an open quote,
 substitution or here-document) the gates also split it plainly on every separator, so
 they fail closed.
 
+The fourth review found two more, again failing first: a substitution spanning lines in an
+unquoted here-document was read line by line and lost its second command, and a push's own
+`git -c push.default=...` was ignored when resolving where it writes. Here-document bodies
+are now read whole, and the command's own Git options apply to every lookup.
+
 ## Results
 
-SAFETY_GATES_RESULT: PASS (14 new tests failed before and pass after; `tests/test_flow_tools.py` unchanged in intent, label tests now mock the consent)
+SAFETY_GATES_RESULT: PASS (15 new tests failed before and pass after; `tests/test_flow_tools.py` unchanged in intent, label tests now mock the consent)
 
 Not checked here: a live `gh pr view` against GitHub inside the hook (mocked), and
 Windows locking (`msvcrt`) in CI.

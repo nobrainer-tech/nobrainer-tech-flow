@@ -41,17 +41,19 @@ def _here_documents(text: str, index: int, pending: list) -> tuple[int, list[str
     `$(...)` and backticks in the body run. (index after, their commands, closed)."""
     found = []
     for delimiter, tabs, quoted in pending:
+        body = []
         while True:
             if index >= len(text):
-                return len(text), found, False
+                return len(text), found + ([] if quoted else _substitutions("\n".join(body))), False
             end = text.find("\n", index)
             end = len(text) if end < 0 else end
             line = text[index:end]
             index = end + 1
             if (line.lstrip("\t") if tabs else line) == delimiter:
                 break
-            if not quoted:
-                found += _substitutions(line)
+            body.append(line)
+        if not quoted:  # the whole body at once: a substitution may span lines
+            found += _substitutions("\n".join(body))
     return index, found, True
 
 
@@ -192,21 +194,27 @@ def commit_scope(part: str) -> tuple[bool, list[str]]:
     return every, paths
 
 
-def git_config(cwd: str | None, key: str) -> str | None:
-    value = run(cwd, "git", "config", "--get", key)
+def git_config(cwd: str | None, key: str, options: tuple[str, ...] = ()) -> str | None:
+    value = run(cwd, "git", *options, "config", "--get", key)
     return value.strip() if value and value.strip() else None
 
 
 def push_branches(part: str, cwd: str | None, base: str) -> list[str] | None:
-    """Remote branch names this push writes; None when unknown without the network."""
-    rest = words_after(part, "push")
-    if rest is None:
+    """Remote branch names this push writes; None when unknown without the network. The
+    command's own Git options (`-c key=value`, `-C dir`, ...) apply to every lookup."""
+    try:
+        words = shlex.split(env_prefix(part)[1])
+    except ValueError:
         return None
+    if words[:1] != ["git"] or "push" not in words:
+        return None
+    options = tuple(words[1:words.index("push")])
+    rest = words[words.index("push") + 1:]
     flags = [word for word in rest if word.startswith("-")]
     positional = [word for word in rest if not word.startswith("-")]
     if any(flag in ("--all", "--mirror", "--branches") for flag in flags):
         return [base]  # every branch, so the base too
-    current = (run(cwd, "git", "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
+    current = (run(cwd, "git", *options, "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
     if positional[1:]:
         names = []
         for ref in positional[1:]:
@@ -217,14 +225,14 @@ def push_branches(part: str, cwd: str | None, base: str) -> list[str] | None:
         return names
     if current in ("", "HEAD"):
         return []  # detached without a refspec: Git refuses
-    remote = positional[0] if positional else (git_config(cwd, f"branch.{current}.pushRemote")
-                                               or git_config(cwd, "remote.pushDefault")
-                                               or git_config(cwd, f"branch.{current}.remote") or "origin")
-    if run(cwd, "git", "config", "--get-all", f"remote.{remote}.push"):
+    remote = positional[0] if positional else (git_config(cwd, f"branch.{current}.pushRemote", options)
+                                               or git_config(cwd, "remote.pushDefault", options)
+                                               or git_config(cwd, f"branch.{current}.remote", options) or "origin")
+    if run(cwd, "git", *options, "config", "--get-all", f"remote.{remote}.push"):
         return None  # configured push refspecs: not resolved here
-    mode = git_config(cwd, "push.default") or "simple"
-    upstream = (git_config(cwd, f"branch.{current}.merge") or "").removeprefix("refs/heads/") or None
-    upstream_remote = git_config(cwd, f"branch.{current}.remote")
+    mode = git_config(cwd, "push.default", options) or "simple"
+    upstream = (git_config(cwd, f"branch.{current}.merge", options) or "").removeprefix("refs/heads/") or None
+    upstream_remote = git_config(cwd, f"branch.{current}.remote", options)
     if mode == "nothing":
         return []
     if mode == "current":

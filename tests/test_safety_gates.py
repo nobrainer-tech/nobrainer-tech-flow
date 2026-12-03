@@ -146,6 +146,13 @@ class PushDestinationTests(GateCase):  # finding 5
         self.assertIsNone(flow_gates.consent_gate("git push", str(self.repo)))
         self.assertIn("push_base", flow_gates.consent_gate("git push --all", str(self.repo)))
 
+    def test_command_level_config_decides_the_destination(self) -> None:
+        self.v2("project.base_branch=main")
+        git(self.repo, "config", "push.default", "upstream")
+        git(self.repo, "config", "branch.main.merge", "refs/heads/topic")
+        self.assertIsNone(flow_gates.consent_gate("git push", str(self.repo)))  # to topic
+        self.assertIn("push_base", flow_gates.consent_gate("git -c push.default=current push", str(self.repo)))
+
     def test_an_unresolved_push_is_denied_only_with_a_configured_base(self) -> None:
         git(self.repo, "checkout", "-q", "-b", "feature")
         git(self.repo, "config", "--add", "remote.origin.push", "refs/heads/*:refs/heads/*")
@@ -237,6 +244,7 @@ class QuotedTextTests(GateCase):  # finding 16
                         "cat <<EOF\nnote $(gh pr merge 5)\nEOF",
                         "echo 'never closed; gh pr merge 5"):
             self.assertIn("auto_merge", flow_gates.consent_gate(command, str(self.repo)) or "", command)
+        self.assertIn("auto_merge", flow_gates.consent_gate("cat <<EOF\n$(true;\ngh pr merge 5)\nEOF", str(self.repo)))
         message = "git commit -m \"$(cat <<'EOF'\nDon't run gh pr merge 5 here\nEOF\n)\""
         self.assertIsNone(flow_gates.consent_gate(message, str(self.repo)))
 
