@@ -107,5 +107,7 @@ python3 <flow-skill-dir>/scripts/consent_store.py revoke --scope issues
 - `check` exits 0 to allow and 3 to deny (missing, denied or out of scope). Hooks and
   scripts call it before the action; a missing record means ask the user once, then
   move on to independent work.
+- `issues` also covers the claim labels that `flow_queue.py --claim-label` writes;
+  without it the claim stays in this checkout and the queue says so.
 - Auto-merge needs more than the record: the DoD passing on the current head, green
   CI, the required reviews, no unresolved threads and the branch protections.

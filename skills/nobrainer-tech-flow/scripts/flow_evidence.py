@@ -35,6 +35,9 @@ SECRET_FLAG = re.compile(r"(?i)^--?[\w-]*(token|password|passwd|secret|api[-_]?k
 SECRET_INLINE = re.compile(r"(?i)^(--?[\w-]*(?:token|password|passwd|secret|api[-_]?key|auth|credential)[\w-]*=).+$")
 SECRET_HEADER = re.compile(r"(?i)^((?:authorization|proxy-authorization|x-api-key|cookie)\s*:\s*).+$")
 URL_USERINFO = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://)[^/@\s]+@")
+# curl, wget and similar take "user:password" after these; the whole value is hidden.
+USER_FLAGS = ("--user", "--proxy-user", "--http-user", "--ftp-user")
+USER_INLINE = re.compile(r"^(--(?:proxy-|http-|ftp-)?user=).+$")
 URL_QUERY_SECRET = re.compile(r"(?i)([?&](?:token|access_token|key|api_key|secret|password|sig|signature)=)[^&\s]+")
 
 
@@ -47,15 +50,21 @@ def redact(command: list[str]) -> list[str]:
     except ImportError:
         CREDENTIALS = ()
     shown, hide_next = [], False
+    curl = False  # -u means user:password only for curl (and words after it)
     for word in command:
+        curl |= Path(word).name in ("curl", "curl.exe")
         if hide_next:
             shown.append("<redacted>")
             hide_next = False
             continue
-        if SECRET_FLAG.match(word):
+        if SECRET_FLAG.match(word) or word in USER_FLAGS or (curl and word in ("-u", "-U")):
             shown.append(word)
             hide_next = True
             continue
+        if curl and re.match(r"^-[uU].", word):  # curl -uname:password
+            shown.append(word[:2] + "<redacted>")
+            continue
+        word = USER_INLINE.sub(r"\1<redacted>", word)
         word = SECRET_INLINE.sub(r"\1<redacted>", word)
         word = SECRET_HEADER.sub(r"\1<redacted>", word)
         word = URL_USERINFO.sub(r"\1<redacted>@", word)

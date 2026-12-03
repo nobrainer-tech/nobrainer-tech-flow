@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import SCOPES, ConfigError, _git, load, config_path, main_checkout, write_atomic  # noqa: E402
+from flow_lock import held  # noqa: E402
 
 EVIDENCE_SOURCES = ("terminal", "user-message")
 # A consent for these acts on one base branch; a grant must name it and a check must match it.
@@ -79,12 +80,24 @@ def grant(project: str, scope: str, decision: str, target: str, base_branch: str
         raise ConfigError("target is required (repository, wiki path or schedule)")
     if scope in BRANCH_SCOPES and not base_branch:
         raise ConfigError(f"{scope} acts on one base branch: pass --base-branch")
+    with project_lock(project):  # read-modify-write: a concurrent revoke must not come back
+        return _save(project, scope, {
+            "decision": decision, "project_id": project, "target": target, "base_branch": base_branch,
+            "actor": actor, "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+            "evidence": {"source": evidence_source, "text": words},
+        })
+
+
+def project_lock(project: str):
+    path = store_file(project).with_suffix(".lock")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(path.parent, 0o700)
+    return held(path, what="the consent store")
+
+
+def _save(project: str, scope: str, record: dict) -> dict:
     records = read_records(project)
-    records[scope] = {
-        "decision": decision, "project_id": project, "target": target, "base_branch": base_branch,
-        "actor": actor, "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-        "evidence": {"source": evidence_source, "text": words},
-    }
+    records[scope] = record
     path = store_file(project)
     path.parent.mkdir(parents=True, exist_ok=True)
     os.chmod(path.parent, 0o700)
@@ -94,12 +107,13 @@ def grant(project: str, scope: str, decision: str, target: str, base_branch: str
 
 
 def revoke(project: str, scope: str) -> bool:
-    records = read_records(project)
-    if scope not in records:
-        return False
-    del records[scope]
-    write_atomic(store_file(project), json.dumps({"project": project, "consents": records}, indent=2) + "\n")
-    return True
+    with project_lock(project):
+        records = read_records(project)
+        if scope not in records:
+            return False
+        del records[scope]
+        write_atomic(store_file(project), json.dumps({"project": project, "consents": records}, indent=2) + "\n")
+        return True
 
 
 def same_target(recorded: str, given: str) -> bool:
