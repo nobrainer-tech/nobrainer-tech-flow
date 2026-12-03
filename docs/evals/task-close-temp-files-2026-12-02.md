@@ -54,6 +54,10 @@ The fourth review: untracked files hidden by `status.showUntrackedFiles=no` and 
 stashes were missed. The check now forces `--untracked-files=all` and keeps a checkout
 with any stash (test failing first).
 
+The fifth review: a path inside another repository's separate Git directory (`git-data/
+objects`) could still be registered. Any path with a Git directory above it is now Git
+metadata and refused (same test, failing first).
+
 ## Results
 
 TASK_CLOSE_RESULT: PASS (deterministic, 10 tests)

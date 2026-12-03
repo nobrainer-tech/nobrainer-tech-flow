@@ -162,6 +162,8 @@ class TaskCloseTests(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertIn("KEEP: " + str(self.scratch), done.stdout)
         self.assertTrue((data / "HEAD").exists())
+        with self.assertRaises(flow_tasks.TaskError):  # inside another repository's Git data
+            flow_tasks.new(self.repo, "Objects", "P2", [], [str(data / "objects")])
         common = Path(git(self.repo, "rev-parse", "--path-format=absolute", "--git-common-dir").strip())
         with self.assertRaises(flow_tasks.TaskError):
             flow_tasks.new(self.repo, "Objects", "P2", [], [str(common / "objects")])

@@ -74,6 +74,8 @@ def protected_reason(path: Path, cwd: Path) -> str | None:
     gitdir = Path(common).resolve() if common else repo / ".git"
     if ".git" in real.parts or real == gitdir or gitdir in real.parents or real in gitdir.parents:
         return "Git metadata"
+    if any(is_git_dir(folder) for folder in real.parents):  # inside any repository's Git data
+        return "Git metadata"
     if not target.exists() and not target.is_symlink():
         return None
     folder = real if target.is_dir() and not target.is_symlink() else real.parent
