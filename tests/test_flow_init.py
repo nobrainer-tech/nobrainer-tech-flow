@@ -55,8 +55,9 @@ class InitCase(unittest.TestCase):
         self.wiki = base / "wiki"
         write(self.wiki, GOOD_WIKI)
         self.env = mock.patch.dict(os.environ, {"NOBRAINER_CONSENT_DIR": str(base / "consents"),
-                                                "NOBRAINER_WIKI_ROOTS": "", "XDG_STATE_HOME": str(base / "state")})
+                                                "NOBRAINER_WIKI_ROOTS": ""})
         self.env.start()
+        os.environ["XDG_STATE_HOME"] = str(base / "state")
 
     def tearDown(self) -> None:
         self.env.stop()
