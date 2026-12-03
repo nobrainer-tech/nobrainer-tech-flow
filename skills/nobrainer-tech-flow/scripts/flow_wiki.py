@@ -93,13 +93,18 @@ def skeleton(today: date | None = None) -> dict[str, str]:
     }
 
 
+def check_target(root: Path) -> None:
+    """Raise when ROOT holds other files: a new wiki goes only into an empty or new folder."""
+    if not is_wiki(root) and root.exists() and (not root.is_dir() or any(root.iterdir())):
+        raise ValueError(f"{root} already holds other files; choose an empty or new folder")
+
+
 def create(root: Path) -> list[str]:
     """Create the skeleton at ROOT and read it back. An existing wiki is left as it is; a
     folder that holds other files is not written into."""
     if is_wiki(root):
         return []
-    if root.exists() and (not root.is_dir() or any(root.iterdir())):
-        raise ValueError(f"{root} already holds other files; choose an empty or new folder")
+    check_target(root)
     files = skeleton()
     for name, text in files.items():
         path = root / name

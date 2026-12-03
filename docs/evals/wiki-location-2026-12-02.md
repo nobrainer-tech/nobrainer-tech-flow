@@ -58,6 +58,10 @@ The second review: words too short for a consent record were rejected only after
 was created. The consent is now recorded first (that checks the words) and removed again
 if the wiki cannot be created; test `test_words_too_short_for_consent_create_no_wiki`
 failed before and passes now, and a retry with proper words records the consent.
+The third review: a failed attempt removed an earlier, valid `wiki_write` consent. The
+folder is now checked before anything is recorded, and if creation still fails the
+earlier consent is put back (`test_a_failed_new_wiki_keeps_the_earlier_consent`, failing
+first).
 
 ## Results
 

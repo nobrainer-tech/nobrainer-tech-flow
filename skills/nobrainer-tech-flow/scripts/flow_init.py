@@ -161,12 +161,18 @@ def create_wiki(cwd: Path, path: str, source: str, words: str, answers: dict) ->
     import consent_store  # noqa: PLC0415
 
     flow_config.set_values(flow_config.config_path(cwd), answers_to_assignments(answers, path), write=False)
+    flow_wiki.check_target(Path(path))
     project = consent_store.project_identity(cwd)
+    earlier = consent_store.read_records(project).get("wiki_write")
     consent_store.grant(project, "wiki_write", "allow", str(Path(path).resolve()), None, source, words, "user")
     try:
         created = flow_wiki.create(Path(path))
-    except (OSError, ValueError):
-        consent_store.revoke(project, "wiki_write")
+    except (OSError, ValueError):  # put back the consent this attempt replaced
+        if earlier:
+            consent_store.grant(project, "wiki_write", earlier["decision"], earlier["target"], None,
+                                earlier["evidence"]["source"], earlier["evidence"]["text"], earlier["actor"])
+        else:
+            consent_store.revoke(project, "wiki_write")
         raise
     print(f"WIKI_CREATED: {path} ({', '.join(created) or 'already a wiki'}); wiki_write recorded for it")
 

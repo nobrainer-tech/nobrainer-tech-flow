@@ -100,6 +100,16 @@ class WikiLocationTests(InitCase):
         self.assertEqual(0, again.returncode, again.stderr)
         self.assertTrue(self.consent(self.home / "wiki"))
 
+    def test_a_failed_new_wiki_keeps_the_earlier_consent(self) -> None:
+        done = self.init("apply", "--defaults", "--create-wiki", "--evidence-text", "yes, create it", "--yes")
+        self.assertEqual(0, done.returncode, done.stderr)
+        busy = Path(self.tmp.name) / "busy"
+        write(busy, {"notes.txt": "mine"})
+        again = self.init("apply", "--defaults", "--wiki-path", str(busy), "--create-wiki", "--evidence-text",
+                          "yes, there instead", "--yes")
+        self.assertEqual(2, again.returncode)
+        self.assertTrue(self.consent(self.home / "wiki"))
+
     def test_an_existing_wiki_inside_the_repository_is_still_found(self) -> None:
         write(self.repo, {"WIKI.md": "# Rules\n"})
         path, exists = flow_init.target_wiki(self.repo, {}, None)
