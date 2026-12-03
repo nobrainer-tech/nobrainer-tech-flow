@@ -62,9 +62,15 @@ here-document delimiter with a hyphen). The fail-closed rule is now one list of 
 split is always added. Plain quoting, separators, comments and substitutions keep the
 precise reading, so quoted examples (finding 16) stay allowed.
 
+The seventh review found two narrow misreadings, each failing first. With
+`push.default=upstream`, no upstream and `push.autoSetupRemote=true`, Git pushes the
+current branch (as with `-u`), so a bare `git push` on the protected base now needs
+`push_base`. And `-u<mode>` in a commit bundle (`-uall`) is an attached value, so its `a`
+no longer reads as `-a`.
+
 ## Results
 
-SAFETY_GATES_RESULT: PASS (15 new tests, the last extended failed before and pass after; `tests/test_flow_tools.py` unchanged in intent, label tests now mock the consent)
+SAFETY_GATES_RESULT: PASS (16 new tests, the last extended failed before and pass after; `tests/test_flow_tools.py` unchanged in intent, label tests now mock the consent)
 
 Not checked here: a live `gh pr view` against GitHub inside the hook (mocked), and
 Windows locking (`msvcrt`) in CI.

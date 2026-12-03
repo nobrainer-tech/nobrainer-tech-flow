@@ -153,6 +153,15 @@ class PushDestinationTests(GateCase):  # finding 5
         self.assertIsNone(flow_gates.consent_gate("git push", str(self.repo)))  # to topic
         self.assertIn("push_base", flow_gates.consent_gate("git -c push.default=current push", str(self.repo)))
 
+    def test_automatic_upstream_setup_pushes_the_current_branch(self) -> None:
+        self.v2("project.base_branch=main")
+        git(self.repo, "config", "--unset-all", "branch.main.merge")
+        git(self.repo, "config", "push.default", "upstream")
+        self.assertIsNone(flow_gates.consent_gate("git push", str(self.repo)))  # no upstream: Git refuses
+        git(self.repo, "config", "push.autoSetupRemote", "TRUE")
+        self.assertIn("push_base", flow_gates.consent_gate("git push", str(self.repo)))
+        self.assertIsNone(flow_gates.consent_gate("git -c push.autoSetupRemote=no push", str(self.repo)))
+
     def test_an_unresolved_push_is_denied_only_with_a_configured_base(self) -> None:
         git(self.repo, "checkout", "-q", "-b", "feature")
         git(self.repo, "config", "--add", "remote.origin.push", "refs/heads/*:refs/heads/*")
@@ -179,6 +188,8 @@ class CommitScopeTests(unittest.TestCase):
         self.assertEqual((False, []), flow_targets.commit_scope("git commit -S12345a -m signed"))
         self.assertEqual((False, []), flow_targets.commit_scope("git commit -S -m signed"))
         self.assertEqual((True, []), flow_targets.commit_scope("git commit -aS12345a -m signed"))
+        self.assertEqual((False, []), flow_targets.commit_scope("git commit -uall -m staged"))
+        self.assertEqual((True, []), flow_targets.commit_scope("git commit -auno -m staged"))
 
 
 class CurlRedactionTests(GateCase):  # finding 7

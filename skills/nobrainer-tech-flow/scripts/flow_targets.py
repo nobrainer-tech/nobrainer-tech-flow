@@ -189,7 +189,7 @@ def commit_scope(part: str) -> tuple[bool, list[str]]:
         elif re.match(r"^-[A-Za-z]", word):  # a bundle such as -am or -qmtext
             for position, flag in enumerate(word[1:], start=1):
                 every |= flag == "a"
-                if flag == "S":  # -S[<keyid>]: the rest is the key, never more flags
+                if flag in "Su":  # -S[<keyid>], -u[<mode>]: the rest is a value, never more flags
                     break
                 if flag in "mFCct":  # takes a value: the rest of the bundle, else the next word
                     skip = position == len(word) - 1
@@ -243,7 +243,8 @@ def push_branches(part: str, cwd: str | None, base: str) -> list[str] | None:
     if mode == "current":
         return [current]
     if mode in ("upstream", "tracking"):
-        return [upstream] if upstream else []
+        auto = (run(cwd, "git", *options, "config", "--type=bool", "--get", "push.autoSetupRemote") or "").strip()
+        return [upstream] if upstream else [current] if auto == "true" else []  # autoSetupRemote: -u
     if mode == "simple":
         return [upstream] if upstream and upstream_remote == remote else [current]
     return None  # matching
