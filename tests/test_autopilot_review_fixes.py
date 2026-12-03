@@ -209,6 +209,24 @@ class SixthReviewTests(base.AutopilotCase):
         self.assertIn("fetch", done.stdout + done.stderr)
         self.assertFalse((self.repo / ".claude" / "worktrees" / "autopilot-5").exists())
 
+    def test_an_exhausted_blocked_item_uses_no_run_slot(self) -> None:
+        issues = json.loads(self.env["FAKE_ISSUES"]) + [
+            {"number": 6, "title": "Second", "labels": [{"name": "P2"}], "createdAt": "2026-12-01", "body": base.DOD}]
+        self.env["FAKE_ISSUES"] = json.dumps(issues)
+        self.autopilot("--execute", "--max-items", "1", plan={"6": "commit"})  # 5 does nothing: BLOCKED
+        (self.repo / ".nobrainer" / "queue" / "claims.json").unlink()  # no label without consent; the claim ran out
+        again = self.autopilot("--execute", "--max-items", "1", plan={"6": "commit"})
+        self.assertIn("ITEM 6: READY_TO_MERGE", again.stdout)
+
+    def test_the_agent_is_told_where_the_task_file_is(self) -> None:
+        flow_config.set_values(flow_config.config_path(self.repo), ["tracker.mode=files"])
+        tasks = self.repo / ".nobrainer" / "tasks"
+        tasks.mkdir(parents=True)
+        (tasks / "5.md").write_text("# Task 5\nSTATUS: OPEN\n\n" + base.DOD, encoding="utf-8")
+        self.autopilot("--execute", plan={"5": "commit"})
+        prompt = next(call for call in self.calls() if "args" in call)["args"]
+        self.assertTrue(any(str((tasks / "5.md").resolve()) in word for word in prompt), prompt)
+
 if __name__ == "__main__":
     import unittest
 

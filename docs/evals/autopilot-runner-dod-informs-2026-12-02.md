@@ -97,9 +97,16 @@ was already cached, so the agent started from a stale base. The fetch result is 
 checked: the item ends as `ERROR` with the reason, the claim is released and no agent
 runs (test failing first).
 
+
+The seventh review found two more, each failing first: a blocked item with no rounds
+left came back after its claim ran out (without the `issues` consent there is no label)
+and used a run slot for no work; and the agent was told a task file's name but not
+where it is, while it works in a separate worktree. Blocked items with no rounds left
+are now skipped like waiting ones, and the prompt gives the task file's full path.
+
 ## Results
 
-AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 22 tests, fake CLI and gh)
+AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 24 tests, fake CLI and gh)
 DOD_INFORMS_RESULT: PASS (no hook path denies or blocks on a DoD or a proof line; the unattended merge still needs PASS)
 
 Not checked here: a live run over a sandbox repository's issue queue with a real

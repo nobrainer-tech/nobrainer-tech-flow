@@ -10,13 +10,12 @@ writes nothing). With `--execute`, per item (references/issue-autopilot.md, Runn
    them, a time cap that stops its whole process group, the launch window). The agent
    commits; the runner pushes, and only to `autopilot/<id>`.
 3. The DoD is checked on the pushed head; failed rounds go back to the agent, and after
-   `--max-rounds` the item is `BLOCKED`. `NEEDS_MANUAL`/`UNTRUSTED` go to a person.
+   `--max-rounds` the item is `BLOCKED` (later runs skip it). `NEEDS_MANUAL`/`UNTRUSTED` go to a person.
 4. Pushed work gets a PR whatever the verdict (`pr.open` allowed, `open_pr` consent;
    `Fixes #N` only for issues). An unattended merge needs `pr.auto_merge`, the
    `auto_merge` consent for the PR's own base, DoD `PASS` and green checks; running
    checks and merge queues are checked again on the next run.
-5. `NEEDS_DECISION: <question>` from the agent, or a cap: one notification, next item.
-   Labels need the `issues` consent.
+5. `NEEDS_DECISION: <question>` or a cap: one notification, next item (labels: `issues` consent).
 
 State: `.nobrainer/autopilot/state.json` in the main checkout. Exit 0 when the run
 finished, 2 when it could not run, 4 on an empty queue.
@@ -58,8 +57,7 @@ def git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 def script(name: str, cwd: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(HERE / name), "--cwd", str(cwd), *args], capture_output=True,
-                          text=True, check=False)
+    return subprocess.run([sys.executable, str(HERE / name), "--cwd", str(cwd), *args], capture_output=True, text=True)
 
 
 class Runner:
@@ -82,8 +80,7 @@ class Runner:
     def item(self, item_id: str) -> dict:
         return self.state["items"].setdefault(item_id, {"rounds": 0, "state": "NEW"})
 
-    def notify(self, item_id: str, text: str) -> None:
-        """One notification per item and gate; never repeated."""
+    def notify(self, item_id: str, text: str) -> None:  # one notification per item and gate, never repeated
         key = f"{item_id}:{text[:80]}"
         if key in self.state["notifications"]:
             return
@@ -116,7 +113,8 @@ class Runner:
         return self.repo / ".claude" / "worktrees" / f"autopilot-{safe}", f"autopilot/{safe}"
 
     def brief(self, picked: dict, feedback: str) -> str:
-        source = f"issue #{picked['next']}" if picked["source"] == "issues" else f"task file {picked['next']}.md"
+        source = (f"issue #{picked['next']}" if picked["source"] == "issues"
+                  else f"task file {picked['next']}.md at {self.task_file(picked['next'])}")
         _, branch = self.worktree(picked["next"])
         text = (f"Work on {source}: {picked['title']}. Read AGENTS.md first, then the item and its DoD. "
                 f"Implement it in this worktree (branch {branch}), run the checks, and commit. Do not push, "
@@ -132,9 +130,11 @@ class Runner:
         command, env, _ = flow_launch.command(window, base, dict(os.environ))
         return command, env
 
+    def task_file(self, item_id: str) -> Path:  # in the main checkout, not in the agent's worktree
+        return flow_config.state_dir(self.repo).resolve() / "tasks" / f"{item_id}.md"
+
     def dod(self, path: Path, picked: dict) -> str:
-        source = (["--issue", picked["next"]] if picked["source"] == "issues"
-                  else ["--file", str(flow_config.state_dir(self.repo) / "tasks" / f"{picked['next']}.md")])
+        source = ["--issue", picked["next"]] if picked["source"] == "issues" else ["--file", str(self.task_file(picked["next"]))]
         return hub.dod_verdict(path, source)
 
     def allowed(self, scope: str, base: str | None = None) -> bool:
@@ -245,8 +245,9 @@ class Runner:
                     self.release(picked["next"])
                 break
             seen.add(picked["next"])
-            if self.item(picked["next"])["state"] in WAITING:  # waits for a person: no work, no slot used
-                print(f"ITEM {picked['next']}: still {self.item(picked['next'])['state']}")
+            entry = self.item(picked["next"])  # waiting, or blocked with no rounds left: no work, no slot used
+            if entry["state"] in WAITING or (entry["state"] == "BLOCKED" and entry["rounds"] >= self.args.max_rounds):
+                print(f"ITEM {picked['next']}: still {entry['state']}")
                 continue
             handled += 1
             try:
@@ -257,7 +258,8 @@ class Runner:
                 self.notify(picked["next"], f"could not run: {exc}")
             self.save()
             entry = self.item(picked["next"])
-            print(f"ITEM {picked['next']}: {entry['state']} (rounds {entry['rounds']}, DoD {entry.get('dod', '-')}){' ' + entry.get('error', '') if entry['state'] == 'ERROR' else ''}")
+            reason = f" {entry.get('error', '')}" if entry["state"] == "ERROR" else ""
+            print(f"ITEM {picked['next']}: {entry['state']} (rounds {entry['rounds']}, DoD {entry.get('dod', '-')}){reason}")
         self.save()
         if not handled and not seen:
             print("QUEUE_EMPTY: nothing ready")
@@ -273,13 +275,11 @@ def main(argv: list[str] | None = None) -> int:
     go.add_argument("--execute", action="store_true")
     go.add_argument("--tool", choices=("claude-code", "codex"), default="claude-code")
     go.add_argument("--base", help="base branch (default: project.base_branch, else main)")
-    go.add_argument("--max-items", type=int, default=5)
-    go.add_argument("--max-rounds", type=int, default=3)
-    go.add_argument("--max-turns", type=int, default=60)
-    go.add_argument("--max-budget-usd", type=float, default=10.0)
-    go.add_argument("--timeout-minutes", type=int, default=60)
+    for flag, kind, default in (("--max-items", int, 5), ("--max-rounds", int, 3), ("--max-turns", int, 60),
+                                ("--max-budget-usd", float, 10.0), ("--timeout-minutes", int, 60),
+                                ("--checks-wait-minutes", float, 10.0)):
+        go.add_argument(flag, type=kind, default=default)
     go.add_argument("--task-size", choices=("small", "large"), default="small")
-    go.add_argument("--checks-wait-minutes", type=float, default=10.0)
     go.add_argument("--notify", help="command that gets one message argument, e.g. a phone or chat notifier")
     sub.add_parser("status", help="print the recorded state")
     args = parser.parse_args(argv)
