@@ -48,7 +48,8 @@ def client_destinations(
 ) -> dict[str, Path]:
     """Skill directories per client, honouring the variables the clients read.
 
-    Claude Code reads CLAUDE_CONFIG_DIR and OpenCode follows XDG_CONFIG_HOME. A bad
+    Claude Code reads CLAUDE_CONFIG_DIR, OpenCode follows XDG_CONFIG_HOME and DeepSeek
+    Harness follows DSH_HOME (default ~/.dsh). A bad
     value is an error only for the client that reads it; without ``client`` every
     variable is checked.
     """
@@ -57,11 +58,13 @@ def client_destinations(
     home = Path.home() if home is None else home
     claude = config_directory(environ, "CLAUDE_CONFIG_DIR", client in (None, "claude"))
     xdg = config_directory(environ, "XDG_CONFIG_HOME", client in (None, "opencode"))
+    dsh = config_directory(environ, "DSH_HOME", client in (None, "dsh"))
     return {
         "claude": (Path(claude) if claude else home / ".claude") / "skills",
         "codex": home / ".agents" / "skills",
         "opencode": (Path(xdg) if xdg else home / ".config") / "opencode" / "skills",
         "copilot": home / ".copilot" / "skills",
+        "dsh": (Path(dsh) if dsh else home / ".dsh") / "skills",
         "agents": home / ".agents" / "skills",
     }
 

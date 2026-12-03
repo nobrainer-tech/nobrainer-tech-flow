@@ -17,6 +17,7 @@ working; it only lacks the tool-specific helpers.
 | [`gemini/`](gemini/) | Gemini CLI |
 | [`kimi/`](kimi/) | Kimi Code |
 | [`copilot/`](copilot/) | GitHub Copilot CLI |
+| [`dsh/`](dsh/) | DeepSeek Harness |
 | [`generic/`](generic/) | Any other Agent Skills consumer |
 
 [`bootstrap.md`](bootstrap.md) is the small shared routing context that the hooks and

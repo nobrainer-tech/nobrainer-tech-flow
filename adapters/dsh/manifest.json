@@ -1,0 +1,11 @@
+{
+  "tool": "dsh",
+  "evidence": "REPOSITORY_CHECKED",
+  "skills": "scripts/install_skills.py --client dsh links into $DSH_HOME/skills (default ~/.dsh/skills, discovery rank 400); the shared ~/.agents/skills root (--client agents) is read at rank 500",
+  "bootstrap": "none",
+  "hooks": [],
+  "scheduler": "DSH Automation tasks (schedule_create and the Automation tasks page); Flow's review routines are UNKNOWN there",
+  "compaction": "UNKNOWN: DSH compacts its own context and documents no per-launch window flag, so Flow keeps 'compact at a task boundary'",
+  "background": "DSH background jobs (job_list, job_output) keep a long command outside the model turn",
+  "notes": "Agent Skills consumer. Discovery roots: <projectRoot>/.dsh/skills, <projectRoot>/.agents/skills, $DSH_HOME/skills and ~/.agents/skills, watched live, so an install or edit reaches the next request without restarting the app. No SessionStart hook entry: bootstrap stays a written rule in the skills. The guided install.py entry is not wired for DSH yet; use install_skills.py --client dsh or the shared ~/.agents/skills root."
+}

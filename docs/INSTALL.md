@@ -25,7 +25,8 @@ npx nobrainer-tech-flow@2.14.0 --client codex --apply
 npx nobrainer-tech-flow@2.14.0 --client codex --undo --apply
 ```
 
-Use claude for Claude Code, opencode or copilot for those clients. Add --home PATH
+Use claude for Claude Code, opencode or copilot for those clients, and dsh
+for DeepSeek Harness. Add --home PATH
 for an isolated profile. The package is published on
 [npm](https://www.npmjs.com/package/nobrainer-tech-flow); each release lists its
 version there.
@@ -91,7 +92,8 @@ every failed command. The first installer command is a dry-run; stop the block
 there to read the plan, then run the `--apply` command.
 
 `scripts/install.sh` is the shortest path for one client (`claude`, `codex`,
-`opencode` or `copilot`). It needs no Python and asks nothing; it runs as `sh` on
+`opencode` or `copilot`; DeepSeek Harness uses `install_skills.py --client dsh`).
+It needs no Python and asks nothing; it runs as `sh` on
 macOS, Linux and WSL (tested with dash, bash, busybox and zsh emulating sh), and in
 Git Bash on Windows. Run it where the agent runs: an install made inside WSL lands in the WSL
 home, which a Windows-native client does not read.

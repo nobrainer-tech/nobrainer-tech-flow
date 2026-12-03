@@ -16,7 +16,7 @@
   answers <code>NOT_DONE</code> when the test log disagrees, and ends each task with a handoff:
   what was delivered, what was checked and what was not.<br>
   One workflow with 18 modules for the whole <a href="#the-ai-native-sdlc-in-one-workflow">AI-native SDLC</a>,
-  in Claude Code, Codex, Cursor and five more coding agents. Free, MIT.
+  in Claude Code, Codex, Cursor, DeepSeek Harness and five more coding agents. Free, MIT.
 </p>
 
 <p align="center">

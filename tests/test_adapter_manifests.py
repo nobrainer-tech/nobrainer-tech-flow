@@ -44,7 +44,8 @@ class AdapterManifestTests(unittest.TestCase):
     def test_evidence_never_claims_more_than_compatibility_records(self) -> None:
         compatibility = (ROOT / "docs" / "COMPATIBILITY.md").read_text(encoding="utf-8")
         rows = {"claude-code": "Claude Code", "codex": "Codex", "opencode": "OpenCode", "pi": "Pi",
-                "cursor": "Cursor", "gemini": "Gemini CLI", "kimi": "Kimi Code", "copilot": "GitHub Copilot CLI"}
+                "cursor": "Cursor", "gemini": "Gemini CLI", "kimi": "Kimi Code", "copilot": "GitHub Copilot CLI",
+                "dsh": "DeepSeek Harness"}
         for tool, label in rows.items():
             with self.subTest(tool=tool):
                 row = next(line for line in compatibility.splitlines() if line.startswith(f"| {label} |"))
