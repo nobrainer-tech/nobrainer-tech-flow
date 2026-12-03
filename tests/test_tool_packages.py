@@ -70,6 +70,14 @@ class PackageGateTests(unittest.TestCase):
         self.assertEqual("FAIL", status)
         self.assertIn("skills/nobrainer-build/SKILL.md not in the npm build", detail)
 
+    def test_the_npm_cli_and_every_script_it_starts_ship(self) -> None:
+        self.assertIn("scripts/npm_install.py", check_tool_packages.npm_entry_files())
+        files, how = check_tool_packages.npm_files()
+        with mock.patch.object(check_tool_packages, "npm_files", return_value=(files - {"scripts/npm_install.py"}, how)):
+            status, detail = check_tool_packages.check_packages()
+        self.assertEqual("FAIL", status)
+        self.assertIn("npm: scripts/npm_install.py not in the npm build", detail)
+
     def test_an_npm_that_fails_fails_the_gate(self) -> None:
         broken = subprocess.CompletedProcess(["npm"], 1, "", "npm error code E500\n")
         with mock.patch.object(check_tool_packages.shutil, "which", return_value="/usr/bin/npm"), \

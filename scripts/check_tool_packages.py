@@ -127,6 +127,17 @@ def zip_files() -> set[str]:
         shutil.rmtree(folder)
 
 
+def npm_entry_files() -> list[str]:
+    """The npm `bin` files and every `scripts/*.py` they start: what `npx` runs first."""
+    import re  # noqa: PLC0415
+
+    entries = set(json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("bin", {}).values())
+    for entry in list(entries):
+        text = (ROOT / entry).read_text(encoding="utf-8")
+        entries.update(re.findall(r"['\"](scripts/[\w./-]+\.py)['\"]", text))
+    return sorted(entries)
+
+
 def portfolio() -> list[str]:
     """Every skill Flow ships: the suite and its companions, as validate_skills.py lists them."""
     import validate_skills  # noqa: PLC0415
@@ -142,6 +153,7 @@ def check_packages() -> tuple[str, str]:
     builds = {"npm": npm, "zip": zip_files(), "repository": tracked_files()}
     missing = [f"skills/{name}/SKILL.md not in the {channel} build" for name in portfolio()
                for channel in ("npm", "zip") if f"skills/{name}/SKILL.md" not in builds[channel]]
+    missing += [f"npm: {path} not in the npm build" for path in npm_entry_files() if path not in builds["npm"]]
     for tool, channels in TOOL_PACKAGES.items():
         for channel, paths in channels.items():
             missing += [f"{tool}: {path} not in the {channel} build" for path in paths if path not in builds[channel]]

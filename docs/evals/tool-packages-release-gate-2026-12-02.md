@@ -44,10 +44,13 @@ passed; and an npm that exited with an error fell back to the `files` patterns a
 passed. Now every skill of the portfolio (`validate_skills.py` suite and companions)
 must be in npm and the ZIP, and a failing npm fails the gate; the `files` fallback is
 only for a machine without npm.
+The second review found that the npm CLI's own installer (`scripts/npm_install.py`,
+started by `bin/nobrainer-tech-flow.mjs`) was not required; the gate now requires every
+`bin` file and each `scripts/*.py` it starts.
 
 ## Results
 
-TOOL_PACKAGES_RESULT: PASS (deterministic, 9 tests; gate script PASS on this checkout)
+TOOL_PACKAGES_RESULT: PASS (deterministic, 10 tests; gate script PASS on this checkout)
 OPENCODE_LOAD_RESULT: NOT_LOADED on OpenCode 2.2.5; level stays `REPOSITORY_CHECKED`
 PI_LOAD_RESULT: NOT_RUN (CLI not installed)
 
