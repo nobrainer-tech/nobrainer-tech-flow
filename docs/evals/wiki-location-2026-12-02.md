@@ -49,6 +49,12 @@ rule above.
 - the wizard: `y`, `yes`, `tak`, `n`, `no`, `nie`, empty line (default), and an unknown
   answer that is asked again.
 
+Bot review of the first push: setup created the wiki and recorded the consent before it
+checked the other answers, so a rejected setup (priorities without the issues tracker)
+left both behind. Now the whole configuration is checked first (`flow_config.set_values`
+with `write=False`); test `test_invalid_answers_create_no_wiki_and_record_no_consent`
+failed before and passes now.
+
 ## Results
 
 WIKI_PLACE_RESULT: PASS (deterministic, temporary HOME and repositories)

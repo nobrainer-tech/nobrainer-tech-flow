@@ -82,6 +82,16 @@ class WikiLocationTests(InitCase):
         self.assertEqual(2, taken.returncode)
         self.assertEqual(["notes.txt"], [p.name for p in busy.iterdir()])
 
+    def test_invalid_answers_create_no_wiki_and_record_no_consent(self) -> None:
+        done = self.apply({"tracker": "files", "priorities": True, "wiki_location": "beside"}, "--create-wiki",
+                          "--evidence-text", "yes, create it", "--yes")
+        self.assertEqual(2, done.returncode)
+        self.assertIn("priorities need the issues tracker", done.stderr)
+        target = self.repo.resolve().parent / "repo-wiki"
+        self.assertFalse(target.exists())
+        self.assertFalse(self.consent(target))
+        self.assertFalse(flow_config.config_path(self.repo).exists())
+
     def test_an_existing_wiki_inside_the_repository_is_still_found(self) -> None:
         write(self.repo, {"WIKI.md": "# Rules\n"})
         path, exists = flow_init.target_wiki(self.repo, {}, None)

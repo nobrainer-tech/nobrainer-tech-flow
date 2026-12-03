@@ -155,10 +155,12 @@ def target_wiki(cwd: Path, answers: dict, explicit: str | None) -> tuple[str | N
     return (str(path), False) if path else (None, False)
 
 
-def create_wiki(cwd: Path, path: str, source: str, words: str) -> None:
-    """Create the skeleton and record the user's answer as the wiki_write consent for it."""
+def create_wiki(cwd: Path, path: str, source: str, words: str, answers: dict) -> None:
+    """Check the whole setup first, then create the skeleton and record the user's answer
+    as the wiki_write consent for it: a rejected setup leaves no wiki and no consent."""
     import consent_store  # noqa: PLC0415
 
+    flow_config.set_values(flow_config.config_path(cwd), answers_to_assignments(answers, path), write=False)
     created = flow_wiki.create(Path(path))
     consent_store.grant(consent_store.project_identity(cwd), "wiki_write", "allow", str(Path(path).resolve()),
                         None, source, words, "user")
@@ -189,7 +191,7 @@ def wizard(cwd: Path, explicit: str | None, project: str) -> tuple[dict, str | N
         while reply.strip().lower() not in (*YES, *NO):
             reply = input(f"Create a new wiki at {wiki_path}? (yes/no): ")
         if reply.strip().lower() in YES:
-            create_wiki(cwd, wiki_path, "terminal", f"{reply.strip()} (create a new wiki at {wiki_path})")
+            create_wiki(cwd, wiki_path, "terminal", f"{reply.strip()} (create a new wiki at {wiki_path})", answers)
         else:
             wiki_path = None
     return answers, wiki_path
@@ -250,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.create_wiki:
                     if not args.evidence_text:
                         raise ValueError("--create-wiki needs --evidence-text with the user's words")
-                    create_wiki(cwd, wiki_path, "user-message", args.evidence_text)
+                    create_wiki(cwd, wiki_path, "user-message", args.evidence_text, answers)
                 else:
                     wiki_path = None  # nothing there yet: connect it later
         document = save(cwd, answers, wiki_path)
