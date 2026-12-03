@@ -35,15 +35,16 @@ def git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False)
 
 
-def alive(pid: int | None) -> bool:
-    """Whether the runner process PID still runs; unknown counts as running (and on Windows,
+def alive(pid: int | None, *, group: bool = False) -> bool:
+    """Whether a process or its group still runs; unknown counts as running (and on Windows,
     where a signal-0 probe would end the process)."""
     if not pid:
         return False
     if os.name == "nt":
         return True
     try:
-        os.kill(pid, 0)
+        probe = os.killpg if group else os.kill
+        probe(pid, 0)
     except ProcessLookupError:
         return False
     except OSError:  # it exists but belongs to someone else

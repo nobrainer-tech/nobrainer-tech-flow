@@ -111,9 +111,15 @@ records the runner's process; the next run gives back the claim and label of an 
 whose process no longer runs, and leaves one whose runner still runs alone (tests
 failing first).
 
+The integration review found two more cases in the same fixture. A detached agent
+can keep its worktree open after the runner stops. Recovery now waits for the recorded
+agent process group as well as the runner. An edit to the DoD during pending CI used to
+leave the saved `PASS` eligible for auto-merge. The runner now checks the current DoD on
+the same commit after CI turns green. Both regression tests failed on `0852dad`.
+
 ## Results
 
-AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 26 tests, fake CLI and gh)
+AUTOPILOT_RUNNER_RESULT: PASS (deterministic, 28 tests, fake CLI and gh)
 DOD_INFORMS_RESULT: PASS (no hook path denies or blocks on a DoD or a proof line; the unattended merge still needs PASS)
 
 Not checked here: a live run over a sandbox repository's issue queue with a real

@@ -35,12 +35,13 @@ An item is checkable when it carries a command in backticks that starts with `$ 
 ```
 
 The second item has no command, so the verdict is at best `NEEDS_MANUAL` until a person
-or a separate check confirms it. A verdict informs; it never blocks daily work. Hooks
-show it, scripts and CI may read `flow_dod.py`'s exit code when they ask for one, and
-only an unattended merge (autopilot or a routine, no person present) waits for `PASS`. A DoD read from an issue runs its commands only when
+or a separate check confirms it. A DoD read from an issue runs its commands only when
 the issue's author has write access (owner, member or collaborator); otherwise the
 verdict is `UNTRUSTED` and nothing runs. A pass describes one commit: after a new
 commit, check again.
+
+A verdict informs daily work. Scripts and CI can read the exit code, and only an
+unattended merge waits for `PASS`.
 
 ## Claude Code guards
 

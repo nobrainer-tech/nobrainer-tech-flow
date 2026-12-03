@@ -25,11 +25,13 @@ a person resets it. A task-file item's prompt names the file in the main checkou
 person can settle (`NEEDS_MANUAL`, `UNTRUSTED`) ends the rounds at once. Pushed work
 gets a PR whatever the verdict (with `pr.open` `allowed` and the `open_pr` consent); only
 the unattended merge waits for `PASS` and needs the `auto_merge` consent for the PR's
-own base (read from GitHub); checks still running are awaited `--checks-wait-minutes`,
-and they and a merge queue are checked again on the next run. A task-file item's PR
+own base (read from GitHub). `--checks-wait-minutes` controls how long a run waits for CI.
+The next run checks pending CI and queued merges again. Before asking GitHub to merge,
+the runner checks the current DoD against the same commit once CI passes. A task-file item's PR
 names the file and closes no issue. A PR GitHub failed to open is tried again on the next run, and
-a runner error releases the item's claim so a later run can take it; so does the next run for
-an item whose runner was killed mid-work (its recorded process no longer runs). Claim and outcome labels need
+a runner error releases the item's claim so a later run can take it. After an interruption,
+the next run releases the claim once the runner and the agent's recorded process group
+have both stopped. Claim and outcome labels need
 the `issues` consent. Every consent is checked for the repository `origin` points to, where the
 pushes and PRs land. Items still waiting (a person, checks, a merge queue) are skipped
 without using a `--max-items` slot. A line `NEEDS_DECISION: ...` in the agent's output is a gate: one

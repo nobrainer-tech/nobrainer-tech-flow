@@ -54,6 +54,17 @@ class ReviewFixTests(base.AutopilotCase):
         self.assertIn("ITEM 5: MERGED (checks rechecked)", second.stdout)
         self.assertEqual(1, len(self.merges()))
 
+    def test_a_changed_dod_stops_the_pending_auto_merge(self) -> None:
+        self.auto_merge()
+        self.env["FAKE_CHECKS"] = "8"
+        first = self.autopilot("--execute", "--checks-wait-minutes", "0", plan={"5": "commit"})
+        self.assertIn("ITEM 5: CHECKS_PENDING", first.stdout)
+        self.issue_body("## DoD\n- [ ] second feature exists `$ test -f second-feature.txt`\n")
+        self.env["FAKE_CHECKS"] = "0"
+        second = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: NEEDS_REVIEW", second.stdout)
+        self.assertEqual([], self.merges())
+
     def test_a_manual_dod_item_opens_the_pr_and_hands_over(self) -> None:
         self.issue_body(MANUAL)
         self.auto_merge()
@@ -68,6 +79,7 @@ class SecondReviewTests(ReviewFixTests):
     test_text_in_a_dod_item_is_never_read_as_the_verdict = None
     test_the_claim_label_needs_the_issues_consent = None
     test_running_checks_are_checked_again_on_the_next_run = None
+    test_a_changed_dod_stops_the_pending_auto_merge = None
     test_a_manual_dod_item_opens_the_pr_and_hands_over = None
 
     def test_a_resumed_merge_needs_consent_for_the_prs_own_base(self) -> None:
@@ -227,14 +239,15 @@ class SixthReviewTests(base.AutopilotCase):
         prompt = next(call for call in self.calls() if "args" in call)["args"]
         self.assertTrue(any(str((tasks / "5.md").resolve()) in word for word in prompt), prompt)
 
-    def interrupted(self, pid: int) -> list:
+    def interrupted(self, pid: int, agent_pid: int | None = None) -> list:
         issues = json.loads(self.env["FAKE_ISSUES"])
         issues[0]["labels"].append({"name": "in-progress"})  # left by a runner that was killed
         self.env["FAKE_ISSUES"] = json.dumps(issues)
         self.grant("issues")
         state = self.repo / ".nobrainer" / "autopilot" / "state.json"
         state.parent.mkdir(parents=True, exist_ok=True)
-        state.write_text(json.dumps({"items": {"5": {"rounds": 1, "state": "WORKING", "pid": pid}},
+        state.write_text(json.dumps({"items": {"5": {"rounds": 1, "state": "WORKING", "pid": pid,
+                                                      "agent_pid": agent_pid}},
                                      "notifications": []}), encoding="utf-8")
         self.autopilot("--execute")
         return [c["gh"] for c in self.calls() if "gh" in c and c["gh"][:2] == ["issue", "edit"]]
@@ -251,6 +264,21 @@ class SixthReviewTests(base.AutopilotCase):
         import os  # noqa: PLC0415
 
         self.assertFalse(any("--remove-label" in c for c in self.interrupted(os.getpid())))
+
+    def test_an_item_whose_agent_survived_the_runner_is_left_alone(self) -> None:
+        import os  # noqa: PLC0415
+        import subprocess  # noqa: PLC0415
+
+        if os.name != "posix":
+            self.skipTest("process groups require POSIX")
+        gone = subprocess.Popen([sys.executable, "-c", "pass"])
+        gone.wait()
+        agent = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(20)"], start_new_session=True)
+        try:
+            self.assertFalse(any("--remove-label" in c for c in self.interrupted(gone.pid, agent.pid)))
+        finally:
+            agent.terminate()
+            agent.wait(timeout=5)
 
 if __name__ == "__main__":
     import unittest

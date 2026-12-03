@@ -170,10 +170,17 @@ class Runner:
             if checks == "PENDING":
                 entry["state"] = "CHECKS_PENDING"  # the next run checks again
                 return
-            if checks == "PASS" and hub.merge(self.repo, branch, entry["head"]):
-                merged = hub.pr_state(self.repo, branch).get("state") == "MERGED"
-                entry["state"] = "MERGED" if merged else "MERGE_QUEUED"  # a merge queue: checked again
-                return self.mark(picked, "MERGED") if merged else None
+            if checks == "PASS":
+                path, _ = self.worktree(item_id)
+                # The issue or task file may have changed while checks were running.
+                current = git(path, "rev-parse", "HEAD").stdout.strip()
+                entry["dod"] = self.dod(path, picked) if current == entry["head"] else "STALE"
+                if entry["dod"] != "PASS":
+                    entry["state"] = "NEEDS_REVIEW"
+                elif hub.merge(self.repo, branch, entry["head"]):
+                    merged = hub.pr_state(self.repo, branch).get("state") == "MERGED"
+                    entry["state"] = "MERGED" if merged else "MERGE_QUEUED"
+                    return self.mark(picked, "MERGED") if merged else None
         self.mark(picked, entry["state"])
         self.notify(item_id, f"DoD {entry['dod']} on {entry['head'][:12]}; {entry['state'].lower().replace('_', ' ')}: "
                              f"{entry.get('pr') or branch}")
@@ -185,12 +192,19 @@ class Runner:
         hub.prepare_worktree(self.repo, self.base, path, branch)
         entry.update(branch=branch, worktree=str(path), state="WORKING", title=picked["title"],
                      source=picked["source"], pid=os.getpid())
+
+        def record_agent(pid: int) -> None:
+            entry["agent_pid"] = pid
+            self.save()
+
         feedback = entry.get("feedback", "")
         while entry["rounds"] < self.args.max_rounds:
             entry["rounds"] += 1
             self.save()
             command, env = self.command(self.brief(picked, feedback))
-            code, output = routine_run.run_capped(command, path, env, self.args.timeout_minutes)
+            code, output = routine_run.run_capped(command, path, env, self.args.timeout_minutes,
+                                                  on_start=record_agent)
+            entry.pop("agent_pid", None)
             if code is None:  # the whole process group was stopped at the cap
                 output, feedback = "", f"stopped at the {self.args.timeout_minutes}-minute cap"
                 continue
@@ -230,11 +244,16 @@ class Runner:
                   f"{self.args.max_rounds} rounds)")
             print("  nothing was written; add --execute to run")
             return 0
-        for item_id, entry in list(self.state["items"].items()):  # checks still running; cut-off runs
+        for item_id, entry in self.state["items"].items():
+            if entry.get("state") == "WORKING" and (hub.alive(entry.get("pid"))
+                                                    or hub.alive(entry.get("agent_pid"), group=True)):
+                print(f"AUTOPILOT_BUSY: item {item_id} still has a running process")
+                return 0
+        for item_id, entry in self.state["items"].items():  # checks still running; cut-off runs
             if entry.get("state") in RECHECK:
                 self.finish({"next": item_id, "title": entry.get("title", ""), "source": entry.get("source")}, entry)
                 print(f"ITEM {item_id}: {entry['state']} (checks rechecked)")
-            elif entry.get("state") == "WORKING" and not hub.alive(entry.get("pid")):  # its runner was killed
+            elif entry.get("state") == "WORKING":  # both the runner and agent have stopped
                 self.release(item_id)
                 entry["state"] = "INTERRUPTED"
         handled, seen = 0, set()
