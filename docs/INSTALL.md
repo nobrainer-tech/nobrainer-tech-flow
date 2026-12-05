@@ -25,7 +25,9 @@ npx nobrainer-tech-flow@2.14.0 --client codex --apply
 npx nobrainer-tech-flow@2.14.0 --client codex --undo --apply
 ```
 
-Use claude for Claude Code, opencode or copilot for those clients. Add --home PATH
+Use claude for Claude Code, opencode or copilot for those clients. DeepSeek
+Harness is not a choice here; install it with `scripts/install_skills.py --client dsh`
+(see [DeepSeek Harness](#deepseek-harness)). Add --home PATH
 for an isolated profile. The package is published on
 [npm](https://www.npmjs.com/package/nobrainer-tech-flow); each release lists its
 version there.
@@ -91,7 +93,8 @@ every failed command. The first installer command is a dry-run; stop the block
 there to read the plan, then run the `--apply` command.
 
 `scripts/install.sh` is the shortest path for one client (`claude`, `codex`,
-`opencode` or `copilot`). It needs no Python and asks nothing; it runs as `sh` on
+`opencode` or `copilot`; DeepSeek Harness uses `install_skills.py --client dsh`).
+It needs no Python and asks nothing; it runs as `sh` on
 macOS, Linux and WSL (tested with dash, bash, busybox and zsh emulating sh), and in
 Git Bash on Windows. Run it where the agent runs: an install made inside WSL lands in the WSL
 home, which a Windows-native client does not read.
@@ -610,6 +613,17 @@ discovery and first routing. Manifest parsing alone is `REPOSITORY_CHECKED`.
 `.kimi-plugin/plugin.json` exposes `./skills/` and selects `nobrainer-tech-flow` at session
 start. Its instructions explicitly refuse invented visible-session transport.
 Verify the exact installed version and clean-session behavior.
+
+### DeepSeek Harness
+
+`scripts/install_skills.py --client dsh` links the skills into `$DSH_HOME/skills`
+(default `~/.dsh/skills`); `--client agents` uses the shared `~/.agents/skills`.
+DSH watches its skill roots, so an install needs no restart. It has no
+`SessionStart` hook: the bootstrap stays a written rule and the guards run when
+the agent runs them. `install_skills.py` has no undo; to remove the install, run
+`find "${DSH_HOME:-$HOME/.dsh}/skills" -maxdepth 1 -type l -lname "$PWD/skills/*" -delete`
+from this checkout, which deletes only the links that point into it.
+See `adapters/dsh/README.md`.
 
 ### Pi
 

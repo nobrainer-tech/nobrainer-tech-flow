@@ -93,6 +93,7 @@ not mean the external client's parser accepted or loaded the package.
 | GitHub Copilot CLI | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: portable installer and repository instructions; no bootstrap | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Gemini CLI | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: extension manifest and owned context include | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Kimi Code | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: canonical skills path, `nobrainer-tech-flow` session-start field and native-tool boundary | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
+| DeepSeek Harness | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: adapter manifest, `install_skills.py --client dsh` destination, package entry and repository tests | `CLIENT_LOADED`: this checkout installed with `--client dsh` into `$DSH_HOME/skills`, discovered there by DSH Desktop 0.2.2-rc.5, and the canonical body returned under explicit invocation (2026-12-03) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Devin CLI | `SOURCE_VALIDATED` | no dedicated adapter | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Pi | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: package resources and per-request dedupe transform | `CLIENT_LOADED`: resource loader `0.87.1` only, no session (see the current-source readback) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Hermes Agent | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: root Agent Plugins v1 manifest only; no bootstrap | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
@@ -136,7 +137,7 @@ was read back. It says nothing about routing or model behavior.
 | Claude Code marketplace in this repository | `DISTRIBUTED` | 2026-10-28, Claude Code `2.1.310`, empty `CLAUDE_CONFIG_DIR`: `claude plugin marketplace add nobrainer-tech/nobrainer-tech-flow` and `claude plugin install nobrainer-tech-flow@nobrainer-tech` installed the default branch (2.7.3), listed as enabled |
 | Codex marketplace in this repository | `DISTRIBUTED` | 2026-10-28, Codex `0.163.0`, empty `CODEX_HOME`: `codex plugin marketplace add nobrainer-tech/nobrainer-tech-flow` and `codex plugin add nobrainer-tech-flow@nobrainer-tech` installed 2.7.3, listed as installed and enabled |
 | Claude plugin directory and OpenAI plugin directory | `NOT_PUBLISHED` | Neither directory lists the plugin yet; submission is a maintainer step ([releasing](RELEASING.md), step 5) |
-| Cursor, Gemini CLI, Kimi Code and Pi registries | `NOT_PUBLISHED` | These clients install from this repository; see the [installation guide](INSTALL.md#client-channels) |
+| Cursor, Gemini CLI, Kimi Code, Pi and DeepSeek Harness installs | `NOT_PUBLISHED` | These clients install from this repository; see the [installation guide](INSTALL.md#client-channels) |
 
 Both marketplaces follow the default branch. Each release repeats this readback for the new
 version ([releasing](RELEASING.md), step 3). An install readback is `CLIENT_LOADED`

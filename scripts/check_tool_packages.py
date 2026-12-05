@@ -42,6 +42,8 @@ TOOL_PACKAGES = {
     "cursor": {"repository": [".cursor-plugin/plugin.json", "hooks/hooks-cursor.json"]},
     "kimi": {"repository": [".kimi-plugin/plugin.json"]},
     "copilot": {"npm": ["bin/nobrainer-tech-flow.mjs", "scripts/install.py", "scripts/install_skills.py"]},
+    "dsh": {"repository": ["scripts/install_skills.py", "adapters/dsh/manifest.json",
+                           "skills/nobrainer-tech-flow/SKILL.md"]},
     "generic": {"npm": ["skills/nobrainer-tech-flow/SKILL.md", "skills/can-do/SKILL.md"],
                 "zip": ["plugin.json", "mcp.json", "skills/nobrainer-tech-flow/SKILL.md", "skills/can-do/SKILL.md"]},
 }
