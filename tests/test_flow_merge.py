@@ -203,6 +203,12 @@ class GateTests(MergeCase):
         self.assertIn("MERGE_NOT_READY", self.gate(facts(mergeStateStatus="DIRTY")))
         self.assertIn("could not be read", self.gate(None))
 
+    def test_a_merge_under_the_users_consent_is_pinned_too(self) -> None:
+        consent_store.grant(self.project, "auto_merge", "allow", "owner/repo", "main", "user-message",
+                            "yes, merge it", "user")
+        self.assertIsNone(self.gate(facts()))  # no DoD needed under the user's word, but the head is pinned
+        self.assertIn(f"--match-head-commit {HEAD}", self.gate(facts(), "gh pr merge 5 --merge"))
+
     def test_switched_off_the_hook_asks_for_the_users_word(self) -> None:
         self.dod("PASS")
         self.deny()
