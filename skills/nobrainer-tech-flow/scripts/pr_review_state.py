@@ -41,8 +41,8 @@ def login(node):
 
 def fetch(repo, number, cursor=None):
     owner, name = repo.split("/", 1)
-    args = ["gh", "api", "graphql", "-f", f"query={QUERY}", "-F", f"owner={owner}",
-            "-F", f"name={name}", "-F", f"number={number}"]
+    args = ["gh", "api", "graphql", "-f", f"query={QUERY}", "-f", f"owner={owner}",
+            "-f", f"name={name}", "-F", f"number={number}"]
     if cursor:
         args += ["-f", f"cursor={cursor}"]
     out = subprocess.run(

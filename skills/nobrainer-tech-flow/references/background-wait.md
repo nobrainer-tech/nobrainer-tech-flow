@@ -6,8 +6,8 @@ resends the whole context.
 
 ## The loop
 
-1. Write or pick a check: a command that prints one word. `WORKING` means keep
-   waiting; any other word is the new state. Give the check its own timeout
+1. Write or pick a check: a command that prints one line. `WORKING` means keep
+   waiting; a line starting with any other word is the new state. Give the check its own timeout
    (for example `ssh -o ConnectTimeout=10`).
 2. Run it under the waiter from MAIN, not from a short-lived worker, since a job
    ends with the worker that started it:
@@ -16,7 +16,7 @@ resends the whole context.
    python3 scripts/wait_for.py EVERY_S LIMIT_S -- CHECK_COMMAND [ARGS...]
    ```
 
-   It prints one line, `STATE: <word>`, and exits `0` on a new state (not
+   It prints one line, `STATE: <the check's line>`, and exits `0` on a new state (not
    necessarily success), `3` after five failed checks in a row and `124` at the
    limit. Choose the limit from how long the work normally takes.
 3. Let its exit wake the session, then read the word and act on it. After a push

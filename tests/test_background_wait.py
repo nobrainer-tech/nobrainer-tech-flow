@@ -71,6 +71,10 @@ class WaitForTests(unittest.TestCase):
         self.assertEqual(0, done.returncode)
         self.assertEqual("STATE: MERGED", done.stdout.strip())
 
+    def test_the_whole_state_line_is_kept(self) -> None:
+        self.assertEqual(("REVIEWED codex head=abc1234 findings=no", 0),
+                         self.run_wait(["WORKING", "REVIEWED codex head=abc1234 findings=no"]))
+
     def test_usage_errors_exit_2(self) -> None:
         for args in ([], ["1", "10", "check"], ["x", "10", "--", "check"], ["0", "10", "--", "check"]):
             with self.subTest(args=args):
@@ -98,6 +102,22 @@ class PrReviewStateTests(unittest.TestCase):
         self.assertIsNone(pr_review_state.copilot_state(self.pr([old]), self.HEAD))
         new = dict(old, commit={"oid": self.HEAD})
         self.assertIn("REVIEWED copilot", pr_review_state.copilot_state(self.pr([new]), self.HEAD))
+
+    def test_repository_names_are_sent_as_strings(self) -> None:
+        calls = []
+
+        def fake_run(args, **_kwargs):
+            calls.append(args)
+            raise subprocess.SubprocessError("stop")
+
+        original = pr_review_state.subprocess.run
+        pr_review_state.subprocess.run = fake_run
+        self.addCleanup(setattr, pr_review_state.subprocess, "run", original)
+        with self.assertRaises(subprocess.SubprocessError):
+            pr_review_state.fetch("owner/123", 7)
+        args = calls[0]
+        self.assertEqual("-f", args[args.index("name=123") - 1])
+        self.assertEqual("-F", args[args.index("number=7") - 1])
 
     def test_codex_running_is_not_a_review(self) -> None:
         pr = self.pr(comments=[self.codex_comment(self.HEAD, "running")])
