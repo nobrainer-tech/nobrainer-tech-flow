@@ -37,7 +37,7 @@ from flow_config import state_dir  # noqa: E402
 
 FIELDS = ("number,url,state,isDraft,baseRefName,headRefOid,mergeStateStatus,reviewDecision,reviewRequests,"
           "body,closingIssuesReferences")  # closingIssuesReferences carries each issue's repository
-TASK_FILE = re.compile(r"\.nobrainer/tasks/([A-Za-z0-9_.-]+?)\.md")
+TASK_FILE = re.compile(r"\.nobrainer/tasks/([^`'\"\n/]+?)\.md")  # spaces allowed, as task files allow them
 MERGEABLE = ("CLEAN", "HAS_HOOKS", "UNSTABLE")  # UNSTABLE: only checks that are not required fail
 PR_URL = re.compile(r"https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)")
 THREADS = ("query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name)"

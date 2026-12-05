@@ -118,6 +118,8 @@ class ReadinessTests(MergeCase):
         bundle = facts(closingIssuesReferences=[{"number": 5}, {"number": 6}],
                        body="Fixes #5\nFixes #6\nTask file `.nobrainer/tasks/7.md`")
         self.assertEqual({"issue-5", "issue-6", "file-7"}, flow_merge.covered_keys(bundle))
+        spaced = facts(body="Task file `.nobrainer/tasks/5.md`\nTask file `.nobrainer/tasks/5 extra.md`")
+        self.assertEqual({"file-5", "file-5 extra"}, flow_merge.covered_keys(spaced))
         self.assertIn("no DoD verdict recorded for file-7, issue-6", " ".join(flow_merge.readiness(self.repo, bundle)))
         self.dod("PASS", key="issue-6")
         self.dod("PASS", key="file-7")
