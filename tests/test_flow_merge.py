@@ -16,11 +16,14 @@ sys.path.insert(0, str(ROOT / "skills" / "nobrainer-tech-flow" / "scripts"))
 
 import consent_store  # noqa: E402
 import flow_config  # noqa: E402
+import flow_dod  # noqa: E402
 import flow_gates  # noqa: E402
 import flow_merge  # noqa: E402
 
 HEAD = "a" * 40
 URL = "https://github.com/owner/repo/pull/5"
+READ_CRITERIA = flow_merge.criteria_text  # the real reader, before the tests replace it
+CRITERIA = "## DoD\n- [ ] the feature works: `true`\n"
 
 
 def facts(**changes) -> dict:
@@ -45,11 +48,15 @@ class MergeCase(unittest.TestCase):
         threads = mock.patch.object(flow_merge, "unresolved_threads", return_value=0)
         self.threads = threads.start()
         self.addCleanup(threads.stop)
+        criteria = mock.patch.object(flow_merge, "criteria_text", return_value=CRITERIA)
+        self.criteria = criteria.start()
+        self.addCleanup(criteria.stop)
 
     def dod(self, verdict: str, head: str = HEAD, key: str = "issue-5") -> None:
         folder = flow_config.state_dir(self.repo) / "dod"
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{key}-{head}.json").write_text(json.dumps({"verdict": verdict}), encoding="utf-8")
+        record = {"key": key, "verdict": verdict, "dod_fingerprint": flow_dod.fingerprint(flow_dod.parse(CRITERIA))}
+        (folder / f"{key}-{head}.json").write_text(json.dumps(record), encoding="utf-8")
 
     def deny(self, base: str | None = None) -> None:
         consent_store.grant(self.project, "auto_merge", "deny", "owner/repo", base, "user-message",
@@ -85,6 +92,23 @@ class ReadinessTests(MergeCase):
         self.assertEqual([], flow_merge.readiness(self.repo, facts()))
         self.dod("FAIL", key="task-7")
         self.assertIn("DoD FAIL", " ".join(flow_merge.readiness(self.repo, facts())))
+
+    def test_an_edited_dod_voids_the_recorded_pass(self) -> None:
+        self.dod("PASS")
+        self.criteria.return_value = CRITERIA + "- [ ] a new criterion: `true`\n"
+        self.assertIn("changed after the check", " ".join(flow_merge.readiness(self.repo, facts())))
+        self.criteria.return_value = None
+        self.assertIn("could not be read again", " ".join(flow_merge.readiness(self.repo, facts())))
+
+    def test_the_task_file_a_pass_was_checked_against_is_read_again(self) -> None:
+        tasks = self.repo / ".nobrainer" / "tasks"
+        tasks.mkdir(parents=True)
+        (tasks / "7.md").write_text(CRITERIA, encoding="utf-8")
+        self.assertEqual(CRITERIA, READ_CRITERIA(self.repo, {"key": "file-7"}))
+        moved = Path(self.tmp.name) / "elsewhere.md"
+        moved.write_text("other", encoding="utf-8")
+        self.assertEqual("other", READ_CRITERIA(self.repo, {"key": "file-7", "source": str(moved)}))
+        self.assertIsNone(READ_CRITERIA(self.repo, {"key": "file-missing"}))
 
     def test_github_holds_the_merge_until_checks_reviews_and_threads_are_done(self) -> None:
         self.dod("PASS")

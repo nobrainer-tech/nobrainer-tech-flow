@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills" / "nobrainer-tech-flow" / "scripts"))
@@ -84,6 +85,23 @@ class AreaTests(unittest.TestCase):
         self.assertEqual({"1", "2"}, set(claims))
         _, result, _ = self.next(items)
         self.assertEqual("3", result["next"])
+
+    def test_a_failed_bundle_label_takes_back_the_labels_it_added(self) -> None:
+        items = [issue(1, ["P1", "area:billing"], "2026-12-01"), issue(2, ["P2", "area:billing"], "2026-12-02")]
+        calls = []
+
+        def gh(command, **kwargs):
+            calls.append(command)
+            failed = command[:3] == ["gh", "issue", "edit"] and command[3] == "2" and "--add-label" in command
+            return subprocess.CompletedProcess(command, 1 if failed else 0, "", "boom" if failed else "")
+
+        with mock.patch.object(flow_queue, "label_consent", return_value=(True, "")), \
+                mock.patch.object(flow_queue.subprocess, "run", side_effect=gh):
+            code, result, err = self.next(items, "--bundle", "1", "--claim-label", "in-progress")
+        self.assertEqual((2, None), (code, result))
+        self.assertIn("CLAIM_LABEL_FAILED", err)
+        self.assertIn(["gh", "issue", "edit", "1", "--remove-label", "in-progress"], calls)
+        self.assertEqual({}, flow_queue.read_claims(flow_config.state_dir(self.repo) / "queue"))
 
 
 if __name__ == "__main__":

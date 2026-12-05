@@ -124,7 +124,8 @@ A pull request merges without asking anyone once its definition of done is met o
 current head commit. `flow_merge.py check [PR]` prints `MERGE_READY` only when all of
 these hold:
 
-- `flow_dod.py check` recorded `PASS` for that exact commit, and nothing else;
+- `flow_dod.py check` recorded `PASS` for that exact commit, and nothing else, and the
+  issue's or task file's DoD still reads as it did when checked;
 - GitHub reports the PR open, not a draft and mergeable with the required checks green;
 - no requested review is still pending (a review bot counts) and no change request stands;
 - every review thread is resolved (reply to each one first).

@@ -5,7 +5,7 @@ Flow's default (`pr.auto_merge` true): a pull request merges as soon as its defi
 of done is met on the current head commit. That means all of:
 
 - a DoD `PASS` that `flow_dod.py check` recorded for that exact commit (and no other
-  verdict recorded for it);
+  verdict recorded for it), for criteria that still read the same in the issue or task file;
 - GitHub reports it open, not a draft, and mergeable with the required checks green
   (merge state `CLEAN`, `HAS_HOOKS` or `UNSTABLE`);
 - no requested review is still pending (a review bot counts) and no change request stands;
@@ -31,6 +31,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import flow_dod  # noqa: E402
 from flow_config import state_dir  # noqa: E402
 
 FIELDS = "number,url,state,isDraft,baseRefName,headRefOid,mergeStateStatus,reviewDecision,reviewRequests"
@@ -100,27 +101,50 @@ def github_blockers(cwd: Path | str | None, facts: dict) -> list[str]:
     return blockers
 
 
-def dod_verdicts(cwd: Path | str, head: str) -> list[str]:
-    """Every DoD verdict flow_dod.py recorded for the commit HEAD."""
+def dod_records(cwd: Path | str, head: str) -> list[dict]:
+    """Every DoD result flow_dod.py recorded for the commit HEAD."""
     if not re.fullmatch(r"[0-9a-f]{40}", head or ""):
         return []
     folder = state_dir(Path(cwd)) / "dod"
-    verdicts = []
+    records = []
     for path in sorted(folder.glob(f"*-{head}.json")) if folder.is_dir() else []:
         try:
-            verdicts.append(str(json.loads(path.read_text(encoding="utf-8")).get("verdict")))
+            records.append(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError):
-            verdicts.append("UNREADABLE")
-    return verdicts
+            records.append({"verdict": "UNREADABLE"})
+    return records
+
+
+def criteria_text(cwd: Path | str, record: dict) -> str | None:
+    """The DoD text as it reads now in the record's issue or task file; None if unreadable."""
+    key = str(record.get("key") or "")
+    try:
+        issue = re.fullmatch(r"issue-(\d+)", key)
+        if issue:
+            return flow_dod.issue_source(Path(cwd), int(issue[1]))[0]
+        source = record.get("source") or (
+            str(Path(cwd) / ".nobrainer" / "tasks" / f"{key[5:]}.md") if key.startswith("file-") else None)
+        return Path(source).read_text(encoding="utf-8") if source else None
+    except (OSError, RuntimeError, ValueError):
+        return None
 
 
 def dod_blocker(cwd: Path | str, head: str) -> str | None:
-    verdicts = dod_verdicts(cwd, head)
+    records = dod_records(cwd, head)
     short = (head or "?")[:12]
-    if not verdicts:
+    if not records:
         return f"no DoD verdict recorded for the head commit {short}: run flow_dod.py check on that commit"
-    other = [verdict for verdict in verdicts if verdict != "PASS"]
-    return f"DoD {other[0]} on the head commit {short}" if other else None
+    for record in records:
+        if record.get("verdict") != "PASS":
+            return f"DoD {record.get('verdict')} on the head commit {short}"
+    for record in records:  # an edited DoD makes the recorded pass describe other criteria
+        key = record.get("key") or "?"
+        text = criteria_text(cwd, record)
+        if text is None:
+            return f"the DoD of {key} could not be read again to confirm it is unchanged"
+        if record.get("dod_fingerprint") != flow_dod.fingerprint(flow_dod.parse(text)):
+            return f"the DoD of {key} changed after the check: run flow_dod.py check again"
+    return None
 
 
 def readiness(cwd: Path | str, facts: dict) -> list[str]:

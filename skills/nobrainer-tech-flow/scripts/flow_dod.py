@@ -106,11 +106,14 @@ def result_path(cwd: Path, key: str, head: str) -> Path:
     return state_dir(cwd) / "dod" / f"{safe}-{head}.json"
 
 
-def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dirty: bool = False) -> dict:
+def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dirty: bool = False,
+          source: str | None = None) -> dict:
     head = _git(cwd, "rev-parse", "HEAD") or "no-commit"
     items = parse(text)
     result = {"key": key, "head": head, "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
               "items": items, "verdict": None, "dod_fingerprint": fingerprint(items)}
+    if source:  # a task file's path, so the merge check can read its criteria again
+        result["source"] = source
     dirty = bool(tree_changes(cwd))  # untracked inputs count: a pass must describe the commit
     if not items:
         result["verdict"] = "BLOCKED"
@@ -199,7 +202,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "parse":
         print(json.dumps(parse(text), indent=2))
         return 0
-    result = check(args.cwd, key, text, trusted, args.timeout, args.allow_dirty)
+    source = None if args.issue else str(args.file.resolve())
+    result = check(args.cwd, key, text, trusted, args.timeout, args.allow_dirty, source)
     for item in result["items"]:
         print(f"{item.get('status', '-'):12} {item['text']}")
     print(f"DOD_{result['verdict']}: {key} at {result['head'][:12]}")

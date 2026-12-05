@@ -227,13 +227,23 @@ def main(argv: list[str] | None = None, *, before_claim: Callable[[dict, bool], 
                 if args.claim_label and source == "issues" and not allowed:
                     print(f"CLAIM_LABEL_SKIPPED: {reason}; claimed in this checkout only", file=sys.stderr)
                 elif args.claim_label and source == "issues":
-                    # The shared claim first: a failure leaves no local claim behind.
+                    # The shared claim first: a failure takes back the labels it added and
+                    # leaves no local claim behind.
+                    done: list[str] = []
                     for item in (chosen, *bundle):
                         labelled = subprocess.run(["gh", "issue", "edit", item["id"], "--add-label", args.claim_label],
                                                   cwd=args.cwd, capture_output=True, text=True, check=False)
                         if labelled.returncode != 0:
                             print(f"CLAIM_LABEL_FAILED: {labelled.stderr.strip()[:200]}", file=sys.stderr)
+                            for number in done:
+                                undone = subprocess.run(["gh", "issue", "edit", number, "--remove-label",
+                                                         args.claim_label], cwd=args.cwd, capture_output=True,
+                                                        text=True, check=False)
+                                if undone.returncode != 0:
+                                    print(f"CLAIM_LABEL_LEFT: {number} keeps {args.claim_label}; release it with "
+                                          f"flow_queue.py release {number}", file=sys.stderr)
                             return 2
+                        done.append(item["id"])
                 for item in (chosen, *bundle):
                     claims[item["id"]] = time.time()
                 write_atomic(folder / "claims.json", json.dumps(claims) + "\n")
