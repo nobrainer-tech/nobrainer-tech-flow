@@ -25,6 +25,13 @@ python3 scripts/install_skills.py --client dsh --apply    # link all skills into
 python3 scripts/install_skills.py --client agents --apply # or the shared ~/.agents/skills root
 ```
 
+`install_skills.py` has no undo. To remove the DSH install, delete only the links
+that point into this checkout, from the checkout root:
+
+```sh
+find "${DSH_HOME:-$HOME/.dsh}/skills" -maxdepth 1 -type l -lname "$PWD/skills/*" -delete
+```
+
 `scripts/install.py --client dsh` is not wired yet: that entry hands the client to
 the personalization and guided-setup helpers, which model Claude Code, Codex,
 OpenCode, Copilot and the shared agents folder only. Use `install_skills.py` for DSH

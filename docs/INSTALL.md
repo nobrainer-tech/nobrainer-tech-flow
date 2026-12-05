@@ -25,8 +25,9 @@ npx nobrainer-tech-flow@2.14.0 --client codex --apply
 npx nobrainer-tech-flow@2.14.0 --client codex --undo --apply
 ```
 
-Use claude for Claude Code, opencode or copilot for those clients, and dsh
-for DeepSeek Harness. Add --home PATH
+Use claude for Claude Code, opencode or copilot for those clients. DeepSeek
+Harness is not a choice here; install it with `scripts/install_skills.py --client dsh`
+(see [DeepSeek Harness](#deepseek-harness)). Add --home PATH
 for an isolated profile. The package is published on
 [npm](https://www.npmjs.com/package/nobrainer-tech-flow); each release lists its
 version there.
@@ -619,7 +620,10 @@ Verify the exact installed version and clean-session behavior.
 (default `~/.dsh/skills`); `--client agents` uses the shared `~/.agents/skills`.
 DSH watches its skill roots, so an install needs no restart. It has no
 `SessionStart` hook: the bootstrap stays a written rule and the guards run when
-the agent runs them. See `adapters/dsh/README.md`.
+the agent runs them. `install_skills.py` has no undo; to remove the install, run
+`find "${DSH_HOME:-$HOME/.dsh}/skills" -maxdepth 1 -type l -lname "$PWD/skills/*" -delete`
+from this checkout, which deletes only the links that point into it.
+See `adapters/dsh/README.md`.
 
 ### Pi
 

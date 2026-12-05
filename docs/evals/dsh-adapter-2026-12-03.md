@@ -46,8 +46,8 @@ Client readback of **this checkout**, not of another artifact:
    checkout's 2.14.0 release (the version carrying `can-do`, config, tools and
    init references), not the earlier release copy from `~/.agents/skills`.
 
-The install is left in place on this machine; it is undone with
-`python3 scripts/install_skills.py --client dsh --undo --apply`.
+The install is left in place on this machine. `install_skills.py` has no undo;
+`adapters/dsh/README.md` gives the command that deletes only this checkout's links.
 
 ## Results
 
