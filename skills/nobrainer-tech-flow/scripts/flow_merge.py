@@ -124,8 +124,9 @@ def task_path(cwd: Path | str, stem: str) -> Path:
 
 
 def pr_repo(facts: dict) -> str | None:
+    """`host/owner/name` of the PR, so an Enterprise host is kept."""
     match = PR_URL.fullmatch(facts.get("url") or "")
-    return f"{match[2]}/{match[3]}" if match else None
+    return f"{match[1]}/{match[2]}/{match[3]}" if match else None
 
 
 def criteria_text(cwd: Path | str, record: dict, repo: str | None = None) -> str | None:
@@ -135,7 +136,8 @@ def criteria_text(cwd: Path | str, record: dict, repo: str | None = None) -> str
     try:
         issue = re.fullmatch(r"issue-(\d+)", key)
         if issue and repo:
-            raw = _gh(cwd, "api", f"repos/{repo}/issues/{issue[1]}")
+            host, owner_name = repo.split("/", 1)
+            raw = _gh(cwd, "api", f"repos/{owner_name}/issues/{issue[1]}", "--hostname", host)
             return (json.loads(raw).get("body") or "") if raw else None
         if issue:
             return flow_dod.issue_source(Path(cwd), int(issue[1]))[0]
@@ -153,7 +155,7 @@ def covered_keys(facts: dict) -> set[str]:
 
 def foreign_issues(facts: dict) -> list[str]:
     """Issues the PR closes in another repository: their DoD cannot be checked in this one."""
-    own, found = pr_repo(facts), []
+    own, found = (pr_repo(facts) or "").split("/", 1)[-1], []
     for ref in facts.get("closingIssuesReferences") or []:
         repository = ref.get("repository") or {}
         name = f"{(repository.get('owner') or {}).get('login', '')}/{repository.get('name', '')}"

@@ -80,5 +80,11 @@ The fourth review: the hook let an unpinned `gh pr merge` through, so a push aft
 check could merge an unchecked commit. A default merge must now carry
 `--match-head-commit` equal to the checked head (`test_a_default_merge_must_be_pinned_to_the_checked_head`).
 
+The fifth review: the unattended runner checked only its own item's DoD and GitHub's
+state, so a PR edited to close another issue merged without that issue's DoD; it now
+runs the same full readiness as the hook
+(`test_no_default_merge_while_another_issue_the_pr_closes_has_no_pass`). Issue criteria
+are read on the PR's own host, so an Enterprise PR is not compared with a github.com issue.
+
 Not covered: the MCP gate cards are generated from a pinned release tag, so they change
 at the next release pin. Existing v2 configs that store `"auto_merge": false` keep it.

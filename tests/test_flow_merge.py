@@ -142,12 +142,13 @@ class ReadinessTests(MergeCase):
         mine = {"number": 5, "repository": {"name": "repo", "owner": {"login": "owner"}}}
         theirs = {"number": 5, "repository": {"name": "other", "owner": {"login": "someone"}}}
         self.assertEqual([], flow_merge.readiness(self.repo, facts(closingIssuesReferences=[mine])))
-        self.assertEqual("owner/repo", self.criteria.call_args.args[2])  # criteria come from the PR's repository
+        self.assertEqual("github.com/owner/repo", self.criteria.call_args.args[2])  # the PR's own repository
         self.assertIn("someone/other#5, outside its own repository",
                       " ".join(flow_merge.readiness(self.repo, facts(closingIssuesReferences=[theirs]))))
         with mock.patch.object(flow_merge, "_gh", return_value=json.dumps({"body": CRITERIA})) as gh:
-            self.assertEqual(CRITERIA, READ_CRITERIA(self.repo, {"key": "issue-5"}, "owner/repo"))
-        self.assertEqual(("api", "repos/owner/repo/issues/5"), gh.call_args.args[1:])
+            self.assertEqual(CRITERIA, READ_CRITERIA(self.repo, {"key": "issue-5"}, "ghe.example/owner/repo"))
+        self.assertEqual(("api", "repos/owner/repo/issues/5", "--hostname", "ghe.example"), gh.call_args.args[1:])
+        self.assertEqual("ghe.example/owner/repo", flow_merge.pr_repo({"url": "https://ghe.example/owner/repo/pull/5"}))
 
     def test_the_task_file_a_pass_was_checked_against_is_read_again(self) -> None:
         tasks = self.repo / ".nobrainer" / "tasks"

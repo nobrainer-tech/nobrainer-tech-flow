@@ -216,10 +216,11 @@ class Runner:
                 current = git(path, "rev-parse", "HEAD").stdout.strip()
                 entry["dod"] = self.dod(path, picked) if current == entry["head"] else "STALE"
                 facts = flow_merge.pr_facts(self.repo, [branch]) if entry["dod"] == "PASS" else None
-                waiting = flow_merge.github_blockers(self.repo, facts) if facts else ["the PR could not be read"]
+                # The whole PR's readiness: every issue and task file it covers, not just this item.
+                waiting = flow_merge.readiness(self.repo, facts) if facts else ["the PR could not be read"]
                 if entry["dod"] != "PASS":
                     entry["state"] = "NEEDS_REVIEW"
-                elif waiting:  # reviews, threads or merge state: each run checks again
+                elif waiting:  # reviews, threads, merge state or another item's DoD: each run checks again
                     entry["state"] = "AWAITING_REVIEW"
                     entry["waiting"] = "; ".join(waiting)[:300]
                 elif hub.merge(self.repo, branch, entry["head"]):
