@@ -55,7 +55,8 @@ class MergeCase(unittest.TestCase):
     def dod(self, verdict: str, head: str = HEAD, key: str = "issue-5") -> None:
         folder = flow_config.state_dir(self.repo) / "dod"
         folder.mkdir(parents=True, exist_ok=True)
-        record = {"key": key, "verdict": verdict, "dod_fingerprint": flow_dod.fingerprint(flow_dod.parse(CRITERIA))}
+        record = {"key": key, "verdict": verdict, "tree_clean": True,
+                  "dod_fingerprint": flow_dod.fingerprint(flow_dod.parse(CRITERIA))}
         (folder / f"{key}-{head}.json").write_text(json.dumps(record), encoding="utf-8")
 
     def deny(self, base: str | None = None) -> None:
@@ -99,6 +100,28 @@ class ReadinessTests(MergeCase):
         self.assertIn("changed after the check", " ".join(flow_merge.readiness(self.repo, facts())))
         self.criteria.return_value = None
         self.assertIn("could not be read again", " ".join(flow_merge.readiness(self.repo, facts())))
+
+    def test_a_pass_on_a_dirty_tree_does_not_count(self) -> None:
+        self.dod("PASS")
+        record = flow_config.state_dir(self.repo) / "dod" / f"issue-5-{HEAD}.json"
+        record.write_text(json.dumps({**json.loads(record.read_text(encoding="utf-8")), "tree_clean": False}),
+                          encoding="utf-8")
+        self.assertIn("not recorded on a clean tree", " ".join(flow_merge.readiness(self.repo, facts())))
+        git = ["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+        (self.repo / "fix.txt").write_text("only in the working tree", encoding="utf-8")
+        dirty = flow_dod.check(self.repo, "issue-9", CRITERIA, True, 30, allow_dirty=True)
+        self.assertIs(False, dirty["tree_clean"])
+
+    def test_a_bundled_pr_needs_a_pass_for_every_item(self) -> None:
+        self.dod("PASS")
+        bundle = facts(closingIssuesReferences=[{"number": 5}, {"number": 6}],
+                       body="Fixes #5\nFixes #6\nTask file `.nobrainer/tasks/7.md`")
+        self.assertEqual({"issue-5", "issue-6", "file-7"}, flow_merge.covered_keys(bundle))
+        self.assertIn("no DoD verdict recorded for file-7, issue-6", " ".join(flow_merge.readiness(self.repo, bundle)))
+        self.dod("PASS", key="issue-6")
+        self.dod("PASS", key="file-7")
+        self.assertEqual([], flow_merge.readiness(self.repo, bundle))
 
     def test_the_task_file_a_pass_was_checked_against_is_read_again(self) -> None:
         tasks = self.repo / ".nobrainer" / "tasks"

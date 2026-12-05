@@ -50,7 +50,9 @@ from flow_lock import held  # noqa: E402
 import routine_run  # noqa: E402
 from autopilot_github import git  # noqa: E402
 
-RECHECK = ("CHECKS_PENDING", "MERGE_QUEUED", "PR_FAILED")  # every run settles these first
+# Every run settles these first. AWAITING_REVIEW: the DoD passed and only GitHub still
+# waits (a review, a thread, the merge state), so no agent runs again.
+RECHECK = ("CHECKS_PENDING", "MERGE_QUEUED", "PR_FAILED", "AWAITING_REVIEW")
 WAITING = ("NEEDS_DECISION", "READY_TO_MERGE", "NEEDS_REVIEW", "MERGED", *RECHECK)
 FOR_A_PERSON = ("NEEDS_MANUAL", "UNTRUSTED")  # verdicts another round cannot change
 DECISION = re.compile(r"^\s*NEEDS_DECISION:\s*(.+)$", re.M)
@@ -217,17 +219,19 @@ class Runner:
                 waiting = flow_merge.github_blockers(self.repo, facts) if facts else ["the PR could not be read"]
                 if entry["dod"] != "PASS":
                     entry["state"] = "NEEDS_REVIEW"
-                elif waiting:  # reviews, threads or merge state: a person or the next run settles it
-                    entry["state"] = "NEEDS_REVIEW"
+                elif waiting:  # reviews, threads or merge state: each run checks again
+                    entry["state"] = "AWAITING_REVIEW"
                     entry["waiting"] = "; ".join(waiting)[:300]
                 elif hub.merge(self.repo, branch, entry["head"]):
                     merged = hub.pr_state(self.repo, branch).get("state") == "MERGED"
                     entry["state"] = "MERGED" if merged else "MERGE_QUEUED"
                     return self.mark(picked, "MERGED") if merged else None
         self.mark(picked, entry["state"])
-        self.notify(item_id, f"DoD {entry['dod']} on {entry['head'][:12]}; {entry['state'].lower().replace('_', ' ')}: "
-                             f"{entry.get('pr') or branch}"
-                             + (f" (waiting: {entry.pop('waiting')})" if entry.get("waiting") else ""))
+        notice = (f"DoD {entry['dod']} on {entry['head'][:12]}; {entry['state'].lower().replace('_', ' ')}: "
+                  f"{entry.get('pr') or branch}" + (f" (waiting: {entry.pop('waiting')})" if entry.get("waiting") else ""))
+        if notice != entry.get("notice"):  # a recheck that finds the same wait says nothing new
+            entry["notice"] = notice
+            self.notify(item_id, notice)
 
     def work(self, picked: dict) -> None:
         item_id = picked["next"]

@@ -4,8 +4,9 @@
 Flow's default (`pr.auto_merge` true): a pull request merges as soon as its definition
 of done is met on the current head commit. That means all of:
 
-- a DoD `PASS` that `flow_dod.py check` recorded for that exact commit (and no other
-  verdict recorded for it), for criteria that still read the same in the issue or task file;
+- a DoD `PASS` that `flow_dod.py check` recorded on a clean tree for that exact commit
+  (and no other verdict recorded for it), for every issue the PR closes and every task
+  file its body names, with criteria that still read the same;
 - GitHub reports it open, not a draft, and mergeable with the required checks green
   (merge state `CLEAN`, `HAS_HOOKS` or `UNSTABLE`);
 - no requested review is still pending (a review bot counts) and no change request stands;
@@ -34,7 +35,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flow_dod  # noqa: E402
 from flow_config import state_dir  # noqa: E402
 
-FIELDS = "number,url,state,isDraft,baseRefName,headRefOid,mergeStateStatus,reviewDecision,reviewRequests"
+FIELDS = ("number,url,state,isDraft,baseRefName,headRefOid,mergeStateStatus,reviewDecision,reviewRequests,"
+          "body,closingIssuesReferences")
+TASK_FILE = re.compile(r"\.nobrainer/tasks/([A-Za-z0-9_.-]+?)\.md")
 MERGEABLE = ("CLEAN", "HAS_HOOKS", "UNSTABLE")  # UNSTABLE: only checks that are not required fail
 PR_URL = re.compile(r"https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)")
 THREADS = ("query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name)"
@@ -129,14 +132,26 @@ def criteria_text(cwd: Path | str, record: dict) -> str | None:
         return None
 
 
-def dod_blocker(cwd: Path | str, head: str) -> str | None:
+def covered_keys(facts: dict) -> set[str]:
+    """The DoD keys a PR covers: each issue it closes and each task file its body names."""
+    keys = {f"issue-{ref['number']}" for ref in facts.get("closingIssuesReferences") or [] if ref.get("number")}
+    return keys | {f"file-{stem}" for stem in TASK_FILE.findall(facts.get("body") or "")}
+
+
+def dod_blocker(cwd: Path | str, head: str, covered: set[str] | frozenset = frozenset()) -> str | None:
     records = dod_records(cwd, head)
     short = (head or "?")[:12]
     if not records:
         return f"no DoD verdict recorded for the head commit {short}: run flow_dod.py check on that commit"
+    missing = sorted(set(covered) - {record.get("key") for record in records})
+    if missing:  # a bundled PR needs every item's DoD met, not just one
+        return f"no DoD verdict recorded for {', '.join(missing)} on the head commit {short}"
     for record in records:
         if record.get("verdict") != "PASS":
             return f"DoD {record.get('verdict')} on the head commit {short}"
+        if record.get("tree_clean") is not True:  # --allow-dirty checked files the commit does not hold
+            return (f"the DoD PASS of {record.get('key') or '?'} was not recorded on a clean tree: "
+                    "run flow_dod.py check again without uncommitted changes")
     for record in records:  # an edited DoD makes the recorded pass describe other criteria
         key = record.get("key") or "?"
         text = criteria_text(cwd, record)
@@ -150,7 +165,7 @@ def dod_blocker(cwd: Path | str, head: str) -> str | None:
 def readiness(cwd: Path | str, facts: dict) -> list[str]:
     """Every reason the PR may not merge yet; empty means its DoD is met on the head."""
     blockers = github_blockers(cwd, facts)
-    dod = dod_blocker(cwd, facts.get("headRefOid", ""))
+    dod = dod_blocker(cwd, facts.get("headRefOid", ""), covered_keys(facts))
     return blockers + ([dod] if dod else [])
 
 

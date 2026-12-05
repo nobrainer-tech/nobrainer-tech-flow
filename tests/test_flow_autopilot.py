@@ -217,9 +217,16 @@ class AutopilotTests(AutopilotCase):
         self.grant("open_pr")
         self.env["FAKE_UNRESOLVED"] = "1"
         done = self.autopilot("--execute", plan={"5": "commit"})
-        self.assertIn("ITEM 5: NEEDS_REVIEW", done.stdout)
+        self.assertIn("ITEM 5: AWAITING_REVIEW", done.stdout)
         self.assertIn("review thread(s) unresolved", self.notes.read_text(encoding="utf-8"))
         self.assertFalse(any("gh" in c and c["gh"][:2] == ["pr", "merge"] for c in self.calls()))
+        agents = sum("args" in c for c in self.calls())
+        again = self.autopilot("--execute", plan={"5": "commit"})  # still waiting: checked, not rerun
+        self.assertIn("ITEM 5: AWAITING_REVIEW (checks rechecked)", again.stdout)
+        del self.env["FAKE_UNRESOLVED"]  # the thread was resolved
+        last = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: MERGED (checks rechecked)", last.stdout)
+        self.assertEqual(agents, sum("args" in c for c in self.calls()))  # the agent never ran again
 
     def test_a_recorded_deny_switches_the_default_merge_off(self) -> None:
         self.grant("open_pr")

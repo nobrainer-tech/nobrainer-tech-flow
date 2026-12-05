@@ -22,8 +22,10 @@ What changed:
 - `scripts/flow_gates.py`: the merge gate runs `flow_merge.py`'s readiness for
   `gh pr merge` and names what is missing instead of asking a person.
 - `scripts/flow_autopilot.py`: merges a passing item by default, and holds it as
-  `NEEDS_REVIEW` while GitHub still waits for a review or a thread.
-- `scripts/flow_dod.py`: stores a task file's path so the merge check can read its DoD again.
+  `AWAITING_REVIEW` while GitHub still waits for a review or a thread; every later run
+  checks it again without rerunning the agent.
+- `scripts/flow_dod.py`: stores a task file's path so the merge check can read its DoD
+  again, and whether the tree was clean (`--allow-dirty` passes do not count for a merge).
 - `scripts/flow_queue.py`: `area:<name>` labels and `AREA:` task-file lines, `prio:P0` and
   `priority: P2` forms, `next --bundle N`, and labels taken back when a bundle claim fails.
 - References and instructions that called a merge an owner gate: `nobrainer-tech-flow`
@@ -45,7 +47,8 @@ Unit and runner tests with `gh` faked and the consent folder in a temporary dire
   threads); the hook letting a merge through only when ready, and asking for the user's
   word when switched off.
 - `tests/test_flow_autopilot.py`: a passing item merges by default; an unresolved
-  thread holds it as `NEEDS_REVIEW` with the reason; a recorded deny leaves it
+  thread holds it as `AWAITING_REVIEW` with the reason, the next run rechecks it without
+  the agent, and it merges once the thread is resolved; a recorded deny leaves it
   `READY_TO_MERGE`.
 - `tests/test_flow_queue_area.py`: area from labels and task files, priority forms, a
   bundle of one area only, no bundle without an area or without `--bundle`, the bundle
@@ -60,6 +63,12 @@ Bot review of the first push found two defects, both fixed with a failing-then-p
 test: a DoD edited after the check still counted as met
 (`test_an_edited_dod_voids_the_recorded_pass`), and a failed label in a bundle left the
 earlier labels on (`test_a_failed_bundle_label_takes_back_the_labels_it_added`).
+
+The second review found three more, each fixed with a test: a pass recorded with
+`--allow-dirty` counted for the committed head (`test_a_pass_on_a_dirty_tree_does_not_count`);
+a bundled PR passed with one item checked (`test_a_bundled_pr_needs_a_pass_for_every_item`);
+and an item waiting for a review was never checked again
+(`test_no_default_merge_while_a_thread_is_unresolved_or_auto_merge_is_off`).
 
 Not covered: the MCP gate cards are generated from a pinned release tag, so they change
 at the next release pin. Existing v2 configs that store `"auto_merge": false` keep it.

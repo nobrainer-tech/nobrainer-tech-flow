@@ -115,6 +115,7 @@ def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dir
     if source:  # a task file's path, so the merge check can read its criteria again
         result["source"] = source
     dirty = bool(tree_changes(cwd))  # untracked inputs count: a pass must describe the commit
+    result["tree_clean"] = not dirty  # a merge counts only a pass on a clean tree
     if not items:
         result["verdict"] = "BLOCKED"
     elif not trusted and any(item["command"] for item in items):

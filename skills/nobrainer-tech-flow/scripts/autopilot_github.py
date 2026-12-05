@@ -23,9 +23,9 @@ PR_LINK = re.compile(r"https://\S+/pull/\d+")
 VERDICT = re.compile(r"^DOD_([A-Z_]+): .+ at \S+$")  # a task key may hold spaces
 CHECKS_PENDING = 8  # `gh pr checks` exit code for checks still running
 LABELS = {"BLOCKED": "blocked", "NEEDS_DECISION": "needs-decision", "READY_TO_MERGE": "ready-to-merge",
-          "NEEDS_REVIEW": "needs-review"}
+          "NEEDS_REVIEW": "needs-review", "AWAITING_REVIEW": "needs-review"}
 FILE_STATUS = {"BLOCKED": "BLOCKED", "NEEDS_DECISION": "OWNER_DECISION_REQUIRED", "READY_TO_MERGE": "IN_REVIEW",
-               "NEEDS_REVIEW": "IN_REVIEW", "MERGED": "DONE"}
+               "NEEDS_REVIEW": "IN_REVIEW", "AWAITING_REVIEW": "IN_REVIEW", "MERGED": "DONE"}
 
 
 def gh(repo: Path, *args: str) -> subprocess.CompletedProcess:
