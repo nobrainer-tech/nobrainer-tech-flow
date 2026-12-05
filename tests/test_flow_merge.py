@@ -123,6 +123,32 @@ class ReadinessTests(MergeCase):
         self.dod("PASS", key="file-7")
         self.assertEqual([], flow_merge.readiness(self.repo, bundle))
 
+    def test_a_covered_task_must_be_the_file_that_was_checked(self) -> None:
+        pr = facts(body="Task file `.nobrainer/tasks/7.md`")
+        self.dod("PASS", key="file-7")
+        self.assertEqual([], flow_merge.readiness(self.repo, pr))
+        record = flow_config.state_dir(self.repo) / "dod" / f"file-7-{HEAD}.json"
+        other = Path(self.tmp.name) / "7.md"
+        record.write_text(json.dumps({**json.loads(record.read_text(encoding="utf-8")), "source": str(other)}),
+                          encoding="utf-8")
+        self.assertIn("not the PR's task file", " ".join(flow_merge.readiness(self.repo, pr)))
+        own = flow_merge.task_path(self.repo, "7")
+        record.write_text(json.dumps({**json.loads(record.read_text(encoding="utf-8")), "source": str(own)}),
+                          encoding="utf-8")
+        self.assertEqual([], flow_merge.readiness(self.repo, pr))
+
+    def test_issues_are_read_in_the_prs_repository_and_foreign_ones_block(self) -> None:
+        self.dod("PASS")
+        mine = {"number": 5, "repository": {"name": "repo", "owner": {"login": "owner"}}}
+        theirs = {"number": 5, "repository": {"name": "other", "owner": {"login": "someone"}}}
+        self.assertEqual([], flow_merge.readiness(self.repo, facts(closingIssuesReferences=[mine])))
+        self.assertEqual("owner/repo", self.criteria.call_args.args[2])  # criteria come from the PR's repository
+        self.assertIn("someone/other#5, outside its own repository",
+                      " ".join(flow_merge.readiness(self.repo, facts(closingIssuesReferences=[theirs]))))
+        with mock.patch.object(flow_merge, "_gh", return_value=json.dumps({"body": CRITERIA})) as gh:
+            self.assertEqual(CRITERIA, READ_CRITERIA(self.repo, {"key": "issue-5"}, "owner/repo"))
+        self.assertEqual(("api", "repos/owner/repo/issues/5"), gh.call_args.args[1:])
+
     def test_the_task_file_a_pass_was_checked_against_is_read_again(self) -> None:
         tasks = self.repo / ".nobrainer" / "tasks"
         tasks.mkdir(parents=True)

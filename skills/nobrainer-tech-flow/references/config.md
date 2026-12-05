@@ -125,8 +125,8 @@ current head commit. `flow_merge.py check [PR]` prints `MERGE_READY` only when a
 these hold:
 
 - `flow_dod.py check` recorded `PASS` on a clean tree for that exact commit, and nothing
-  else, for every issue the PR closes and every task file its body names, and each DoD
-  still reads as it did when checked;
+  else, for every issue the PR closes (in its own repository) and every task file its
+  body names, and each DoD still reads as it did when checked;
 - GitHub reports the PR open, not a draft and mergeable with the required checks green;
 - no requested review is still pending (a review bot counts) and no change request stands;
 - every review thread is resolved (reply to each one first).

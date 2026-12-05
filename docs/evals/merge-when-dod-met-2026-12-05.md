@@ -70,5 +70,11 @@ a bundled PR passed with one item checked (`test_a_bundled_pr_needs_a_pass_for_e
 and an item waiting for a review was never checked again
 (`test_no_default_merge_while_a_thread_is_unresolved_or_auto_merge_is_off`).
 
+The third review found two edge cases, each fixed with a test: a PASS from another file
+with the same name counted for the PR's task file
+(`test_a_covered_task_must_be_the_file_that_was_checked`), and issue criteria were read
+in the checkout's repository instead of the PR's, with issues closed in another
+repository counted by number (`test_issues_are_read_in_the_prs_repository_and_foreign_ones_block`).
+
 Not covered: the MCP gate cards are generated from a pinned release tag, so they change
 at the next release pin. Existing v2 configs that store `"auto_merge": false` keep it.

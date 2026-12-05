@@ -36,7 +36,7 @@ import flow_dod  # noqa: E402
 from flow_config import state_dir  # noqa: E402
 
 FIELDS = ("number,url,state,isDraft,baseRefName,headRefOid,mergeStateStatus,reviewDecision,reviewRequests,"
-          "body,closingIssuesReferences")
+          "body,closingIssuesReferences")  # closingIssuesReferences carries each issue's repository
 TASK_FILE = re.compile(r"\.nobrainer/tasks/([A-Za-z0-9_.-]+?)\.md")
 MERGEABLE = ("CLEAN", "HAS_HOOKS", "UNSTABLE")  # UNSTABLE: only checks that are not required fail
 PR_URL = re.compile(r"https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)")
@@ -118,17 +118,30 @@ def dod_records(cwd: Path | str, head: str) -> list[dict]:
     return records
 
 
-def criteria_text(cwd: Path | str, record: dict) -> str | None:
-    """The DoD text as it reads now in the record's issue or task file; None if unreadable."""
+def task_path(cwd: Path | str, stem: str) -> Path:
+    """Where a task file a PR names lives: the project's `.nobrainer/tasks/`, shared by its worktrees."""
+    return (state_dir(Path(cwd)) / "tasks" / f"{stem}.md").resolve()
+
+
+def pr_repo(facts: dict) -> str | None:
+    match = PR_URL.fullmatch(facts.get("url") or "")
+    return f"{match[2]}/{match[3]}" if match else None
+
+
+def criteria_text(cwd: Path | str, record: dict, repo: str | None = None) -> str | None:
+    """The DoD text as it reads now in the record's issue (in REPO, the PR's repository,
+    when given) or task file; None if unreadable."""
     key = str(record.get("key") or "")
     try:
         issue = re.fullmatch(r"issue-(\d+)", key)
+        if issue and repo:
+            raw = _gh(cwd, "api", f"repos/{repo}/issues/{issue[1]}")
+            return (json.loads(raw).get("body") or "") if raw else None
         if issue:
             return flow_dod.issue_source(Path(cwd), int(issue[1]))[0]
-        source = record.get("source") or (
-            str(Path(cwd) / ".nobrainer" / "tasks" / f"{key[5:]}.md") if key.startswith("file-") else None)
+        source = record.get("source") or (str(task_path(cwd, key[5:])) if key.startswith("file-") else None)
         return Path(source).read_text(encoding="utf-8") if source else None
-    except (OSError, RuntimeError, ValueError):
+    except (OSError, RuntimeError, ValueError, AttributeError):
         return None
 
 
@@ -138,23 +151,42 @@ def covered_keys(facts: dict) -> set[str]:
     return keys | {f"file-{stem}" for stem in TASK_FILE.findall(facts.get("body") or "")}
 
 
-def dod_blocker(cwd: Path | str, head: str, covered: set[str] | frozenset = frozenset()) -> str | None:
+def foreign_issues(facts: dict) -> list[str]:
+    """Issues the PR closes in another repository: their DoD cannot be checked in this one."""
+    own, found = pr_repo(facts), []
+    for ref in facts.get("closingIssuesReferences") or []:
+        repository = ref.get("repository") or {}
+        name = f"{(repository.get('owner') or {}).get('login', '')}/{repository.get('name', '')}"
+        if own and repository and name.lower() != own.lower():
+            found.append(f"{name}#{ref.get('number')}")
+    return found
+
+
+def dod_blocker(cwd: Path | str, facts: dict) -> str | None:
+    head, covered, repo = facts.get("headRefOid", ""), covered_keys(facts), pr_repo(facts)
     records = dod_records(cwd, head)
     short = (head or "?")[:12]
     if not records:
         return f"no DoD verdict recorded for the head commit {short}: run flow_dod.py check on that commit"
-    missing = sorted(set(covered) - {record.get("key") for record in records})
+    foreign = foreign_issues(facts)
+    if foreign:
+        return f"the PR closes {', '.join(foreign)}, outside its own repository; check and merge it there"
+    missing = sorted(covered - {record.get("key") for record in records})
     if missing:  # a bundled PR needs every item's DoD met, not just one
         return f"no DoD verdict recorded for {', '.join(missing)} on the head commit {short}"
     for record in records:
+        key = record.get("key") or "?"
         if record.get("verdict") != "PASS":
             return f"DoD {record.get('verdict')} on the head commit {short}"
         if record.get("tree_clean") is not True:  # --allow-dirty checked files the commit does not hold
-            return (f"the DoD PASS of {record.get('key') or '?'} was not recorded on a clean tree: "
+            return (f"the DoD PASS of {key} was not recorded on a clean tree: "
                     "run flow_dod.py check again without uncommitted changes")
+        source = record.get("source")
+        if key in covered and key.startswith("file-") and source and Path(source).resolve() != task_path(cwd, key[5:]):
+            return f"the DoD PASS of {key} was checked against {Path(source).name} elsewhere, not the PR's task file"
     for record in records:  # an edited DoD makes the recorded pass describe other criteria
         key = record.get("key") or "?"
-        text = criteria_text(cwd, record)
+        text = criteria_text(cwd, record, repo)
         if text is None:
             return f"the DoD of {key} could not be read again to confirm it is unchanged"
         if record.get("dod_fingerprint") != flow_dod.fingerprint(flow_dod.parse(text)):
@@ -165,7 +197,7 @@ def dod_blocker(cwd: Path | str, head: str, covered: set[str] | frozenset = froz
 def readiness(cwd: Path | str, facts: dict) -> list[str]:
     """Every reason the PR may not merge yet; empty means its DoD is met on the head."""
     blockers = github_blockers(cwd, facts)
-    dod = dod_blocker(cwd, facts.get("headRefOid", ""), covered_keys(facts))
+    dod = dod_blocker(cwd, facts)
     return blockers + ([dod] if dod else [])
 
 
