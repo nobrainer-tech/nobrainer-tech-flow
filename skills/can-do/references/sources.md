@@ -114,6 +114,22 @@ new question after a fixed count; after it, the agent diagnoses and chooses a
 new path or reports the blocked operation. The length measurements below
 describe the 2026-11-04 revision and do not include these additions.
 
+## 2026-12-05 additions
+
+Authored additions from the maintainer's working practice ("effective
+minimalism"), in original wording:
+
+- match the effort spent on a decision to its stakes (section 3);
+- the simplest approach that reliably reaches the required quality, the full
+  cost for everyone affected including tokens and compute, a "what would
+  suffer without it" test before adding anything, the easier option when value
+  and cost are similar, and a stop to refining when it costs more than it
+  gives (section 4).
+
+They refine the long-term quality rule in section 4 and do not replace it:
+the simplest approach is chosen only among those that keep the required
+quality over the result's life. No existing rule was removed.
+
 ## Deliberate changes required for portability
 
 - **Identity and product facts:** no claim to be Claude, Mythos, Fable, Opus or
