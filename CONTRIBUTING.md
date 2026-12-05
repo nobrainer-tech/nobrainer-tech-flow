@@ -67,4 +67,6 @@ review the complete diff before pushing.
 
 Use the pull-request template. State the problem, scope, authoring environment,
 tests, behavior evidence, compatibility proof level, uncertainty and rollback.
-One PR should tell one coherent story. A human owner approves merge and release.
+One PR should tell one coherent story. A PR merges once its DoD is met on the head
+commit (green checks, review threads answered and resolved); a human owner approves
+every release.

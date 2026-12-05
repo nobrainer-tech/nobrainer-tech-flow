@@ -12,8 +12,9 @@ writes nothing). With `--execute`, per item (references/issue-autopilot.md, Runn
 3. The DoD is checked on the pushed head; failed rounds go back to the agent, and after
    `--max-rounds` the item is `BLOCKED` (later runs skip it). `NEEDS_MANUAL`/`UNTRUSTED` go to a person.
 4. Pushed work gets a PR whatever the verdict (`pr.open` allowed, `open_pr` consent;
-   `Fixes #N` only for issues). An unattended merge needs `pr.auto_merge`, the
-   `auto_merge` consent for the PR's own base, DoD `PASS` and green checks; running
+   `Fixes #N` only for issues). By default the runner merges when the DoD is met on the
+   head: DoD `PASS`, green checks, reviews in and threads resolved (flow_merge.py), unless
+   auto-merge is off for the project or the user (consent_store.merge_policy); running
    checks and merge queues are checked again on the next run.
 5. `NEEDS_DECISION: <question>` or a cap: one notification, next item (labels: `issues` consent).
 
@@ -42,6 +43,7 @@ import autopilot_github as hub  # noqa: E402
 import consent_store  # noqa: E402
 import flow_config  # noqa: E402
 import flow_launch  # noqa: E402
+import flow_merge  # noqa: E402
 import flow_queue  # noqa: E402
 import flow_targets  # noqa: E402
 from flow_lock import held  # noqa: E402
@@ -166,6 +168,12 @@ class Runner:
         bound = (base or self.base) if scope in consent_store.BRANCH_SCOPES else None
         return consent_store.check(self.project, scope, target=target, base_branch=bound)[0]
 
+    def merge_on(self, base: str | None) -> bool:
+        """Whether merge-when-done applies to the PR's own base (not --base)."""
+        target = flow_targets.github_target(self.destination) if self.destination else None
+        policy, _ = consent_store.merge_policy(self.project, target, base or self.base, self.config["pr"]["auto_merge"])
+        return policy != "OFF"
+
     def mark(self, picked: dict, state: str) -> None:  # a label (issues consent) or the task file STATUS
         hub.mark(self.repo, flow_config.state_dir(self.repo) / "tasks", picked, state,
                  picked["source"] == "issues" and self.allowed("issues"))
@@ -182,7 +190,7 @@ class Runner:
             self.save()
 
     def finish(self, picked: dict, entry: dict) -> None:
-        """Open the PR; merge unattended only on PASS with consent and green checks."""
+        """Open the PR; merge unattended once the DoD is met on the head, unless auto-merge is off."""
         item_id, branch = picked["next"], entry["branch"]
         if not entry.get("pr") and self.config["pr"]["open"] == "allowed" and self.allowed("open_pr"):
             entry["state"] = "PR_FAILED"  # resume here if the server reply is lost
@@ -195,8 +203,7 @@ class Runner:
         if pr.get("state") == "MERGED":
             entry["state"] = "MERGED"
             return self.mark(picked, "MERGED")  # a task file becomes DONE; an issue closes by its PR
-        if (entry["dod"] == "PASS" and self.config["pr"]["auto_merge"] and pr.get("state") == "OPEN"
-                and self.allowed("auto_merge", pr.get("baseRefName"))):  # the PR's own base, not --base
+        if entry["dod"] == "PASS" and pr.get("state") == "OPEN" and self.merge_on(pr.get("baseRefName")):
             checks = hub.checks(self.repo, branch, self.args.checks_wait_minutes)
             if checks == "PENDING":
                 entry["state"] = "CHECKS_PENDING"  # the next run checks again
@@ -206,15 +213,21 @@ class Runner:
                 # The issue or task file may have changed while checks were running.
                 current = git(path, "rev-parse", "HEAD").stdout.strip()
                 entry["dod"] = self.dod(path, picked) if current == entry["head"] else "STALE"
+                facts = flow_merge.pr_facts(self.repo, [branch]) if entry["dod"] == "PASS" else None
+                waiting = flow_merge.github_blockers(self.repo, facts) if facts else ["the PR could not be read"]
                 if entry["dod"] != "PASS":
                     entry["state"] = "NEEDS_REVIEW"
+                elif waiting:  # reviews, threads or merge state: a person or the next run settles it
+                    entry["state"] = "NEEDS_REVIEW"
+                    entry["waiting"] = "; ".join(waiting)[:300]
                 elif hub.merge(self.repo, branch, entry["head"]):
                     merged = hub.pr_state(self.repo, branch).get("state") == "MERGED"
                     entry["state"] = "MERGED" if merged else "MERGE_QUEUED"
                     return self.mark(picked, "MERGED") if merged else None
         self.mark(picked, entry["state"])
         self.notify(item_id, f"DoD {entry['dod']} on {entry['head'][:12]}; {entry['state'].lower().replace('_', ' ')}: "
-                             f"{entry.get('pr') or branch}")
+                             f"{entry.get('pr') or branch}"
+                             + (f" (waiting: {entry.pop('waiting')})" if entry.get("waiting") else ""))
 
     def work(self, picked: dict) -> None:
         item_id = picked["next"]

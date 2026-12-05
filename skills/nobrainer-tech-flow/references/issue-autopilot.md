@@ -24,8 +24,8 @@ DoD on that head, and after 3 failed rounds marks the item blocked; later runs s
 a person resets it. A task-file item's prompt names the file in the main checkout. A verdict only a
 person can settle (`NEEDS_MANUAL`, `UNTRUSTED`) ends the rounds at once. Pushed work
 gets a PR whatever the verdict (with `pr.open` `allowed` and the `open_pr` consent); only
-the unattended merge waits for `PASS` and needs the `auto_merge` consent for the PR's
-own base (read from GitHub). `--checks-wait-minutes` controls how long a run waits for CI.
+the unattended merge waits for the DoD to be met on the head ([merging](config.md#merging)),
+unless auto-merge is off for the project or the user. `--checks-wait-minutes` controls how long a run waits for CI.
 The next run checks pending CI and queued merges again. Before asking GitHub to merge,
 the runner checks the current DoD against the same commit once CI passes. A task-file item's PR
 names the file and closes no issue. A PR GitHub failed to open is tried again on the next run, and
@@ -48,7 +48,7 @@ DONE: each item's DoD passes on its PR's head commit (flow_dod.py)
 SELF-CHECK: <the project's test and lint commands>
 MAY TOUCH: <repository, branches matching <prefix>/*, the tracker>
 CAPS: max_turns <n per item>, budget <amount per run>, 3 failed rounds per item
-MERGE: off | on with the auto_merge consent recorded for <repo> and <base>
+MERGE: when the DoD is met on the head (default) | off for <repo> or <base>
 HUMAN DECISIONS: money, secrets, publishing, messages to people, legal, production
 REPORTS GO TO: <issue comments | task files>, one notification per gate
 ```
@@ -64,7 +64,14 @@ lives in this text is a wish.
    claimed items skipped) and labels it, so other runners see the claim. The label is
    not a lock: run one autopilot per repository at a time. An item that already has a PR is resumed on that PR's branch, never started
    again. An item without a DoD gets one proposed first (see [routines](routines.md))
-   and waits until the DoD is in the issue body.
+   and waits until the DoD is in the issue body. Every item carries a priority and an
+   area (`area:<name>`); the queue names items missing either.
+   **Bundle one area.** To save context and review rounds, `--bundle N` also takes up
+   to N ready items of the same area that touch the same files or topic. They go into
+   one branch and one PR with one `Fixes #N` line per item, and each item's DoD is
+   checked on the PR head before the merge. Never bundle across areas, and drop an
+   item from the bundle when it turns out to touch other files. The unattended runner
+   (`flow_autopilot.py`) still takes one item per PR.
 2. **Branch.** Fetch, then create a worktree from fresh `origin/<base>` under
    `.claude/worktrees/<item>`. Push only to this branch; never to the base branch.
 3. **Work.** Implement through Build; run the self-check; record evidence with
@@ -80,11 +87,11 @@ lives in this text is a wish.
    reported on the item, with what is unmet and the command that checks it, and never
    stops a person from committing, pushing, opening a PR or merging. Only the
    unattended merge in step 8 waits for `PASS`.
-8. **Merge only with consent.** With `pr.auto_merge` true **and** the `auto_merge`
-   consent recorded for this repository and base branch, merge after DoD `PASS`,
-   green CI, the required reviews and zero unresolved threads. This is a merge with
-   no person present, so it is the one place a DoD `PASS` is required; when the DoD is
-   unmet, report it once and take the next item. Otherwise leave the PR
+8. **Merge when the DoD is met.** Unless auto-merge is off for this project or user,
+   merge once `flow_merge.py check` prints `MERGE_READY`: DoD `PASS` on the head, green
+   required checks, reviews in and zero unresolved threads. Nobody is asked. This is a
+   merge with no person present, so a DoD `PASS` is required; when the DoD is unmet,
+   report it once and take the next item. When auto-merge is off, leave the PR
    ready, label the item `ready-to-merge` (task file: `STATUS: IN_REVIEW`) so the queue
    skips it, remove `in-progress`, and say so on the item. An agent's approval never
    counts as a human review.

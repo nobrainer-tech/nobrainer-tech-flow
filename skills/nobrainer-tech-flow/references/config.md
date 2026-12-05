@@ -46,7 +46,7 @@ overwritten.
 | `tracker.mode` | `files` | `files`: task files in `.nobrainer/tasks/`; `issues`: needs the `issues` consent; `off`: the conversation only. |
 | `tracker.priorities` | `false` | Priority labels; only with `issues`. |
 | `pr.open` | `ask` | `ask`, `allowed` or `off` for opening pull requests. |
-| `pr.auto_merge` | `false` | A wish only; see consents below. |
+| `pr.auto_merge` | `true` | Merge a PR once its DoD is met on the head commit (see [merging](#merging)); `false` turns it off for this project. |
 | `context.safety_window_tokens` | `400000` | The compaction window for ordinary tasks. |
 | `context.large_task_window_tokens` | `600000` | The window for a large task, chosen before launch. |
 | `context.compact_after_task_tokens` | `200000` | Above this, compact at the next task boundary. |
@@ -86,8 +86,10 @@ reads both versions and upgrades a v1 file the next time it writes.
 ## Consents
 
 Actions that write outside the working copy are off until the user allows them for
-this project: `issues`, `priorities`, `open_pr`, `auto_merge`, `wiki_write`,
-`wiki_schedule`, `routines`, `push_base` and `delete`.
+this project: `issues`, `priorities`, `open_pr`, `wiki_write`, `wiki_schedule`,
+`routines`, `push_base` and `delete`. Merging is the exception: it is on by default
+once the DoD is met (see [merging](#merging)), and `auto_merge` records only switch it
+off or let one repository and base through without the DoD check.
 
 Consent records never live in the repository, because a commit could forge one. They
 live in the user's store (`$NOBRAINER_CONSENT_DIR`, else
@@ -112,5 +114,26 @@ python3 <flow-skill-dir>/scripts/consent_store.py revoke --scope issues
   move on to independent work.
 - `issues` also covers the claim labels that `flow_queue.py --claim-label` writes;
   without it the claim stays in this checkout and the queue says so.
-- Auto-merge needs more than the record: the DoD passing on the current head, green
-  CI, the required reviews, no unresolved threads and the branch protections.
+- An `auto_merge` allow is the user's word for one repository and base branch; a
+  `deny` (`consent_store.py deny --scope auto_merge --target owner/repo`, optionally with
+  `--base-branch`) turns merge-when-done off for that repository or that base.
+
+## Merging
+
+A pull request merges without asking anyone once its definition of done is met on the
+current head commit. `flow_merge.py check [PR]` prints `MERGE_READY` only when all of
+these hold:
+
+- `flow_dod.py check` recorded `PASS` for that exact commit, and nothing else;
+- GitHub reports the PR open, not a draft and mergeable with the required checks green;
+- no requested review is still pending (a review bot counts) and no change request stands;
+- every review thread is resolved (reply to each one first).
+
+The merge gate in the hooks applies the same check to `gh pr merge` in a v2 project.
+Switch merge-when-done off with `pr.auto_merge=false` (this project), a `deny` record for
+`auto_merge` (this user and project, or one base branch such as `release`) or
+`NOBRAINER_FLOW_AUTO_MERGE=off` in the user's environment (every project). When it is
+off, a merge needs the user's recorded `allow`. A merge is not a release: tags,
+releases, publishing, production deploys, spending, credentials and deletes keep their
+own gates. Where a merge into a base branch deploys to production on its own, exclude
+that base with a `deny` record unless the user already allows deploying verified work.

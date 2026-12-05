@@ -197,9 +197,9 @@ synchronization is separate. The public commit guard must block automated backup
 identities and backup paths.
 
 Never silently publish, spend, contact people, delete data, alter credentials,
-merge, deploy or mutate production. Preserve unrelated dirty work.
+deploy or mutate production. Preserve unrelated dirty work.
 
 Never commit directly to `main`. Use a focused `codex/` branch and PR.
-Commit, push and PR creation require current-task authority; merge, tag and
-release require their own exact owner gate. Before handoff report the scoped
-diff, checks, runtime limits, rollback and one next action.
+Commit, push, PR and merge (after a `Ready` DoD) need
+current-task authority; tag and release require their own owner gate. Before
+handoff report the scoped diff, checks, runtime limits, rollback and one next action.

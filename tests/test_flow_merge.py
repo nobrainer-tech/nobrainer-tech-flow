@@ -1,0 +1,131 @@
+"""Merge when the DoD is met: the policy switches, the readiness check and the hook gate."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "skills" / "nobrainer-tech-flow" / "scripts"))
+
+import consent_store  # noqa: E402
+import flow_config  # noqa: E402
+import flow_gates  # noqa: E402
+import flow_merge  # noqa: E402
+
+HEAD = "a" * 40
+URL = "https://github.com/owner/repo/pull/5"
+
+
+def facts(**changes) -> dict:
+    return {"number": 5, "url": URL, "state": "OPEN", "isDraft": False, "baseRefName": "main",
+            "headRefOid": HEAD, "mergeStateStatus": "CLEAN", "reviewDecision": "", "reviewRequests": [],
+            "target": "owner/repo", **changes}
+
+
+class MergeCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = Path(self.tmp.name) / "repo"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(self.repo)], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", "https://github.com/owner/repo.git"],
+                       check=True)
+        env = mock.patch.dict(os.environ, {"NOBRAINER_CONSENT_DIR": str(Path(self.tmp.name) / "consents")})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop(consent_store.USER_SWITCH, None)
+        self.project = consent_store.project_identity(self.repo)
+        threads = mock.patch.object(flow_merge, "unresolved_threads", return_value=0)
+        self.threads = threads.start()
+        self.addCleanup(threads.stop)
+
+    def dod(self, verdict: str, head: str = HEAD, key: str = "issue-5") -> None:
+        folder = flow_config.state_dir(self.repo) / "dod"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{key}-{head}.json").write_text(json.dumps({"verdict": verdict}), encoding="utf-8")
+
+    def deny(self, base: str | None = None) -> None:
+        consent_store.grant(self.project, "auto_merge", "deny", "owner/repo", base, "user-message",
+                            "no, I merge myself", "user")
+
+
+class PolicyTests(MergeCase):
+    def test_on_by_default_and_switched_off_per_project_user_or_base(self) -> None:
+        self.assertEqual("DEFAULT", consent_store.merge_policy(self.project, "owner/repo", "main", True)[0])
+        self.assertEqual("OFF", consent_store.merge_policy(self.project, "owner/repo", "main", False)[0])
+        with mock.patch.dict(os.environ, {consent_store.USER_SWITCH: "off"}):
+            self.assertEqual("OFF", consent_store.merge_policy(self.project, "owner/repo", "main", True)[0])
+        self.deny("release")
+        self.assertEqual("OFF", consent_store.merge_policy(self.project, "owner/repo", "release", True)[0])
+        self.assertEqual("DEFAULT", consent_store.merge_policy(self.project, "owner/repo", "main", True)[0])
+        self.deny()
+        self.assertEqual("CONSENT_DENIED: auto_merge",
+                         consent_store.merge_policy(self.project, "owner/repo", "main", True)[1])
+
+    def test_a_recorded_allow_is_the_users_word_even_when_off(self) -> None:
+        consent_store.grant(self.project, "auto_merge", "allow", "owner/repo", "main", "user-message",
+                            "yes, merge it", "user")
+        self.assertEqual("EXPLICIT", consent_store.merge_policy(self.project, "owner/repo", "main", False)[0])
+        self.assertEqual("OFF", consent_store.merge_policy(self.project, "owner/repo", "release", False)[0])
+
+
+class ReadinessTests(MergeCase):
+    def test_ready_only_with_a_dod_pass_on_the_head(self) -> None:
+        self.assertIn("no DoD verdict recorded", " ".join(flow_merge.readiness(self.repo, facts())))
+        self.dod("PASS", head="b" * 40)  # an older commit counts for nothing
+        self.assertTrue(flow_merge.readiness(self.repo, facts()))
+        self.dod("PASS")
+        self.assertEqual([], flow_merge.readiness(self.repo, facts()))
+        self.dod("FAIL", key="task-7")
+        self.assertIn("DoD FAIL", " ".join(flow_merge.readiness(self.repo, facts())))
+
+    def test_github_holds_the_merge_until_checks_reviews_and_threads_are_done(self) -> None:
+        self.dod("PASS")
+        for changed, reason in ((dict(mergeStateStatus="BLOCKED"), "merge state is BLOCKED"),
+                                (dict(isDraft=True), "draft"),
+                                (dict(reviewRequests=[{"login": "review-bot"}]), "requested review"),
+                                (dict(reviewDecision="CHANGES_REQUESTED"), "requested changes"),
+                                (dict(state="CLOSED"), "closed")):
+            self.assertIn(reason, " ".join(flow_merge.readiness(self.repo, facts(**changed))))
+        self.threads.return_value = 2
+        self.assertIn("2 review thread(s) unresolved", " ".join(flow_merge.readiness(self.repo, facts())))
+        self.threads.return_value = None
+        self.assertIn("could not be read", " ".join(flow_merge.readiness(self.repo, facts())))
+
+
+class GateTests(MergeCase):
+    def setUp(self) -> None:
+        super().setUp()
+        flow_config.set_values(flow_config.config_path(self.repo), ["init.state=ready"])
+
+    def gate(self, pr: dict | None) -> str | None:
+        with mock.patch.object(flow_gates.flow_targets, "pr_view", return_value=pr):
+            return flow_gates.consent_gate("gh pr merge 5 --merge", str(self.repo))
+
+    def test_the_hook_lets_a_merge_through_once_the_dod_is_met(self) -> None:
+        self.assertIn("MERGE_NOT_READY", self.gate(facts()))
+        self.dod("PASS")
+        self.assertIsNone(self.gate(facts()))
+        self.assertIn("MERGE_NOT_READY", self.gate(facts(mergeStateStatus="DIRTY")))
+        self.assertIn("could not be read", self.gate(None))
+
+    def test_switched_off_the_hook_asks_for_the_users_word(self) -> None:
+        self.dod("PASS")
+        self.deny()
+        denied = self.gate(facts())
+        self.assertIn("CONSENT_DENIED: auto_merge", denied)
+        self.assertIn("--target owner/repo --base-branch main", denied)
+        flow_config.set_values(flow_config.config_path(self.repo), ["pr.auto_merge=false"])
+        consent_store.revoke(self.project, "auto_merge")
+        self.assertIn("AUTO_MERGE_OFF_FOR_PROJECT", self.gate(facts()))
+
+
+if __name__ == "__main__":
+    unittest.main()

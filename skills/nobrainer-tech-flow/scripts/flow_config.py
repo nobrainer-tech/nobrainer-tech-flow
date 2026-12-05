@@ -35,7 +35,8 @@ DEFAULT = {
     "wiki": {"path": None, "state": "pending", "okf_version": "0.3",
              "tidy": {"mode": "audit", "interval_hours": 48}},
     "tracker": {"mode": "files", "priorities": False},
-    "pr": {"open": "ask", "auto_merge": False},
+    # Merge when the DoD is met on the head commit (flow_merge.py); false turns it off here.
+    "pr": {"open": "ask", "auto_merge": True},
     # Flow's context policy: a 400k window by default, up to 600k for a large task set by the
     # launcher before the run, and compaction at a task boundary once above about 200k.
     "context": {"compact_after_task_tokens": 200_000, "safety_window_tokens": 400_000,

@@ -5,7 +5,8 @@ tooling or docs. Each repository keeps its own project profile. Everything else 
 the same in every repository.
 
 Review reads this file and reports the gates. It does not sync, fix or merge: fixes
-go through `nobrainer-build`, and the merge stays an owner gate. The texts these gates
+go through `nobrainer-build`. The merge follows Gate 9: once gates 1 to 8 pass on the
+current head commit, the PR merges without asking anyone. The texts these gates
 ask for (PR description, task, commit and comments) have their formats in the
 `nobrainer-writing` `BRIEF` mode.
 
@@ -181,8 +182,10 @@ These checks can pass before the merge. The records that depend on it are in Gat
 
 ### Gate 9: Merge and closeout
 
-- [ ] The merge happens only with the owner's authorization. Readiness alone is
-      advice, not permission.
+- [ ] The merge happens once gates 1 to 8 pass on the current head commit (verdict
+      `Ready`), without asking. `Not ready` or `Readiness unknown` never merges. Where
+      the project or user switched merge-when-done off (Flow `pr.auto_merge=false` or
+      a recorded deny), the merge waits for the owner's authorization.
 - [ ] After the merge, the target branch contains the merge commit (read it back).
 - [ ] The task holds the completion comment with evidence attached, showing `Merged`.
 - [ ] The parent story or issue references the task and its coverage.
@@ -195,8 +198,8 @@ These checks can pass before the merge. The records that depend on it are in Gat
 
 ## DoD report
 
-Give this to the owner before the merge decision. It covers gates 1 to 8; gate 9
-happens after the decision.
+Post this before the merge. It covers gates 1 to 8; with the verdict `Ready` on the
+current head, the merge (gate 9) follows without asking.
 
 ```markdown
 **DoD <PR link>** - source `<sha7>` / target `<target> <sha7>`
@@ -228,9 +231,10 @@ single next action. Use `Readiness unknown` when nothing is `GAP` but something 
 6. Write or refresh the PR description and read it back (Gate 6).
 7. Self-review, answer the review threads and push the fixes. If the code changed, go
    back to step 3 (Gate 7).
-8. Post the DoD report and wait for the owner's merge decision.
-9. After the authorized merge: read the merge back, add the task comment, add the
-   parent comment, transition the task and clean up (Gate 9).
+8. Post the DoD report. With `Ready` on the current head, merge (Gate 9); otherwise
+   do its next action. Where merge-when-done is off, wait for the owner's decision.
+9. After the merge: read the merge back, add the task comment, add the parent
+   comment, transition the task and clean up (Gate 9).
 
 ## Red flags
 

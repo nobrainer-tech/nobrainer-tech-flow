@@ -106,19 +106,19 @@ class ConsentLockTests(GateCase):  # finding 3
 
 class MergeBaseTests(GateCase):  # finding 4
     def test_merge_consent_is_checked_against_the_prs_own_base(self) -> None:
-        self.v2()
+        self.v2("pr.auto_merge=false")  # consent decides only when auto-merge is off
         self.grant("auto_merge", "owner/repo", "main")
         release = json.dumps({"baseRefName": "release", "url": "https://github.com/owner/repo/pull/5"})
         main = json.dumps({"baseRefName": "main", "url": "https://github.com/owner/repo/pull/6"})
         with mock.patch.object(flow_targets, "run", side_effect=lambda cwd, *a, **k: release if a[:3] == (
                 "gh", "pr", "view") else flow_gates._run(cwd, *a)):
-            self.assertIn("branch main", flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo)))
+            self.assertIn("--base-branch release", flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo)))
         with mock.patch.object(flow_targets, "run", side_effect=lambda cwd, *a, **k: main if a[:3] == (
                 "gh", "pr", "view") else flow_gates._run(cwd, *a)):
             self.assertIsNone(flow_gates.consent_gate("gh pr merge 6 --squash", str(self.repo)))
 
     def test_a_repository_named_before_the_subcommand_is_the_one_checked(self) -> None:
-        self.v2()
+        self.v2("pr.auto_merge=false")  # consent decides only when auto-merge is off
         self.grant("auto_merge", "owner/repo", "main")
 
         def view(cwd, *args, **kwargs):

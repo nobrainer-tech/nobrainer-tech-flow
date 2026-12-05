@@ -151,12 +151,13 @@ After a new head appears, discard conclusions for the old SHA and inspect again.
 Retry only a diagnosed transient failure, with a finite recorded budget and a new
 fact that justifies each retry. Persistent, branch-caused or ambiguous failures
 need diagnosis or a stop, not repeated reruns. A green snapshot is progress, not
-merge authorization. Monitoring never grants permission to merge, publish, reply
-to reviewers or perform another externally visible action.
+merge authorization: the merge follows the PR Definition of Done (Gate 9).
+Monitoring never grants permission to publish, reply to reviewers or perform
+another externally visible action.
 
 ## Pull request Definition of Done
 
-When a pull request is heading to a merge decision, or the owner asks whether a PR
+When a pull request is heading to a merge, or the owner asks whether a PR
 is ready or asks for its DoD, read
 [the PR Definition of Done](references/pr-definition-of-done.md) and report every
 gate as `VERIFIED`, `GAP`, `UNKNOWN` or `N/A`, ending in one verdict and one next
@@ -192,8 +193,9 @@ trigger and a fix. Report at most the project's nit cap of them, default `0`, so
 a project that sets no cap gets no style comments; drop the rest and count them
 in the tally. A `NIT` never makes the result `FINDINGS` on its own.
 
-Human approval stays with the project's own controls (branch protection, code
-owners, the owner gate). The review informs that decision and never replaces it.
+Required human approvals stay with the project's own controls (branch protection,
+code owners). An agent's review never counts as a human approval. Where the project
+requires none, a PR whose DoD is met on its head merges without asking (Gate 9).
 
 ## Fix-and-recheck loop
 

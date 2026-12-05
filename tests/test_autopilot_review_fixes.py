@@ -84,6 +84,7 @@ class SecondReviewTests(ReviewFixTests):
 
     def test_a_resumed_merge_needs_consent_for_the_prs_own_base(self) -> None:
         self.auto_merge()
+        flow_config.set_values(flow_config.config_path(self.repo), ["pr.auto_merge=false"])  # consent decides
         self.env["FAKE_CHECKS"] = "8"
         self.autopilot("--execute", "--checks-wait-minutes", "0", plan={"5": "commit"})
         self.env.update(FAKE_CHECKS="0", NOBRAINER_CONSENT_DIR=str(Path(self.tmp.name) / "other-consents"))
@@ -126,7 +127,7 @@ class ThirdReviewTests(SecondReviewTests):
         self.assertIn("ITEM 5: PR_FAILED", first.stdout)
         del self.env["FAKE_PR_FAIL"]
         second = self.autopilot("--execute", plan={"5": "commit"})
-        self.assertIn("ITEM 5: READY_TO_MERGE (checks rechecked)", second.stdout)
+        self.assertIn("ITEM 5: MERGED (checks rechecked)", second.stdout)
         self.assertEqual("https://github.com/example/demo/pull/42", self.state()["items"]["5"]["pr"])
 
     def test_a_runner_error_releases_the_claim(self) -> None:
@@ -165,7 +166,7 @@ class RecoveryTests(base.AutopilotCase):
         self.autopilot("--execute")
         self.assertFalse(any(c.get("gh", [])[:2] == ["pr", "create"] for c in self.calls()[start:]))
         entry = self.state()["items"]["5"]
-        self.assertEqual("READY_TO_MERGE", entry["state"])
+        self.assertEqual("MERGED", entry["state"])
         self.assertEqual("https://github.com/example/demo/pull/42", entry["pr"])
 
     def test_claim_checkpoint_precedes_the_tracker_write(self) -> None:

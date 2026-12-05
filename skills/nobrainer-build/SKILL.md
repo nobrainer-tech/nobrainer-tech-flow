@@ -133,8 +133,8 @@ artifact merely to make the change look substantial.
    status entry remains, and no placeholder or speculative layer survived.
    If a pull request is part of the authorized delivery, bind its reported checks
    and review state to the exact current head SHA; evidence from a replaced head is
-   stale. Before asking for the merge decision, report the `nobrainer-review`
-   PR Definition of Done.
+   stale. Before the merge, report the `nobrainer-review` PR Definition of Done;
+   with the verdict `Ready` on the current head the PR merges without asking.
 6. Route a consequential or user-requested final gate to `nobrainer-review`.
    Every fix invalidates earlier evidence for the changed path and must be
    rechecked.
@@ -150,8 +150,9 @@ untrusted input, dependency installers or another trust boundary, add a bounded
 
 Pause the affected operation on changed frozen inputs, conflicting writer, failed required check,
 unknown destructive effect, missing credentials/toolchain or a scope-changing
-decision. Merge, deploy, publish, spend, delete, contact people, migrate data, change
-credentials, mutate production or weaken safety controls only with their explicit authority.
+decision. Merge a PR once its DoD is met on its head commit. Deploy, publish, spend,
+delete, contact people, migrate data, change credentials, mutate production or weaken
+safety controls only with their explicit authority.
 
 A failed check routes to repair; a missing tool or credential routes through
 [delivery obstacle resolution](../nobrainer-tech-flow/references/delivery.md). Check

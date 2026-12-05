@@ -142,10 +142,11 @@ commands, focused tests, broader verification and bounded corrective work. Stop
 for a changed frozen input, scope-changing discovery, unrecoverable blocker or
 real approval gate. Approved plans use the [approved-plan loop](references/autopilot.md).
 
-Autonomy does not expand authority. Merge, deploy, publish, spend, delete,
-contact people, change credentials, migrate data, mutate production or weaken
-safety controls remain explicit gates unless the user already authorized that
-exact action. Changes to CI configuration, credentials, authentication,
+Autonomy does not expand authority. A PR whose DoD is met on its head merges
+without asking ([merging](references/config.md#merging)). Deploy, publish, spend,
+delete, contact people, change credentials, migrate data, mutate production or
+weaken safety controls remain explicit gates unless the user already authorized
+that exact action. Changes to CI configuration, credentials, authentication,
 permissions, payments, personal data or migrations need an independent review and
 stay owner-gated however small the diff ([review scale](references/delivery.md#keep-review-proportional-to-progress)).
 

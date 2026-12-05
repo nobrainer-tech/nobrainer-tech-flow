@@ -106,8 +106,9 @@ class ContractTests(InitCase):
         answers = Path(self.tmp.name) / "answers.json"
         answers.write_text(json.dumps({"tracker": "issues", "priorities": True, "auto_merge": True}), encoding="utf-8")
         saved = self.init("apply", "--answers", str(answers), "--yes")
-        for scope in ("issues", "priorities", "auto_merge"):
+        for scope in ("issues", "priorities"):
             self.assertIn(f"CONSENT_NEEDED: {scope}", saved.stdout)
+        self.assertNotIn("CONSENT_NEEDED: auto_merge", saved.stdout)
         answers.write_text(json.dumps({"tracker": "jira"}), encoding="utf-8")
         self.assertEqual(2, self.init("apply", "--answers", str(answers), "--yes").returncode)
 

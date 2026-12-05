@@ -5,13 +5,16 @@
   `.nobrainer/`, a log file or an environment file, or when the commit would add a line
   that looks like a credential (with `-a` or pathspecs, the unstaged changes count too).
   Already tracked files are the project's choice and pass.
-- Consent gate, only in a project with a v2 `.nobrainer/flow.json`: `gh pr merge` needs
-  the `auto_merge` consent, `gh issue create` needs `issues`, a push to the base branch
-  needs `push_base`, and deleting a remote branch, a repository or an unmerged local
-  branch needs `delete`. A merge is checked against the PR's own base and repository,
-  a push against the branches it would write (flow_targets.py); an unresolved push is
-  denied only when `project.base_branch` is set. Consents come from the user's store
-  (consent_store.py), never from the repository.
+- Merge gate, only in a project with a v2 `.nobrainer/flow.json`: `gh pr merge` passes
+  when the PR's DoD is met on its head commit (flow_merge.py: DoD `PASS` for that commit,
+  green required checks, reviews in, threads resolved), or when the user's recorded
+  `auto_merge` consent covers the PR's own base and repository. With auto-merge switched
+  off (consent_store.merge_policy) only the recorded consent lets it through.
+- Consent gate, in the same projects: `gh issue create` needs `issues`, a push to the base
+  branch needs `push_base`, and deleting a remote branch, a repository or an unmerged
+  local branch needs `delete`. A push is checked against the branches it would write
+  (flow_targets.py); an unresolved push is denied only when `project.base_branch` is set.
+  Consents come from the user's store (consent_store.py), never from the repository.
 - Compaction state: one line with the branch, the commit, the tracker and the DoD
   verdict for this commit, re-injected after compaction.
 
@@ -184,13 +187,13 @@ def consent_gate(command: str, cwd: str | None) -> str | None:
         for pattern, scope in GATED:
             if pattern.search(flow_targets.env_prefix(part)[1]):
                 if scope == "auto_merge":  # the PR's own base and repository, not the configured ones
-                    resolved = flow_targets.pr_base(part, cwd)
-                    branch, target = resolved if resolved else (base, None)
-                else:
-                    branch = base
-                    target = (push_destination(part, cwd) if part.startswith("git") and " push" in part
-                              else repo_of(part, cwd))
-                needed.append((scope, target, branch))
+                    denied = merge_gate(part, cwd, document, folder)
+                    if denied:
+                        return denied
+                    continue
+                target = (push_destination(part, cwd) if part.startswith("git") and " push" in part
+                          else repo_of(part, cwd))
+                needed.append((scope, target, base))
         if _push_to_base(part, cwd, base, bool(document["project"]["base_branch"])):
             needed.append(("push_base", push_destination(part, cwd), base))
     if not needed:
@@ -201,14 +204,39 @@ def consent_gate(command: str, cwd: str | None) -> str | None:
         allowed, reason = consent_store.check(project, scope, target=target, base_branch=branch if bound else None)
         if not allowed:
             if not target:
-                hint = ("Confirm the pull request and its base can be read from GitHub."
-                        if scope == "auto_merge" else "Resolve the command's destination explicitly.")
-                return f"Flow consent gate: {reason} for {project}. {hint}"
+                return f"Flow consent gate: {reason} for {project}. Resolve the command's destination explicitly."
             return (f"Flow consent gate: {reason} for {project}. Ask the user once; if they agree, record "
                     f"their words with consent_store.py grant --scope {scope} --target {target or '<repo>'} "
                     f"{'--base-branch ' + branch + ' ' if bound else ''}"
                     "--evidence-source user-message --evidence-text '<their words>', then retry. "
                     "Meanwhile continue other work.")
+    return None
+
+
+def merge_gate(part: str, cwd: str | None, document: dict, folder: Path) -> str | None:
+    """A deny reason when `gh pr merge` may not run now; None when the DoD is met or the
+    user's recorded consent covers this PR's repository and base."""
+    import consent_store  # noqa: PLC0415
+    import flow_merge  # noqa: PLC0415
+
+    project = consent_store.project_identity(folder)
+    facts = flow_targets.pr_view(part, cwd, flow_merge.FIELDS)
+    if not facts:
+        return ("Flow merge gate (auto_merge): the pull request or its base could not be read from GitHub "
+                f"for {project}. Name the PR and its repository (-R owner/name), then retry.")
+    target, branch = facts["target"], facts["baseRefName"]
+    policy, reason = consent_store.merge_policy(project, target, branch, document["pr"]["auto_merge"])
+    if policy == "EXPLICIT":
+        return None
+    if policy == "OFF":
+        return (f"Flow merge gate (auto_merge): {reason} for {project}. Auto-merge is off here, so ask the "
+                "user once; if they agree, record their words with consent_store.py grant --scope auto_merge "
+                f"--target {target} --base-branch {branch} --evidence-source user-message --evidence-text '<their words>', then "
+                "retry. Meanwhile continue other work.")
+    blockers = flow_merge.readiness(folder, facts)
+    if blockers:
+        return ("Flow merge gate (auto_merge): MERGE_NOT_READY: " + "; ".join(blockers)
+                + ". Fix these and merge again; once they pass nobody needs to be asked.")
     return None
 
 
