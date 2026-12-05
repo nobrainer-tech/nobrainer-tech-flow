@@ -31,8 +31,10 @@ the client's usage fields before relying on any number.
   "keep context small" without weighing the lost cache.
 - **Waiting is code, not the model.** CI, reviews and long tools are waited for
   by a deterministic script in one blocking call or a background job, never by a
-  model polling in turns. Keep a wait that should resume the same context under
-  the main conversation's TTL; a longer wait ends the run, and a gate restarts it.
+  model polling in turns. Cache expiry only means the next turn pays for a fresh
+  write; it does not end the conversation, so keep waiting on the same handle.
+  End a run early only where a configured scheduler or gate is known to restart
+  it; any real session restart goes through the Sessions gates.
 - **Compact at the task boundary.** Compaction is a separate request with its
   own cost and a fresh prefix afterwards; do it once when a series ends, not
   between closely spaced items.
