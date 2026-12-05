@@ -17,7 +17,9 @@
 
 ## Behavior evidence
 
-<!-- For skill changes: baseline failure, changed behavior, adversarial controls, holdout. -->
+<!-- Checked: commands and tests that ran, with results. Observed: behavior seen in a real run.
+Unknown: what was not proven; a planned test belongs here, never above.
+For skill changes: baseline failure, changed behavior, adversarial controls, holdout. -->
 
 ## Compatibility evidence
 
