@@ -31,7 +31,7 @@ the client's usage fields before relying on any number.
   "keep context small" without weighing the lost cache.
 - **Waiting is code, not the model.** CI, reviews and long tools are waited for
   by a deterministic script in one blocking call or a background job, never by a
-  model polling in turns. Cache expiry only means the next turn pays for a fresh
+  model polling in turns ([wait without a model](background-wait.md)). Cache expiry only means the next turn pays for a fresh
   write; it does not end the conversation, so keep waiting on the same handle.
   End a run early only where a configured scheduler or gate is known to restart
   it; any real session restart goes through the Sessions gates.

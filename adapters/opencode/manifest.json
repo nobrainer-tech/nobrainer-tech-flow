@@ -6,6 +6,6 @@
   "hooks": [],
   "scheduler": "UNKNOWN; run wiki_tidy.py due/run from cron or at session start",
   "compaction": "UNKNOWN",
-  "background": "UNKNOWN",
+  "background": "UNKNOWN: the core bash tool blocks until the command ends; run wait_for.py as one blocking call",
   "notes": "Bootstrap is prefixed once to the first user message; not verified in a live session."
 }

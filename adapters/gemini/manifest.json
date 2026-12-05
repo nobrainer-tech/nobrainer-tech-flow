@@ -6,6 +6,6 @@
   "hooks": [],
   "scheduler": "UNKNOWN",
   "compaction": "UNKNOWN",
-  "background": "UNKNOWN",
+  "background": "run_shell_command with is_background or a trailing & returns at once with Background PIDs; the docs do not say the exit is reported back, so run wait_for.py as one blocking call",
   "notes": "Extension-owned context file; global instructions are not changed."
 }

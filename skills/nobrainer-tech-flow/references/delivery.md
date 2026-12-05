@@ -284,7 +284,7 @@ Choose the first row that fits. The default is the main loop with no delegation.
 | Long output that will not be reused (wide search, full log, big read) | One foreground native worker, read-only | Returns a summary that names paths, line numbers and exact errors. |
 | Review with fresh eyes | A worker or routine without the author's context and without edit tools | Independence, not a smarter answer. |
 | A series of similar items (issues, articles, fixes in one area) | One standing worker for the whole series: send it each next item | A new worker only for truly independent parallel work, a clean context, or a full context. |
-| A command that only runs and waits (tests, build, CI, render, bot review) | A background job without a model | Zero model tokens while it runs; start it from MAIN, not from a short-lived worker. |
+| A command that only runs and waits (tests, build, CI, render, bot review) | A background job without a model | Zero model tokens while it runs; start it from MAIN, not from a short-lived worker. How: [wait without a model](background-wait.md). |
 | A whole task that can run unseen in its own checkout | A background session in its own worktree and branch | It never merges; it reports to the tracker. |
 | Work while the machine is off, or on an event | A scheduled routine | It sees only committed files and the issue; protect the base branch. |
 | Several agents that must talk to each other | Not now | Experimental team features stay off. |
