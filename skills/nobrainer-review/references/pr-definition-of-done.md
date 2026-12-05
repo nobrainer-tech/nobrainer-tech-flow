@@ -160,6 +160,13 @@ Evidence must let a reviewer confirm the result without rerunning anything.
       template when one exists. Each fact appears once.
 - [ ] Each link resolves: the issue, the test cases, the changed files, the run.
 - [ ] It describes the **final** behavior, not the history of attempts.
+- [ ] The title names the change for the person it affects (user, operator, maintainer),
+      not the implementation: `Approvers see the order total` rather than `Refactor
+      OrderTotal component`.
+- [ ] Its proof keeps three kinds apart: what was **checked** (a command or test that
+      ran, with its result), what was **observed** (behavior seen in a real run) and
+      what remains **unknown**. A planned, proposed or "should pass" test is unknown,
+      never a result.
 - [ ] It includes at least one real, dated execution row with a count. A row is never
       invented to fill the format.
 - [ ] The saved PR is read back after publishing: it renders, lists nest, links work.
@@ -244,6 +251,7 @@ Stop and fix these before calling a PR ready:
 - The branch is behind `<target>`, or the merge exists only locally.
 - The test evidence is older than the last change in the tested scope.
 - A skipped or retried test is reported as passed.
+- A planned test, or "this should work", is written up as a result.
 - The PR description lists tests that do not exist in the diff, or skips tests that do.
 - Case titles or IDs were typed from memory instead of read from the source.
 - The task description was rewritten with results after the fact.
