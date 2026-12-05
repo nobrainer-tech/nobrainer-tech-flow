@@ -132,6 +132,12 @@ class PrReviewStateTests(unittest.TestCase):
         pr = self.pr(comments=[self.codex_comment("c" * 40, "completed")])
         self.assertIsNone(pr_review_state.codex_state(pr, self.HEAD, lambda _c: {}))
 
+    def test_a_stale_marker_does_not_hide_a_current_head_review(self) -> None:
+        review = {"author": {"login": "chatgpt-codex-connector[bot]"}, "commit": {"oid": self.HEAD},
+                  "comments": {"totalCount": 1}}
+        pr = self.pr([review], [self.codex_comment("c" * 40, "completed")])
+        self.assertIn("REVIEWED codex", pr_review_state.codex_state(pr, self.HEAD, lambda _c: {}))
+
     def test_codex_failure_is_its_own_state(self) -> None:
         pr = self.pr(comments=[self.codex_comment(self.HEAD, "failed")])
         self.assertTrue(pr_review_state.codex_state(pr, self.HEAD, lambda _c: {}).startswith("REVIEW_FAILED"))

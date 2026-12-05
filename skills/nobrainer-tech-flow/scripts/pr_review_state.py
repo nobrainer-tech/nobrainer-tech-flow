@@ -77,7 +77,7 @@ def codex_state(pr, head, older):
             continue
         cr = json.loads(m.group(1)).get("code_review") or {}
         if cr.get("commit_sha") != head:
-            return None
+            continue  # a marker for an older head; keep looking, then try the review fallback
         status = cr.get("status")
         if status == "completed":
             found = "yes" if cr.get("has_unresolved_findings") else "no"
