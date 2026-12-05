@@ -237,6 +237,24 @@ def merge_gate(part: str, cwd: str | None, document: dict, folder: Path) -> str 
     if blockers:
         return ("Flow merge gate (auto_merge): MERGE_NOT_READY: " + "; ".join(blockers)
                 + ". Fix these and merge again; once they pass nobody needs to be asked.")
+    head = facts.get("headRefOid") or ""
+    if pinned_head(part) != head:  # a push after this check must not ride on its verdict
+        return (f"Flow merge gate (auto_merge): the DoD is met on {head[:12]}; pin the merge to that commit "
+                f"with --match-head-commit {head} so a later push cannot merge unchecked.")
+    return None
+
+
+def pinned_head(part: str) -> str | None:
+    """The SHA `gh pr merge --match-head-commit` names in PART, if any."""
+    try:
+        words = shlex.split(part)
+    except ValueError:
+        return None
+    for index, word in enumerate(words):
+        if word.startswith("--match-head-commit="):
+            return word.split("=", 1)[1]
+        if word == "--match-head-commit" and index + 1 < len(words):
+            return words[index + 1]
     return None
 
 

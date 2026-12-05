@@ -56,7 +56,8 @@ unattended merge waits for `PASS`.
   an environment file, or a line that looks like a credential, also in the unstaged
   changes that `git commit -a` or `git commit <paths>` would take.
 - **Merge gate:** only in a project with a v2 config; lets `gh pr merge` run when
-  `flow_merge.py` finds the DoD met on the PR's head, or when the user's recorded
+  `flow_merge.py` finds the DoD met on the PR's head and the command pins that head
+  (`--match-head-commit <sha>`), or when the user's recorded
   `auto_merge` allow covers the PR's own base and repository (`gh pr view`). With
   auto-merge switched off it needs that recorded allow ([merging](config.md#merging)).
 - **Consent gate:** in the same projects; denies `gh issue create`, a push to the base

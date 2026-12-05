@@ -76,5 +76,9 @@ with the same name counted for the PR's task file
 in the checkout's repository instead of the PR's, with issues closed in another
 repository counted by number (`test_issues_are_read_in_the_prs_repository_and_foreign_ones_block`).
 
+The fourth review: the hook let an unpinned `gh pr merge` through, so a push after the
+check could merge an unchecked commit. A default merge must now carry
+`--match-head-commit` equal to the checked head (`test_a_default_merge_must_be_pinned_to_the_checked_head`).
+
 Not covered: the MCP gate cards are generated from a pinned release tag, so they change
 at the next release pin. Existing v2 configs that store `"auto_merge": false` keep it.

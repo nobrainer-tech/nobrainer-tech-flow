@@ -178,14 +178,20 @@ class GateTests(MergeCase):
         super().setUp()
         flow_config.set_values(flow_config.config_path(self.repo), ["init.state=ready"])
 
-    def gate(self, pr: dict | None) -> str | None:
+    def gate(self, pr: dict | None, command: str = f"gh pr merge 5 --merge --match-head-commit {HEAD}") -> str | None:
         with mock.patch.object(flow_gates.flow_targets, "pr_view", return_value=pr):
-            return flow_gates.consent_gate("gh pr merge 5 --merge", str(self.repo))
+            return flow_gates.consent_gate(command, str(self.repo))
 
     def test_the_hook_lets_a_merge_through_once_the_dod_is_met(self) -> None:
         self.assertIn("MERGE_NOT_READY", self.gate(facts()))
         self.dod("PASS")
         self.assertIsNone(self.gate(facts()))
+        self.assertIsNone(self.gate(facts(), f"gh pr merge 5 --squash --match-head-commit={HEAD}"))
+
+    def test_a_default_merge_must_be_pinned_to_the_checked_head(self) -> None:
+        self.dod("PASS")
+        for command in ("gh pr merge 5 --merge", f"gh pr merge 5 --merge --match-head-commit {'b' * 40}"):
+            self.assertIn(f"--match-head-commit {HEAD}", self.gate(facts(), command), command)
         self.assertIn("MERGE_NOT_READY", self.gate(facts(mergeStateStatus="DIRTY")))
         self.assertIn("could not be read", self.gate(None))
 

@@ -131,7 +131,8 @@ these hold:
 - no requested review is still pending (a review bot counts) and no change request stands;
 - every review thread is resolved (reply to each one first).
 
-The merge gate in the hooks applies the same check to `gh pr merge` in a v2 project.
+The merge gate in the hooks applies the same check to `gh pr merge` in a v2 project, and
+wants the merge pinned to the checked head: `gh pr merge <N> --merge --match-head-commit <sha>`.
 Switch merge-when-done off with `pr.auto_merge=false` (this project), a `deny` record for
 `auto_merge` (this user and project, or one base branch such as `release`) or
 `NOBRAINER_FLOW_AUTO_MERGE=off` in the user's environment (every project). When it is
