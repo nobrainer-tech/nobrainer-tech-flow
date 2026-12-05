@@ -36,5 +36,5 @@ Every `manifest.json` has the same keys; `tests/test_adapter_manifests.py` check
 | `hooks` | Which Flow guards and hooks the tool can run, or `[]`. |
 | `scheduler` | How the 48-hour wiki tidy and the review routines run there. |
 | `compaction` | How the tool takes a context window at launch (`flow_launch.py` applies it), or `UNKNOWN`; Flow then uses "compact at a task boundary". |
-| `background` | How a long command waits without a model, or `null`. |
+| `background` | How a long command waits without a model; `UNKNOWN` means run `wait_for.py` as one blocking call ([wait without a model](../skills/nobrainer-tech-flow/references/background-wait.md)). |
 | `notes` | Known limits. `UNKNOWN` marks a fact not verified for that tool. |

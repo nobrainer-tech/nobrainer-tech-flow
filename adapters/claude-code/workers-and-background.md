@@ -20,6 +20,11 @@ Wait for CI, a bot review or another machine with a background program that exit
 the state change, and let its exit wake the session. Do not check progress in a loop:
 every check resends the whole context.
 
+In Claude Code: start `wait_for.py` (see [wait without a model](../../skills/nobrainer-tech-flow/references/background-wait.md))
+with the Bash tool and `run_in_background: true`, without a trailing `&`; the
+session is woken when it exits. `Monitor` streams events from a long job when each
+line matters, not just the end.
+
 ## Caps for unattended runs
 
 Set hard caps in the launcher, not in prose: `--max-turns` and `--max-budget-usd` for a

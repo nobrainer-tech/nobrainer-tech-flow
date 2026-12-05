@@ -6,6 +6,6 @@
   "hooks": [],
   "scheduler": "cron or launchd running wiki_tidy.py due/run and the routine prompts",
   "compaction": null,
-  "background": null,
+  "background": "UNKNOWN: run wait_for.py as one blocking call within the command timeout",
   "notes": "Gets the portable Markdown only. Rules that need a hook stay as written rules there."
 }

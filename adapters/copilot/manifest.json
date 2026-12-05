@@ -6,6 +6,6 @@
   "hooks": [],
   "scheduler": "UNKNOWN",
   "compaction": "UNKNOWN",
-  "background": "UNKNOWN",
+  "background": "bash/powershell shell sessions (list_bash, read_bash, stop_bash) keep a command running and /tasks lists them; whether a finished command wakes the session is UNKNOWN, so run wait_for.py as one blocking call",
   "notes": "Portable skill folders and repository instructions only."
 }
