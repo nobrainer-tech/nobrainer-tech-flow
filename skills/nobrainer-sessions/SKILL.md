@@ -29,8 +29,8 @@ When a session shares its repository with another writer, or another reason in
 [references/worktrees.md](../nobrainer-tech-flow/references/worktrees.md) holds,
 use its task-worktree lifecycle:
 discover and fetch the remote default branch before creating a task worktree,
-preserve the original checkout, and retain the worktree for owner review until
-the exact PR merge is verified. After that gate, remove only the clean,
+preserve the original checkout, and retain the worktree for review until
+the exact PR merge is verified (a PR merges once its DoD is met on its head). After that gate, remove only the clean,
 task-owned worktree without force and verify its removal. Follow an explicit
 owner instruction to use another checkout or lifecycle.
 

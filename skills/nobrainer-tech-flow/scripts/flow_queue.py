@@ -2,7 +2,7 @@
 """Pick the next task from the queue, so the model never sorts or filters it.
 
 `next` reads open GitHub issues (`gh issue list`) when the tracker is `issues`, or task
-files in `.nobrainer/tasks/` when it is `files`. Order: priority (labels P0-P3 or
+files in `.nobrainer/tasks/` when it is `files`. Order: priority (labels P0-P3, `prio:P0` or
 `priority: high|medium|low`; files: a `PRIORITY:` line), then oldest. Skipped: items
 labelled or marked blocked, needs-decision or wontfix, items another runner claimed in
 the last `--claim-hours`, and items without a DoD (listed as "write DoD first"). The
@@ -13,6 +13,13 @@ lives on the issue, where every run sees it; the label is a write to the tracker
 needs the user's `issues` consent (without it the claim stays local and a note says so). Items labelled `in-progress` or
 `ready-to-merge` (files: `STATUS: IN_REVIEW`) are skipped. Exit 0 with one item, 4 when
 nothing is ready.
+
+Every item carries a priority and an area: a label `area:<name>` (or `area/<name>`; files:
+an `AREA:` line). An item without either is still picked and listed as `ADD_PRIORITY` or
+`ADD_AREA`. `next --bundle N` also returns up to N more ready items of the picked item's
+area (`bundle`), in queue order, and claims them with it: one PR may then close them all,
+one `Fixes #N` line each, every item's DoD checked on the PR head. Items of different
+areas, and items without an area, are never bundled.
 """
 
 from __future__ import annotations
@@ -43,9 +50,19 @@ def label_consent(cwd: Path) -> tuple[bool, str]:
     return consent_store.check(consent_store.project_identity(cwd), "issues", target=repo)
 
 SKIP = {"blocked", "needs-decision", "wontfix", "duplicate", "on-hold", "in-progress", "ready-to-merge", "needs-review"}
-PRIORITY_LABEL = re.compile(r"^(?:p([0-3])|priority\s*[:/ -]?\s*(critical|high|medium|low))$", re.I)
+PRIORITY_LABEL = re.compile(r"^(?:(?:prio(?:rity)?\s*[:/ -]?\s*)?p([0-3])|priority\s*[:/ -]?\s*(critical|high|medium|low))$", re.I)
 WORDS = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-FILE_FIELD = re.compile(r"^(PRIORITY|STATUS|CREATED):\s*(\S.*)$", re.M)
+FILE_FIELD = re.compile(r"^(PRIORITY|STATUS|CREATED|AREA):\s*(\S.*)$", re.M)
+AREA_LABEL = re.compile(r"^area\s*[:/]\s*(\S.*)$", re.I)
+
+
+def area(labels: list[str]) -> str | None:
+    """The item's area from an `area:<name>` label, lowercased; None without one."""
+    for label in labels:
+        match = AREA_LABEL.match(label.strip())
+        if match:
+            return match.group(1).strip().lower()
+    return None
 
 
 def priority(labels: list[str]) -> int:
@@ -82,6 +99,8 @@ def from_files(folder: Path) -> list[dict]:
         if status in ("complete", "done", "closed"):
             continue
         labels = [f"p{fields['PRIORITY'].lstrip('Pp')}"] if fields.get("PRIORITY") else []
+        if fields.get("AREA"):
+            labels.append(f"area:{fields['AREA']}")
         if status in SKIP or status in ("owner-decision-required", "in-review"):
             labels.append("blocked")
         title = next((line.lstrip("# ").strip() for line in text.splitlines() if line.startswith("#")), path.stem)
@@ -118,6 +137,23 @@ def pick(items: list[dict], claims: dict, claim_hours: float, extra_skip: str | 
     return (ready[0] if ready else None), missing_dod
 
 
+def same_area(chosen: dict, items: list[dict], claims: dict, claim_hours: float, limit: int,
+              extra_skip: str | None = None) -> list[dict]:
+    """Up to LIMIT more ready items of CHOSEN's area, in queue order; none without an area."""
+    topic = area(chosen["labels"])
+    if not topic or limit <= 0:
+        return []
+    rest = [item for item in items if item["id"] != chosen["id"] and area(item["labels"]) == topic]
+    found = []
+    while len(found) < limit:
+        nxt, _ = pick(rest, {**claims, **{item["id"]: time.time() for item in found}}, claim_hours, extra_skip)
+        if nxt is None:
+            break
+        found.append(nxt)
+        rest = [item for item in rest if item["id"] != nxt["id"]]
+    return found
+
+
 def main(argv: list[str] | None = None, *, before_claim: Callable[[dict, bool], None] | None = None,
          exclude: Collection[str] = ()) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -130,6 +166,8 @@ def main(argv: list[str] | None = None, *, before_claim: Callable[[dict, bool], 
     nxt.add_argument("--no-claim", action="store_true", help="preview only")
     nxt.add_argument("--claim-label", help="also label the picked issue (e.g. in-progress) so other "
                      "checkouts and cloud runs skip it; needs the issues consent")
+    nxt.add_argument("--bundle", type=int, default=0, metavar="N",
+                     help="also take up to N more ready items of the same area for one PR")
     release = sub.add_parser("release")
     release.add_argument("id")
     release.add_argument("--claim-label", help="also remove this label from the issue")
@@ -172,8 +210,16 @@ def main(argv: list[str] | None = None, *, before_claim: Callable[[dict, bool], 
             if chosen is None:
                 print("QUEUE_EMPTY: nothing ready")
                 return 4
+            bundle = same_area(chosen, eligible, claims, args.claim_hours, args.bundle, args.claim_label)
+            for item in (chosen, *bundle):
+                if priority(item["labels"]) == 9:
+                    print(f"ADD_PRIORITY: {item['id']} {item['title']}", file=sys.stderr)
+                if area(item["labels"]) is None:
+                    print(f"ADD_AREA: {item['id']} {item['title']}", file=sys.stderr)
             result = {"next": chosen["id"], "title": chosen["title"], "source": source,
-                      "priority": priority(chosen["labels"])}
+                      "priority": priority(chosen["labels"]), "area": area(chosen["labels"])}
+            if bundle:
+                result["bundle"] = [item["id"] for item in bundle]
             if not args.no_claim:
                 allowed, reason = label_consent(args.cwd) if args.claim_label and source == "issues" else (False, "")
                 if before_claim:
@@ -181,13 +227,25 @@ def main(argv: list[str] | None = None, *, before_claim: Callable[[dict, bool], 
                 if args.claim_label and source == "issues" and not allowed:
                     print(f"CLAIM_LABEL_SKIPPED: {reason}; claimed in this checkout only", file=sys.stderr)
                 elif args.claim_label and source == "issues":
-                    # The shared claim first: a failure leaves no local claim behind.
-                    labelled = subprocess.run(["gh", "issue", "edit", chosen["id"], "--add-label", args.claim_label],
-                                              cwd=args.cwd, capture_output=True, text=True, check=False)
-                    if labelled.returncode != 0:
-                        print(f"CLAIM_LABEL_FAILED: {labelled.stderr.strip()[:200]}", file=sys.stderr)
-                        return 2
-                claims[chosen["id"]] = time.time()
+                    # The shared claim first: a failure takes back the labels it added and
+                    # leaves no local claim behind.
+                    done: list[str] = []
+                    for item in (chosen, *bundle):
+                        labelled = subprocess.run(["gh", "issue", "edit", item["id"], "--add-label", args.claim_label],
+                                                  cwd=args.cwd, capture_output=True, text=True, check=False)
+                        if labelled.returncode != 0:
+                            print(f"CLAIM_LABEL_FAILED: {labelled.stderr.strip()[:200]}", file=sys.stderr)
+                            for number in done:
+                                undone = subprocess.run(["gh", "issue", "edit", number, "--remove-label",
+                                                         args.claim_label], cwd=args.cwd, capture_output=True,
+                                                        text=True, check=False)
+                                if undone.returncode != 0:
+                                    print(f"CLAIM_LABEL_LEFT: {number} keeps {args.claim_label}; release it with "
+                                          f"flow_queue.py release {number}", file=sys.stderr)
+                            return 2
+                        done.append(item["id"])
+                for item in (chosen, *bundle):
+                    claims[item["id"]] = time.time()
                 write_atomic(folder / "claims.json", json.dumps(claims) + "\n")
             print(json.dumps(result))
             return 0

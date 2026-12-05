@@ -73,8 +73,9 @@ For each open pull request:
    The verdict is reported on the PR (what is unmet, how to check it); it informs and
    never blocks a person's merge.
 3. Within consents: fix CI or review findings on the PR's own branch, reply on each
-   thread, rebase on a fresh base. Never merge without the `auto_merge` consent and
-   the full merge conditions in [issue autopilot](issue-autopilot.md).
+   thread, rebase on a fresh base. Merge only when `flow_merge.py check` prints
+   `MERGE_READY` (the DoD is met on the head; see [merging](config.md#merging)) and
+   auto-merge is not switched off for this project or user.
 4. Hygiene: `flow_worktrees.py prune --gh --apply` removes the clean task worktrees
    whose PRs merged and that no running process uses; dirty, unpushed or busy ones
    are listed in the report. A worktree that a session registered as its writer (see
@@ -88,8 +89,8 @@ For each open pull request:
 For each open issue (only with `tracker.mode` `issues` and the `issues` consent for
 any write):
 
-1. New and unlabelled: propose a priority by the project's rules (with the
-   `priorities` consent, set it).
+1. New and unlabelled: propose a priority and an area (`area:<name>`, the part of the
+   project it touches) by the project's rules (with the `priorities` consent, set them).
 2. No DoD: write a checkable DoD proposal as a comment that starts with the marker
    `<!-- flow-dod-proposal -->`, unless such a comment already exists. The queue and
    `flow_dod.py` read only the issue body, so the item stays `WRITE_DOD_FIRST` until a

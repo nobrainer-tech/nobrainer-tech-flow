@@ -2,8 +2,9 @@
 
 Use when a delivered system needs ongoing maintenance: a production signal should
 start diagnosis and a proposed fix without someone noticing it first. The loop
-finds, diagnoses and proposes. Nothing in it merges, deploys, mutates production
-or changes credentials on its own; those stay the normal owner gates.
+finds, diagnoses and proposes. Nothing in it deploys, mutates production or changes
+credentials on its own; those stay the normal owner gates. Its fix PRs merge like any
+other: once the DoD is met on the head ([merging](config.md#merging)).
 
 ## Detect against a stable baseline
 

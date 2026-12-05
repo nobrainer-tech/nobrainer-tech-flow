@@ -43,7 +43,7 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual({"compact_after_task_tokens": 200_000, "safety_window_tokens": 400_000,
                           "large_task_window_tokens": 600_000}, document["context"])
         self.assertEqual("files", document["tracker"]["mode"])
-        self.assertFalse(document["pr"]["auto_merge"])
+        self.assertTrue(document["pr"]["auto_merge"])
         self.assertIsNone(document["decisions"])
         self.assertEqual({}, document["consents"])
 

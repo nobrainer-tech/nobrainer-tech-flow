@@ -50,6 +50,10 @@ FAKE_GH = textwrap.dedent('''\
     issues = json.loads(os.environ["FAKE_ISSUES"])
     if args[:2] == ["issue", "list"]:
         print(json.dumps(issues))
+    elif args[:2] == ["api", "graphql"]:
+        unresolved = int(os.environ.get("FAKE_UNRESOLVED", "0"))
+        print(json.dumps({"data": {"repository": {"pullRequest": {"reviewThreads": {
+            "totalCount": unresolved, "nodes": [{"isResolved": False}] * unresolved}}}}}))
     elif args[0] == "api" and args[1].endswith("/permission"):
         print(json.dumps({"permission": "admin"}))
     elif args[0] == "api":
@@ -64,9 +68,20 @@ FAKE_GH = textwrap.dedent('''\
         sys.exit(int(os.environ.get("FAKE_CHECKS", "0")))
     elif args[:2] == ["pr", "view"]:
         merged = os.path.exists(os.environ["FAKE_LOG"] + ".merged")
+        head = os.environ.get("FAKE_EXISTING_PR_HEAD")
+        readiness = any("closingIssuesReferences" in arg for arg in args)  # flow_merge's readiness read
+        if not head and readiness and not args[2].startswith("-"):  # the pushed branch's head
+            import subprocess
+            found = subprocess.run(["git", "--git-dir", os.environ["FAKE_ORIGIN"], "rev-parse", "refs/heads/" + args[2]],
+                                   capture_output=True, text=True)
+            head = found.stdout.strip() or None
+        closes = [{"number": int(n)} for n in os.environ.get("FAKE_CLOSES", "").split(",") if n]
         print(json.dumps({"state": "MERGED" if merged else "OPEN", "baseRefName": os.environ.get("FAKE_PR_BASE", "main"),
                           "url": "https://github.com/example/demo/pull/42", "isCrossRepository": False,
-                          "headRefOid": os.environ.get("FAKE_EXISTING_PR_HEAD")}))
+                          "headRefOid": head, "number": 42, "isDraft": False, "body": "",
+                          "closingIssuesReferences": closes,
+                          "mergeStateStatus": os.environ.get("FAKE_MERGE_STATE", "CLEAN"),
+                          "reviewDecision": "", "reviewRequests": []}))
     elif args[:2] == ["pr", "merge"]:
         if not os.environ.get("FAKE_MERGE_QUEUE"):  # a merge queue takes it later
             open(os.environ["FAKE_LOG"] + ".merged", "w").close()
@@ -113,6 +128,7 @@ class AutopilotCase(unittest.TestCase):
         self.env = {**{k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_AUTO_COMPACT_WINDOW"},
                     "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "FAKE_LOG": str(self.log),
                     "NOBRAINER_CONSENT_DIR": str(root / "consents"), "FAKE_PLAN": "{}",
+                    "FAKE_ORIGIN": str(self.origin),
                     "FAKE_ISSUES": json.dumps([{"number": 5, "title": "Add feature", "labels": [{"name": "P1"}],
                                                 "createdAt": "2026-12-01", "body": DOD}])}
         self.notifier = str(notifier)
@@ -152,6 +168,7 @@ class AutopilotTests(AutopilotCase):
         self.assertFalse(any("args" in call for call in self.calls()))
 
     def test_a_passing_item_is_pushed_to_its_own_branch_and_left_for_a_person(self) -> None:
+        flow_config.set_values(flow_config.config_path(self.repo), ["pr.auto_merge=false"])
         self.grant("open_pr")
         done = self.autopilot("--execute", plan={"5": "commit"})
         self.assertEqual(0, done.returncode, done.stderr)
@@ -200,6 +217,41 @@ class AutopilotTests(AutopilotCase):
         self.assertIn("ITEM 5: MERGED", done.stdout)
         merge = next(c["gh"] for c in self.calls() if "gh" in c and c["gh"][:2] == ["pr", "merge"])
         self.assertIn("--match-head-commit", merge)
+
+    def test_merges_by_default_once_the_dod_is_met(self) -> None:
+        self.grant("open_pr")  # opening the PR still needs its consent; the merge needs none
+        done = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: MERGED", done.stdout)
+
+    def test_no_default_merge_while_a_thread_is_unresolved_or_auto_merge_is_off(self) -> None:
+        self.grant("open_pr")
+        self.env["FAKE_UNRESOLVED"] = "1"
+        done = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: AWAITING_REVIEW", done.stdout)
+        self.assertIn("review thread(s) unresolved", self.notes.read_text(encoding="utf-8"))
+        self.assertFalse(any("gh" in c and c["gh"][:2] == ["pr", "merge"] for c in self.calls()))
+        agents = sum("args" in c for c in self.calls())
+        again = self.autopilot("--execute", plan={"5": "commit"})  # still waiting: checked, not rerun
+        self.assertIn("ITEM 5: AWAITING_REVIEW (checks rechecked)", again.stdout)
+        del self.env["FAKE_UNRESOLVED"]  # the thread was resolved
+        last = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: MERGED (checks rechecked)", last.stdout)
+        self.assertEqual(agents, sum("args" in c for c in self.calls()))  # the agent never ran again
+
+    def test_no_default_merge_while_another_issue_the_pr_closes_has_no_pass(self) -> None:
+        self.grant("open_pr")
+        self.env["FAKE_CLOSES"] = "5,6"  # the PR was edited to close #6 as well
+        done = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: AWAITING_REVIEW", done.stdout)
+        self.assertIn("no DoD verdict recorded for issue-6", self.notes.read_text(encoding="utf-8"))
+        self.assertFalse(any("gh" in c and c["gh"][:2] == ["pr", "merge"] for c in self.calls()))
+
+    def test_a_recorded_deny_switches_the_default_merge_off(self) -> None:
+        self.grant("open_pr")
+        self.grant("auto_merge", decision="deny")
+        done = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: READY_TO_MERGE", done.stdout)
+        self.assertFalse(any("gh" in c and c["gh"][:2] == ["pr", "merge"] for c in self.calls()))
 
     def test_no_merge_without_a_dod_pass(self) -> None:
         flow_config.set_values(flow_config.config_path(self.repo), ["pr.auto_merge=true"])

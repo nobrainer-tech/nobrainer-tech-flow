@@ -172,7 +172,9 @@ DRIFT_CHECK -> BUDDY -> SCOPE -> AUTOPILOT -> VERIFY -> RECEIVE_AUDIT -> LEARN
   capabilities; Dispatcher schedules real queues. Visible sessions require an
   explicit owner request or authorized MAIN restart.
 - Failed review returns to `nobrainer-build`; changed code invalidates old proof.
-- Merge, deploy, publishing, spending, credentials, destructive operations and
+- A PR merges without asking once its DoD is met on its head commit
+  ([merging](../skills/nobrainer-tech-flow/references/config.md#merging)).
+  Deploy, publishing, spending, credentials, destructive operations and
   production mutation remain owner gates unless exact authority is already
   recorded.
 

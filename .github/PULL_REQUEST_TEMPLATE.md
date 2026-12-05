@@ -61,6 +61,7 @@ every push: a status for a replaced head is stale. -->
 
 **Verdict:** <!-- Ready, Not ready or Readiness unknown, then the single next action. -->
 
-## Owner gate
+## Merge and owner gate
 
-- [ ] A human owner has reviewed this complete PR before merge or publication
+- [ ] The verdict above is `Ready` on the current head commit (this is what the merge waits for)
+- [ ] Publication (tag, release, package) waits for a human owner

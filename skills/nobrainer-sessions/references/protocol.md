@@ -84,8 +84,9 @@ must identify the actual task worktree. Do not silently fall back to a dirty or
 stale checkout when remote discovery, fetch, or worktree creation fails.
 
 Local completion and PR merge are separate states. Keep the worktree available
-for the owner review gate. Do not merge without explicit current authorization
-for that PR. Once the owner has merged it, cleanup may proceed automatically
+until the merge. Merge once the PR's DoD is met on its head commit (Flow
+`config.md`, Merging), unless merge-when-done is off for the project or user; then
+merge only with explicit current authorization for that PR. Once it is merged, cleanup may proceed automatically
 only after independent provider readback binds the exact repository/PR/source
 branch/submitted head SHA/target branch/merge-result SHA, the merge result is
 verified in the fetched target history, the task worktree branch and HEAD still

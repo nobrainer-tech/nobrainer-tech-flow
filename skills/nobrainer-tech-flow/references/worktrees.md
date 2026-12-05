@@ -59,8 +59,9 @@ without saying where the change lives is not done.
 
 Finishing local implementation, passing tests, opening a PR, or requesting
 review does not authorize worktree cleanup. Keep the task worktree available
-while the PR awaits owner review or merge. Do not merge a PR unless a separate,
-current owner authorization covers that exact merge.
+while the PR awaits review or merge. Merge once its DoD is met on the head commit
+([merging](config.md#merging)), unless auto-merge is off for the project or user;
+then a current owner authorization must cover that exact merge.
 
 ## Automatic cleanup after a verified merge
 

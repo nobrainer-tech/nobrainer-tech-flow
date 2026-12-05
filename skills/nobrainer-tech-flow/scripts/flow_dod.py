@@ -106,12 +106,16 @@ def result_path(cwd: Path, key: str, head: str) -> Path:
     return state_dir(cwd) / "dod" / f"{safe}-{head}.json"
 
 
-def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dirty: bool = False) -> dict:
+def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dirty: bool = False,
+          source: str | None = None) -> dict:
     head = _git(cwd, "rev-parse", "HEAD") or "no-commit"
     items = parse(text)
     result = {"key": key, "head": head, "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
               "items": items, "verdict": None, "dod_fingerprint": fingerprint(items)}
+    if source:  # a task file's path, so the merge check can read its criteria again
+        result["source"] = source
     dirty = bool(tree_changes(cwd))  # untracked inputs count: a pass must describe the commit
+    result["tree_clean"] = not dirty  # a merge counts only a pass on a clean tree
     if not items:
         result["verdict"] = "BLOCKED"
     elif not trusted and any(item["command"] for item in items):
@@ -136,8 +140,11 @@ def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dir
         result["verdict"] = "FAIL" if "FAIL" in statuses else "NEEDS_MANUAL" if "MANUAL" in statuses else "PASS"
         # A command that changed the commit or the tree certified something HEAD does not hold.
         after = _git(cwd, "rev-parse", "HEAD") or "no-commit"
-        if after != head or (not allow_dirty and tree_changes(cwd)):
+        changed = bool(tree_changes(cwd))
+        if after != head or (not allow_dirty and changed):
             result["verdict"] = "CHANGED_BY_DOD"
+        if changed:  # with --allow-dirty a command may have edited what it tested: no merge on this pass
+            result["tree_clean"] = False
     for item in items:  # stored and shown redacted; the commands above ran as written
         item["text"] = redact_text(item["text"])
         if item["command"]:
@@ -199,7 +206,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "parse":
         print(json.dumps(parse(text), indent=2))
         return 0
-    result = check(args.cwd, key, text, trusted, args.timeout, args.allow_dirty)
+    source = None if args.issue else str(args.file.resolve())
+    result = check(args.cwd, key, text, trusted, args.timeout, args.allow_dirty, source)
     for item in result["items"]:
         print(f"{item.get('status', '-'):12} {item['text']}")
     print(f"DOD_{result['verdict']}: {key} at {result['head'][:12]}")

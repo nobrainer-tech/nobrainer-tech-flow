@@ -9,8 +9,8 @@
 - `push_branches`: the remote branches a `git push` writes, resolved the way Git does
   from the refspecs, `remote.<name>.push`, `push.default` and the upstream; None when
   it cannot be told locally.
-- `pr_base`: the actual base branch and repository of the pull request `gh pr merge`
-  names, read with `gh pr view`; None when GitHub cannot be asked.
+- `pr_view`, `pr_base`: the pull request `gh pr merge` names (its actual base branch,
+  repository and any other fields), read with `gh pr view`; None when GitHub cannot be asked.
 """
 
 from __future__ import annotations
@@ -271,8 +271,8 @@ def github_target(value: str, host: str = "github.com") -> str | None:
     return "/".join(parts if host == "github.com" else [host, *parts])
 
 
-def pr_base(part: str, cwd: str | None) -> tuple[str, str] | None:
-    """(base branch, owner/name) of the PR that `gh pr merge` names, or None. The
+def pr_view(part: str, cwd: str | None, fields: str = "baseRefName,url") -> dict | None:
+    """FIELDS of the PR that `gh pr merge` names, plus `target` (owner/name), or None. The
     repository comes from `-R`/`--repo` anywhere in the command, else `GH_REPO`."""
     assigned, part = env_prefix(part)
     try:
@@ -304,13 +304,21 @@ def pr_base(part: str, cwd: str | None) -> tuple[str, str] | None:
         value = repository[-1].removeprefix("--repo=")
         if value.count("/") == 1:
             repository = ["-R", f"{assigned['GH_HOST']}/{value}"]
-    raw = run(cwd, "gh", "pr", "view", *selector, *repository, "--json", "baseRefName,url", timeout=8)
+    raw = run(cwd, "gh", "pr", "view", *selector, *repository, "--json", fields, timeout=8)
     try:
         data = json.loads(raw) if raw else None
     except ValueError:
         return None
-    match = re.fullmatch(r"(https?://[^/]+/[^/]+/[^/]+)/pull/\d+", (data or {}).get("url", ""))
-    target = github_target(match.group(1)) if match else None
-    if not data or not data.get("baseRefName") or not target:
+    if not isinstance(data, dict):
         return None
-    return data["baseRefName"], target
+    match = re.fullmatch(r"(https?://[^/]+/[^/]+/[^/]+)/pull/\d+", data.get("url", ""))
+    target = github_target(match.group(1)) if match else None
+    if not data.get("baseRefName") or not target:
+        return None
+    return {**data, "target": target}
+
+
+def pr_base(part: str, cwd: str | None) -> tuple[str, str] | None:
+    """(base branch, owner/name) of the PR that `gh pr merge` names, or None."""
+    data = pr_view(part, cwd)
+    return (data["baseRefName"], data["target"]) if data else None

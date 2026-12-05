@@ -223,8 +223,9 @@ def agent_prompt(kind: str, results: list[dict]) -> str:
     findings = "\n".join(f"- #{r['item']}: {r['state']} {r.get('detail', '')}".rstrip() for r in results)
     return (f"Run the Flow {kind.replace('-', ' ')} routine for this repository. Follow {routines} "
             f"(section {'PR review' if kind == 'pr-review' else 'Issue review'}) and its run limits. "
-            "Push only to the pull request's own branch, never to the base branch. Never merge unless the "
-            "auto_merge consent is recorded and the DoD passes on the head. At a human decision, comment once "
+            "Push only to the pull request's own branch, never to the base branch. Merge only when "
+            "flow_merge.py check prints MERGE_READY for the head (DoD met) and auto-merge is not switched off "
+            "for this project or user. At a human decision, comment once "
             f"and move on. Deterministic findings from this run:\n{findings or '- nothing open'}")
 
 

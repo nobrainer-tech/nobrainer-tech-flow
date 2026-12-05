@@ -15,14 +15,15 @@ from any worktree. Replace `<flow-skill-dir>` with this skill's folder.
 
 | Tool | Command | What it decides |
 |---|---|---|
-| Queue | `python3 <flow-skill-dir>/scripts/flow_queue.py next [--claim-label in-progress]` | The next task: priority (P0-P3), then oldest; skips blocked, needs-decision, `in-progress`, `ready-to-merge` and claimed items; lists items without a DoD as `WRITE_DOD_FIRST`; claims the pick under a lock (one checkout) and, with `--claim-label`, labels the issue as a visible hint for other runners (not a lock: run one runner per repository at a time). Exit 4 when nothing is ready. |
+| Queue | `python3 <flow-skill-dir>/scripts/flow_queue.py next [--claim-label in-progress] [--bundle N]` | The next task: priority (P0-P3), then oldest; with `--bundle N` up to N more ready items of the same area (`area:<name>` label or `AREA:` line) for one PR; names items missing a priority or an area (`ADD_PRIORITY`, `ADD_AREA`); skips blocked, needs-decision, `in-progress`, `ready-to-merge` and claimed items; lists items without a DoD as `WRITE_DOD_FIRST`; claims the pick under a lock (one checkout) and, with `--claim-label`, labels the issue as a visible hint for other runners (not a lock: run one runner per repository at a time). Exit 4 when nothing is ready. |
 | Task files | `python3 <flow-skill-dir>/scripts/flow_tasks.py new --title T [--dod ...] [--temp PATH]`, `register <id> PATH...`, `close <id> [--dry-run]` | Tracker mode `files`: creates `.nobrainer/tasks/<id>.md`; `close` deletes only the temporary paths registered with that task (for good, never Trash; a link is removed, not followed), keeps any that became unsafe (the repository or a folder above it, home, Git metadata, Flow state outside `.nobrainer/tmp/`, files tracked in the checkout it lies in, a checkout at any depth with uncommitted, untracked, stashed or unpushed work (a detached HEAD included), a Git directory under any name, a path whose folders above were redirected since registration), moves the file to `tasks/archive/` with `STATUS: DONE` and reads both back. |
 | DoD | `python3 <flow-skill-dir>/scripts/flow_dod.py check --issue N` or `--file task.md` | Runs each DoD command and stores the verdict keyed by `HEAD`: `PASS`, `FAIL`, `NEEDS_MANUAL`, `BLOCKED` (no DoD), `UNTRUSTED`, `DIRTY_TREE`. `status` reports `STALE` once `HEAD` moves. |
 | Worktrees | `python3 <flow-skill-dir>/scripts/flow_worktrees.py prune [--gh] [--apply]` | Removes only clean task worktrees under `.claude/worktrees/` whose work is merged and that no running process uses; reports dirty, unpushed, idle, busy and foreign ones. Preview until `--apply`. |
 | Evidence | `python3 <flow-skill-dir>/scripts/flow_evidence.py record --name tests -- <cmd>` | Runs the command and records its exit code, commit, branch and dirty state; `report` prints the result template filled from that evidence. |
 | Launch window | `python3 <flow-skill-dir>/scripts/flow_launch.py window --task-size small\|large [--tool T] [--apply]` or `run --task-size large -- <cli> ...` | The context window for the next run from `context` in the config: per-tool setting, `export` lines to eval, or the tool started with it. `UNKNOWN` for a tool with no verified setting. Never changes a running session. |
 | Routines | `python3 <flow-skill-dir>/scripts/flow_routines.py plan\|apply --target github\|claude-code\|codex\|cron` | Installs the PR-review and issue-review routines once per repository and kind (event workflow or crontab), dry run until `apply`, `routines` consent, readback. `routine_run.py` is one run. |
-| Autopilot | `python3 <flow-skill-dir>/scripts/flow_autopilot.py run [--execute] [--tool claude-code\|codex]` | Works the queue unattended: pick, fresh worktree from `origin/<base>`, headless CLI under turn, budget, time and 3-round caps, push only `autopilot/<id>`, DoD on that head, a PR for pushed work whatever the verdict, labels only with the `issues` consent, merge only with `pr.auto_merge`, the `auto_merge` consent, DoD `PASS` and green checks; one notification per gate, then the next item. Dry run until `--execute`. |
+| Autopilot | `python3 <flow-skill-dir>/scripts/flow_autopilot.py run [--execute] [--tool claude-code\|codex]` | Works the queue unattended: pick, fresh worktree from `origin/<base>`, headless CLI under turn, budget, time and 3-round caps, push only `autopilot/<id>`, DoD on that head, a PR for pushed work whatever the verdict, labels only with the `issues` consent, merge once the DoD is met on the head (DoD `PASS`, green checks, reviews in, threads resolved) unless auto-merge is off; one notification per gate, then the next item. Dry run until `--execute`. |
+| Merge readiness | `python3 <flow-skill-dir>/scripts/flow_merge.py check [PR] [-R owner/name]` | `MERGE_READY` when the PR's DoD is met on its head commit: DoD `PASS` recorded on a clean tree for that commit, for every issue and task file the PR covers, against criteria that have not changed since, open and mergeable with green required checks, no pending requested review or change request, every thread resolved. Otherwise `MERGE_NOT_READY` with each reason. |
 | OKF | `python3 <wiki-skill-dir>/scripts/check_okf.py <wiki-root>` | Wiki conformance to OKF v0.3 (exit code) apart from quality findings (report only). |
 
 ## DoD format
@@ -54,11 +55,15 @@ unattended merge waits for `PASS`.
 - **Commit guard:** denies a `git commit` that adds a file under `.nobrainer/`, a log,
   an environment file, or a line that looks like a credential, also in the unstaged
   changes that `git commit -a` or `git commit <paths>` would take.
-- **Consent gate:** only in a project with a v2 config; denies `gh pr merge`,
-  `gh issue create`, a push to the base branch, and deleting a remote branch, a
-  repository or an unmerged local branch until the user's consent is recorded
-  ([consents](config.md#consents)). A merge is checked against the pull request's own
-  base and repository (`gh pr view`); a push against the branches it would really
+- **Merge gate:** only in a project with a v2 config; lets `gh pr merge` run when
+  `flow_merge.py` finds the DoD met on the PR's head and the command pins that head
+  (`--match-head-commit <sha>`), or when the user's recorded
+  `auto_merge` allow covers the PR's own base and repository (`gh pr view`). With
+  auto-merge switched off it needs that recorded allow ([merging](config.md#merging)).
+- **Consent gate:** in the same projects; denies `gh issue create`, a push to the base
+  branch, and deleting a remote branch, a repository or an unmerged local branch until
+  the user's consent is recorded ([consents](config.md#consents)). A push is checked
+  against the branches it would really
   write (refspecs, `remote.<name>.push`, `push.default`, the upstream). A push that
   cannot be resolved locally is denied only when the project names its base branch
   (`project.base_branch`). Quoted text is not a command; `$(...)` is. The denial tells the agent to ask once and to

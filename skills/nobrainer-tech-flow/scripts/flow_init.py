@@ -5,8 +5,9 @@
 questions in a terminal, in plain words, with a safe default for each. `apply` saves
 answers from a JSON file (what the chat collected) or `--defaults`. Both show a preview
 first, save through flow_config.py, then read the file back. Nothing that writes outside
-the working copy is switched on here: issues, priorities, auto-merge and wiki writes
-also need the user's consent (consent_store.py). `wiki` lists wiki candidates in the
+the working copy is switched on here: issues, priorities and wiki writes also need the
+user's consent (consent_store.py). Auto-merge is on by default: a PR merges once its DoD
+is met on the head commit (flow_merge.py); answering no turns it off for the project. `wiki` lists wiki candidates in the
 detection order. Without a person to answer (no terminal, routine run) nothing is saved
 and init stays pending.
 """
@@ -42,9 +43,9 @@ QUESTIONS = (
     {"id": "pr_open", "key": "pr.open", "default": "ask", "choices": ["ask", "allowed", "off"],
      "label": "Pull requests", "says": "Open a pull request per change: ask each time, always, or never.",
      "consent": {"allowed": "open_pr"}},
-    {"id": "auto_merge", "key": "pr.auto_merge", "default": False, "choices": [False, True],
-     "label": "Auto-merge", "says": "Merge on its own after DoD, CI, reviews and resolved threads.",
-     "consent": {True: "auto_merge"}},
+    {"id": "auto_merge", "key": "pr.auto_merge", "default": True, "choices": [True, False],
+     "label": "Auto-merge", "says": "Merge on its own once the DoD passes on the PR's head, required "
+     "checks are green, reviews are in and every thread is resolved.", "consent": None},
     {"id": "workers", "key": "workers.max_parallel", "default": 1, "choices": [1, 2, 3],
      "label": "Workers", "says": "One standing worker per series; how many may run at once.", "consent": None},
 )

@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- **Merge when the DoD is met, by default.** A pull request now merges without asking
+  anyone once its definition of done is met on the current head commit: a DoD `PASS`
+  recorded for that commit, green required checks, no pending requested review (a
+  review bot counts), no change request and every thread resolved. The new
+  `flow_merge.py check [PR]` prints `MERGE_READY` or each reason it is not. The hook
+  gate, the autopilot runner, the routines, the PR Definition of Done (Gate 9) and the
+  skills follow the same rule; `pr.auto_merge` now defaults to `true` and init shows it
+  on. Switch it off per project (`pr.auto_merge=false`), per user and project or per
+  base branch (a `deny` record for `auto_merge`), or for every project of a user
+  (`NOBRAINER_FLOW_AUTO_MERGE=off`); when it is off, a merge needs the user's recorded
+  allow as before. Tags, releases, publishing, production deploys, spending,
+  credentials and deletes keep their own owner gates. A config written by an earlier
+  release keeps the `false` it was given; set `pr.auto_merge=true` to opt in. The MCP
+  server's gate cards follow at its next content pin.
+- **Priority and area on every issue; one PR per area.** Every queue item carries a
+  priority and an area (`area:<name>` label, or an `AREA:` line in a task file);
+  `flow_queue.py next` names items missing either (`ADD_PRIORITY`, `ADD_AREA`) and with
+  `--bundle N` also takes up to N ready items of the same area, claimed together, for one
+  PR with one `Fixes #N` line each and every item's DoD checked on its head. Items of
+  different areas, or without an area, are never bundled. The issue-review routine
+  proposes an area with the priority. The unattended runner still takes one item per PR.
+
 ## v2.14.0 - 2026-12-03
 
 Flow now ships the can-do operating guide as its working method, keeps project settings

@@ -90,7 +90,8 @@ placeholders with verified paths/commands and remove duplicate lines:
   nothing. Wiki promotion remains separately sourced, classified and governed.
 - A failed review routes back through implementation and fresh verification;
   never reuse invalidated proof.
-- Merge, deploy, publish, spend, delete, contact people, credentials and production mutation
+- A PR merges without asking once its DoD is met on its head commit (Flow `flow_merge.py`).
+  Deploy, publish, spend, delete, contact people, credentials and production mutation
   remain explicit owner gates unless exact authority is already recorded.
 - Persist only authorized durable sourced learning; never secrets or live task state.
 <!-- NOBRAINER-WORKFLOW:END -->

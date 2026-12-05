@@ -141,7 +141,7 @@ class WizardAnswerTests(InitCase):  # review finding 19
         merge = self.question("auto_merge")
         self.assertIs(True, flow_init.parse_answer(merge, "yes"))
         self.assertIs(False, flow_init.parse_answer(merge, "nie"))
-        self.assertIs(False, flow_init.parse_answer(merge, ""))
+        self.assertIs(True, flow_init.parse_answer(merge, ""))
         self.assertIsNone(flow_init.parse_answer(merge, "maybe"))
         with mock.patch("builtins.input", side_effect=["maybe", "yes"]):
             self.assertIs(True, flow_init.ask("Auto-merge? ", merge))

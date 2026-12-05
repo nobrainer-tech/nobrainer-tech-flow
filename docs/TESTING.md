@@ -232,7 +232,7 @@ A releasable commit requires:
 - model names and marketing remain workflow-positioning claims unless direct
   runtime evidence exists;
 - a rollback path;
-- owner approval for merge and publication.
+- merge once the PR's DoD is met on its head commit; owner approval for publication.
 
 Scan the exact staged candidate with:
 

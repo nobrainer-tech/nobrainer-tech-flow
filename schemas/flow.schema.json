@@ -59,7 +59,7 @@
       "required": ["open", "auto_merge"],
       "properties": {
         "open": {"enum": ["ask", "allowed", "off"]},
-        "auto_merge": {"type": "boolean", "description": "A wish only; merging also needs the auto_merge consent, DoD on the current head, green CI, required reviews and resolved threads."}
+        "auto_merge": {"type": "boolean", "default": true, "description": "Merge a PR once its DoD is met on the head commit (DoD PASS, green required checks, reviews in, threads resolved); false turns it off for this project."}
       }
     },
     "context": {

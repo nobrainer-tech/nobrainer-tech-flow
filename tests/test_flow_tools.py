@@ -318,7 +318,7 @@ class GateTests(RepoCase):
         self.assertIsNone(flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo)))  # no v2 config
         self.configure_v2()
         denied = flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo))
-        self.assertIn("CONSENT_MISSING: auto_merge", denied)
+        self.assertIn("Flow merge gate", denied)  # no GitHub here: the PR cannot be read
         self.assertIn("CONSENT_MISSING: issues", flow_gates.consent_gate("gh issue create -t x -b y", str(self.repo)))
         self.assertIn("push_base", flow_gates.consent_gate("git push origin main", str(self.repo)))
         self.assertIn("push_base", flow_gates.consent_gate("git push", str(self.repo)))  # on main
@@ -327,9 +327,10 @@ class GateTests(RepoCase):
         project = consent_store.project_identity(self.repo)
         consent_store.grant(project, "auto_merge", "allow", "owner/repo", "main", "user-message",
                             "yes, merge it yourself after CI", "user")
-        with mock.patch.object(flow_gates.flow_targets, "pr_base", return_value=None):
-            self.assertIn("CONSENT_TARGET_REQUIRED", flow_gates.consent_gate("gh pr merge 5", str(self.repo)))
-        with mock.patch.object(flow_gates.flow_targets, "pr_base", return_value=("main", "owner/repo")):
+        with mock.patch.object(flow_gates.flow_targets, "pr_view", return_value=None):
+            self.assertIn("could not be read", flow_gates.consent_gate("gh pr merge 5", str(self.repo)))
+        with mock.patch.object(flow_gates.flow_targets, "pr_view",
+                               return_value={"baseRefName": "main", "target": "owner/repo"}):
             self.assertIsNone(flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo)))
 
     def test_push_consent_follows_the_push_destination(self) -> None:
