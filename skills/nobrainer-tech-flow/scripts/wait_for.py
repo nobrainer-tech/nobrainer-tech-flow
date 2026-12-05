@@ -40,10 +40,14 @@ def check(command: list[str], timeout: float) -> str | None:
 
 
 def wait(every: float, limit: float, command: list[str], sleep=time.sleep, clock=time.monotonic) -> tuple[str, int]:
-    start = clock()
+    # One deadline bounds every check and every sleep, so the limit fits a client's command timeout.
+    deadline = clock() + limit
     fails = 0
     while True:
-        state = check(command, timeout=max(every, 30.0))
+        remaining = deadline - clock()
+        if remaining <= 0:
+            return "TIMEOUT", 124
+        state = check(command, timeout=min(max(every, 30.0), remaining))
         if state is None:
             fails += 1
             if fails >= MAX_FAILS:
@@ -52,9 +56,10 @@ def wait(every: float, limit: float, command: list[str], sleep=time.sleep, clock
             fails = 0
             if state != "WORKING":
                 return state, 0
-        if clock() - start >= limit:
+        remaining = deadline - clock()
+        if remaining <= 0:
             return "TIMEOUT", 124
-        sleep(every)
+        sleep(min(every, remaining))
 
 
 def main(argv: list[str]) -> int:

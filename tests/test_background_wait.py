@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -55,6 +56,12 @@ class WaitForTests(unittest.TestCase):
 
     def test_limit_stops_with_exit_124(self) -> None:
         self.assertEqual(("TIMEOUT", 124), self.run_wait(["WORKING"] * 50, limit=3))
+
+    def test_a_slow_check_cannot_outlast_the_limit(self) -> None:
+        slow = [sys.executable, "-c", "import time; time.sleep(5); print('DONE')"]
+        started = time.monotonic()
+        self.assertEqual(("TIMEOUT", 124), wait_for.wait(0.05, 0.5, slow))
+        self.assertLess(time.monotonic() - started, 3.0)
 
     def test_command_line_prints_one_state_line(self) -> None:
         command, folder = sequence_check(["MERGED"])

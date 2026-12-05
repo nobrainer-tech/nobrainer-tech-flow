@@ -36,8 +36,10 @@ What changed:
 
 Proof:
 
-- `python3 -m unittest tests.test_background_wait`: 12 tests: new state, failure word
-  counted as a state, five failed checks, reset after a good check, limit, the
+- `python3 -m unittest tests.test_background_wait`: 13 tests: new state, failure word
+  counted as a state, five failed checks, reset after a good check, limit, a slow
+  check that cannot outlast the limit (review finding: one deadline bounds each check
+  and each sleep), the
   command-line line, usage errors; Copilot and Codex head-commit rules, running and
   failed Codex reviews.
 - Live: `wait_for.py 1 5 -- pr_review_state.py nobrainer-tech/nobrainer-tech-flow 196`
