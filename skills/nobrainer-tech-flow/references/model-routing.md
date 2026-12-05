@@ -62,7 +62,8 @@ qualify.
 - Use the host-selected/default capable model for ordinary implementation;
   routine units get the lowest effort that still meets acceptance.
 - Give every worker the same shared assignment prefix with the unit-specific
-  part last; prompt-cache reuse from this is plausible but unmeasured.
+  part last; prompt-cache reuse from this is plausible but unmeasured. Weigh
+  the cache a series loses when split across sessions ([prompt cache](prompt-cache.md)).
 - Request a stronger tier only when ambiguity, security, architecture, failed
   proof or a declared quality bar justifies its added budget.
 - Delegate disjoint research, implementation and review units proactively

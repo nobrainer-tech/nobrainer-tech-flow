@@ -72,7 +72,8 @@ lives in this text is a wish.
 4. **PR.** When `pr.open` allows it, open one PR that names the item (`Fixes #N`), with
    Testing, Risk and How to revert.
 5. **Wait.** CI and bot review run as background jobs without a model; the session
-   wakes on their result instead of polling.
+   wakes on their result instead of polling. Keep consecutive items in one session and
+   compact at the series boundary ([prompt cache](prompt-cache.md)).
 6. **Fix.** Address review findings, reply on each thread, rerun checks. Stop after
    3 failed rounds on the same check: mark the item `blocked` with the evidence and
    move on.
