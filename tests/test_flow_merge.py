@@ -112,6 +112,11 @@ class ReadinessTests(MergeCase):
         (self.repo / "fix.txt").write_text("only in the working tree", encoding="utf-8")
         dirty = flow_dod.check(self.repo, "issue-9", CRITERIA, True, 30, allow_dirty=True)
         self.assertIs(False, dirty["tree_clean"])
+        (self.repo / "fix.txt").unlink()  # a clean start whose command edits the tree
+        edits = "## DoD\n- [ ] repaired and tested: `$ echo fixed > fix.txt`\n"
+        changed = flow_dod.check(self.repo, "issue-9", edits, True, 30, allow_dirty=True)
+        self.assertEqual("PASS", changed["verdict"])
+        self.assertIs(False, changed["tree_clean"])
 
     def test_a_bundled_pr_needs_a_pass_for_every_item(self) -> None:
         self.dod("PASS")

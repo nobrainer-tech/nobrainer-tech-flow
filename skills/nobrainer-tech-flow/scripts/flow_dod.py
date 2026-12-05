@@ -140,8 +140,11 @@ def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dir
         result["verdict"] = "FAIL" if "FAIL" in statuses else "NEEDS_MANUAL" if "MANUAL" in statuses else "PASS"
         # A command that changed the commit or the tree certified something HEAD does not hold.
         after = _git(cwd, "rev-parse", "HEAD") or "no-commit"
-        if after != head or (not allow_dirty and tree_changes(cwd)):
+        changed = bool(tree_changes(cwd))
+        if after != head or (not allow_dirty and changed):
             result["verdict"] = "CHANGED_BY_DOD"
+        if changed:  # with --allow-dirty a command may have edited what it tested: no merge on this pass
+            result["tree_clean"] = False
     for item in items:  # stored and shown redacted; the commands above ran as written
         item["text"] = redact_text(item["text"])
         if item["command"]:

@@ -89,5 +89,9 @@ are read on the PR's own host, so an Enterprise PR is not compared with a github
 The sixth review: a task file whose name holds a space was left out of the PR's coverage;
 the reference parser now keeps it (`test_a_bundled_pr_needs_a_pass_for_every_item`).
 
+The seventh review: an `--allow-dirty` check that started clean could edit what it
+tested and still count; any tree change during the check now makes the pass ineligible
+for a merge (`test_a_pass_on_a_dirty_tree_does_not_count`).
+
 Not covered: the MCP gate cards are generated from a pinned release tag, so they change
 at the next release pin. Existing v2 configs that store `"auto_merge": false` keep it.
