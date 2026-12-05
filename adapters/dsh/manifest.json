@@ -1,6 +1,6 @@
 {
   "tool": "dsh",
-  "evidence": "REPOSITORY_CHECKED",
+  "evidence": "CLIENT_LOADED",
   "skills": "scripts/install_skills.py --client dsh links into $DSH_HOME/skills (default ~/.dsh/skills, discovery rank 400); the shared ~/.agents/skills root (--client agents) is read at rank 500",
   "bootstrap": "none",
   "hooks": [],

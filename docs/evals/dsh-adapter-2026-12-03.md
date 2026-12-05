@@ -6,12 +6,11 @@ that client?
 
 ## Baseline before the change
 
-DSH is an Agent Skills consumer and already discovered Flow from the shared
-`~/.agents/skills` root on this machine: DSH Desktop 0.2.2-rc.5 listed the
-modules and the `can-do` companion in its skill catalog, and loading
-`nobrainer-tech-flow` returned that skill's body. Nothing in the repository
-recorded it: no adapter folder, no `--client dsh` destination, no row in
-`docs/COMPATIBILITY.md`, and no gate that would notice the difference.
+DSH is an Agent Skills consumer. On this machine it already discovered a release
+copy of Flow from the shared `~/.agents/skills` root, because someone had linked
+that copy there by hand. That is context, not evidence about this source, and the
+repository recorded nothing: no adapter folder, no `--client dsh` destination, no
+row in `docs/COMPATIBILITY.md`, and no gate that would notice a regression.
 
 ## What changed
 
@@ -19,9 +18,10 @@ recorded it: no adapter folder, no `--client dsh` destination, no row in
   roots (`<project>/.dsh/skills`, `<project>/.agents/skills`, `$DSH_HOME/skills`,
   `~/.agents/skills`), `bootstrap: none` because DSH has no `SessionStart` hook,
   Automation tasks as the scheduler, background jobs, and `UNKNOWN` compaction.
-- `scripts/install_skills.py`: `--client dsh` resolves
-  `$DSH_HOME/skills` (default `~/.dsh/skills`) and honours `DSH_HOME` with the
-  same empty/relative rules as the other client variables.
+  `adapters/dsh/explainer.html` is the one-page version of the same facts.
+- `scripts/install_skills.py`: `--client dsh` resolves `$DSH_HOME/skills`
+  (default `~/.dsh/skills`) and honours `DSH_HOME` with the same empty/relative
+  rules as the other client variables.
 - `scripts/check_tool_packages.py`: a `dsh` package entry, because every adapter
   must have one.
 - `docs/COMPATIBILITY.md`, `docs/INSTALL.md`, `README.md`, `adapters/README.md`:
@@ -30,20 +30,31 @@ recorded it: no adapter folder, no `--client dsh` destination, no row in
 
 ## Method
 
-Deterministic only: `python3 scripts/validate_skills.py --suite`,
-`python3 tests/test_adapter_manifests.py`, `python3 -m unittest discover -s tests`
-(895 tests), and `python3 scripts/check_tool_packages.py`. The installer was run
-as a dry run with `--client dsh` to read the destination it resolves.
+Deterministic gates: `python3 scripts/validate_skills.py --suite`,
+`python3 tests/test_adapter_manifests.py`,
+`python3 -m unittest discover -s tests` (895 tests), and
+`python3 scripts/check_tool_packages.py`. Installer dry run first, then the real
+install for the readback below.
 
-Client readback: DSH Desktop 0.2.2-rc.5 skill catalog on this machine, from the
-shared `~/.agents/skills` root; explicit load of `nobrainer-tech-flow` returned
-the canonical body. No model request was needed for that readback.
+Client readback of **this checkout**, not of another artifact:
+
+1. `python3 scripts/install_skills.py --client dsh --apply` linked 19 skills from
+   this checkout into `~/.dsh/skills`; `readlink ~/.dsh/skills/nobrainer-tech-flow`
+   resolved to `skills/nobrainer-tech-flow` in this repository.
+2. DSH Desktop 0.2.2-rc.5 watches that root at discovery rank 400. Loading
+   `nobrainer-tech-flow` through its `skill` tool returned the body of this
+   checkout's 2.14.0 release (the version carrying `can-do`, config, tools and
+   init references), not the earlier release copy from `~/.agents/skills`.
+
+The install is left in place on this machine; it is undone with
+`python3 scripts/install_skills.py --client dsh --undo --apply`.
 
 ## Results
 
-DSH_ADAPTER_RESULT: PASS (deterministic; manifest complete, gate PASS, suite PASS)
-DSH_LOAD_RESULT: CLIENT_LOADED on DSH Desktop 0.2.2-rc.5 (skill catalog and
-explicit load), from the shared agents root
+DSH_ADAPTER_RESULT: PASS (deterministic; manifest complete, package entry present,
+eval coverage and release gates PASS, suite PASS)
+DSH_LOAD_RESULT: CLIENT_LOADED on DSH Desktop 0.2.2-rc.5 for this checkout,
+installed with `--client dsh` and discovered at `$DSH_HOME/skills`
 DSH_RUNTIME_RESULT: NOT_VERIFIED (no clean-session routing run)
 DSH_GUIDED_INSTALLER: NOT_WIRED (`install.py --client dsh`; its personalization
 and guided-setup helpers model five clients)

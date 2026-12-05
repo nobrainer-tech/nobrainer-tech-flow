@@ -3,6 +3,7 @@
 DSH is an Agent Skills consumer: it discovers `SKILL.md` folders from its own
 roots and exposes them through a `skill` tool. Nothing in Flow's portable
 Markdown is client-specific, so the 18 modules work unchanged.
+A one-page explainer for reviewers: [explainer.html](explainer.html).
 
 ## Where DSH reads skills
 

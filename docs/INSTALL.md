@@ -613,6 +613,14 @@ discovery and first routing. Manifest parsing alone is `REPOSITORY_CHECKED`.
 start. Its instructions explicitly refuse invented visible-session transport.
 Verify the exact installed version and clean-session behavior.
 
+### DeepSeek Harness
+
+`scripts/install_skills.py --client dsh` links the skills into `$DSH_HOME/skills`
+(default `~/.dsh/skills`); `--client agents` uses the shared `~/.agents/skills`.
+DSH watches its skill roots, so an install needs no restart. It has no
+`SessionStart` hook: the bootstrap stays a written rule and the guards run when
+the agent runs them. See `adapters/dsh/README.md`.
+
 ### Pi
 
 The package extension registers `skills/` during resource discovery and adds the
