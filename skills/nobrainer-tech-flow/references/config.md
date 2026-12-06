@@ -133,7 +133,7 @@ these hold:
 
 The merge gate in the hooks applies the same check to `gh pr merge` in a v2 project, and
 wants the merge pinned to the checked head: `gh pr merge <N> --merge --match-head-commit <sha>`.
-A merge under the user's recorded allow is pinned the same way, to the head the user agreed to.
+A merge under the user's recorded allow is pinned the same way, to the PR head the agent read before merging.
 Switch merge-when-done off with `pr.auto_merge=false` (this project), a `deny` record for
 `auto_merge` (this user and project, or one base branch such as `release`) or
 `NOBRAINER_FLOW_AUTO_MERGE=off` in the user's environment (every project). When it is

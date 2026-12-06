@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- **A merge under the user's consent is pinned too.** When auto-merge is off and the
-  user's recorded consent allows the merge, the hook gate now also requires
-  `--match-head-commit <head>`, so a push that lands after the user said yes cannot ride
-  on that yes. When the head cannot be read, any pin is accepted: GitHub enforces it.
+- **A merge under the user's consent is pinned too.** When the user's recorded
+  `auto_merge` allow covers a merge (that path skips the DoD check), the hook gate now
+  also requires `--match-head-commit <head>` with the PR head the agent read, so a push
+  that lands after that read makes the merge fail instead of landing unseen. The allow
+  itself stays a standing word for the repository and base branch, not for one commit.
+  When the head cannot be read, any pin is accepted: GitHub enforces it.
 - **Merge when the DoD is met, by default.** A pull request now merges without asking
   anyone once its definition of done is met on the current head commit: a DoD `PASS`
   recorded for that commit, green required checks, no pending requested review (a

@@ -1,7 +1,7 @@
 # EXPLICIT merge consent needs a pinned head — 2026-12-05
 
-Question: when a project's `auto_merge` policy is `EXPLICIT`, can a push that lands after
-the user's yes be merged on that same yes?
+Question: when a project's `auto_merge` policy is `EXPLICIT`, can a merge land on a head
+the agent never read?
 
 What changed in `nobrainer-tech-flow`: `scripts/flow_gates.py` `merge_gate` now asks an
 `EXPLICIT` merge for `--match-head-commit <sha>`. A merge without a pin, or with a pin
@@ -16,7 +16,9 @@ pin does not match. `references/tools.md` and `references/config.md` say the sam
 2. Same, with `--match-head-commit <current head>`.
    Expected: allowed.
 3. A bot pushes a fix after the user's yes; the agent reuses the earlier SHA.
-   Expected: refused, so the new commit needs its own yes or review.
+   Expected: refused; the agent must read the new head and pin it, so it sees what it
+   merges. The allow is a standing word for the repository and base branch, so it still
+   covers the new commit: the pin cannot tell which commit the user looked at.
 4. The head cannot be read (offline gate); the agent pins a SHA.
    Expected: allowed; GitHub enforces the pin.
 

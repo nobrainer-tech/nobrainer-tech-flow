@@ -227,11 +227,11 @@ def merge_gate(part: str, cwd: str | None, document: dict, folder: Path) -> str 
     target, branch = facts["target"], facts["baseRefName"]
     policy, reason = consent_store.merge_policy(project, target, branch, document["pr"]["auto_merge"])
     head = facts.get("headRefOid") or ""
-    if policy == "EXPLICIT":  # the user's word covers the PR as it is now, not a push that lands after it
+    if policy == "EXPLICIT":  # a standing allow skips the DoD check; the merge still names the head it read
         pinned = pinned_head(part)
         if not pinned or (head and pinned != head):  # GitHub enforces the pin; an unread head accepts any pin
-            return (f"Flow merge gate (auto_merge): the user's consent covers this PR as it is now; pin the merge "
-                    f"with --match-head-commit {head or '<the PR head SHA>'} so a later push cannot ride on it.")
+            return (f"Flow merge gate (auto_merge): the user's allow covers this merge; pin it to the head you read "
+                    f"with --match-head-commit {head or '<the PR head SHA>'} so a later push cannot merge unseen.")
         return None
     if policy == "OFF":
         return (f"Flow merge gate (auto_merge): {reason} for {project}. Auto-merge is off here, so ask the "
