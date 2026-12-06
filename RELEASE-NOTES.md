@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## v2.15.1 - 2026-12-06
+
+A patch release so the Claude directory accepts the Flow plugin copy again.
+
+- **The directory copy fits the text limit.** The Claude directory takes more than
+  500 KiB of text (512,000 bytes, every file except raster images) only from a Verified
+  organization, and it refused v2.15.0 at 526,453 bytes. The export now leaves out the
+  maintainer-only `skills/can-do/references/sources.md` (`DIRECTORY_OMIT`); no runtime step
+  reads it. `verify_native_export.py` refuses any copy over the limit and names its largest
+  files. The copy built from this release is about 505 KB (#211, #213).
+- **The export repins the copy's CI.** `export_native.py` rewrites the one `ref: <sha>`
+  line of the copy's verifier checkout to the release commit, so a release's first export
+  no longer fails CI until someone repins it by hand (#210).
+- **MCP cards pinned to v2.15.0** (#208).
+
 ## v2.15.0 - 2026-12-06
 
 Flow merges a pull request by itself once its definition of done is met on the pinned head,
