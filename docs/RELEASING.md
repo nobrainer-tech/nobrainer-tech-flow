@@ -45,7 +45,9 @@ when each channel reads back that version, or the gap is reported:
    - From the ZIP it keeps every `skills/` file of an allowed type, byte for byte. It leaves
      out `skills/*/scripts/`, and `nobrainer-tech-flow/SKILL.md` tells the agent what to do
      when a named script is absent. It also leaves out `skills/nobrainer-tech-flow/VERSION`;
-     the copy's manifests carry the version.
+     the copy's manifests carry the version. It also leaves out the maintainer-only files in
+     `DIRECTORY_OMIT` (`scripts/verify_native_export.py`). No runtime step reads them.
+     Today that is only `skills/can-do/references/sources.md`.
    - Also from the ZIP it takes `LICENSE`, `SECURITY.md`, `docs/CHAT_PLUGINS.md` and
      `docs/PRIVACY.md`.
    - It keeps the copy's own `README.md`, `.claude-plugin/icon.png` (no `icon`
@@ -61,7 +63,12 @@ when each channel reads back that version, or the gap is reported:
    - Then it runs `scripts/verify_native_export.py`, which the copy's CI also runs from
      the tag. That verifier checks the type rule, refuses `#!`, package-manager and agent
      instruction files, requires every kept skill file to match the ZIP, and requires the
-     workflow's `ref:` to equal the commit in `SOURCE.json`.
+     workflow's `ref:` to equal the commit in `SOURCE.json`. It also refuses a copy with more
+     than 500 KiB of text (`TEXT_BUDGET`, 512,000 bytes; every file except raster images).
+     The directory accepts more only from a Verified organization, and it refused v2.15.0 at
+     526,453 bytes. The refusal names the five largest skill files. To get under the limit,
+     shorten skill text in this repository, or add a file to `DIRECTORY_OMIT` only when no
+     runtime step reads it. Then cut a new release and export again; never hand-edit the copy.
 
    After the export PR is merged, publish the native plugin release that
    `check_release_channels.py` reads back. In the copy's checkout, on the merge commit:
