@@ -6,7 +6,9 @@ scans. It keeps, byte for byte, every file of the release ZIP's skills/ that the
 accepts from an unverified organization (Markdown, plain text, JSON, YAML, images) and no
 script, so it omits skills/*/scripts/ and skills/nobrainer-tech-flow/VERSION (a file
 without an extension that is not a license, a readme or .gitignore; the manifests carry the
-version). Both rules come from verify_native_export.file_problem. From the ZIP it also takes LICENSE, SECURITY.md,
+version). Both rules come from verify_native_export.file_problem. It also omits the
+maintainer-only files in DIRECTORY_OMIT, so the copy stays under the directory's 500 KiB text
+limit for an unverified organization (TEXT_BUDGET). From the ZIP it also takes LICENSE, SECURITY.md,
 docs/CHAT_PLUGINS.md and docs/PRIVACY.md. From the current copy it keeps the files only
 the copy has (README.md, the brand icon, the marketplace manifest, the CI workflow) and the
 copy's own listing fields in .claude-plugin/plugin.json, and repins the CI workflow's
@@ -37,7 +39,7 @@ import sys
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from verify_native_export import CANONICAL, FROM_RELEASE, PIN, WORKFLOW, file_problem, verify  # noqa: E402
+from verify_native_export import CANONICAL, FROM_RELEASE, PIN, WORKFLOW, exported_skill, verify  # noqa: E402
 
 # Files only the copy has; each must exist in the current copy.
 COPY_ONLY = ("README.md", ".claude-plugin/icon.png", ".claude-plugin/marketplace.json",
@@ -56,7 +58,7 @@ def build(payload: bytes, tag: str, commit: str, current: dict[str, bytes]) -> d
     version = tag[1:]
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         release = {safe_name(n): archive.read(n) for n in archive.namelist() if not n.endswith("/")}
-    files = {n: d for n, d in release.items() if n.startswith("skills/") and file_problem(n, d) is None}
+    files = {n: d for n, d in release.items() if exported_skill(n, d)}
     files.update({name: release[name] for name in FROM_RELEASE})
     files.update({name: current[name] for name in COPY_ONLY})
     files[WORKFLOW], pins = PIN.subn(lambda m: m.group(1) + commit.encode(), files[WORKFLOW])
@@ -82,7 +84,7 @@ def build(payload: bytes, tag: str, commit: str, current: dict[str, bytes]) -> d
         "tag": tag,
         "commit": commit,
         "distribution_repository": DISTRIBUTION,
-        "skill_bodies": "identical to canonical release; scripts omitted",
+        "skill_bodies": "identical to canonical release; scripts and maintainer-only files omitted",
         "plugin_zip_sha256": hashlib.sha256(payload).hexdigest(),
     })
     return files
