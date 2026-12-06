@@ -36,7 +36,8 @@ for (const era of ["modern", "legacy"] as const) {
     const { json } = era === "modern"
       ? await rpc(era, "server/discover")
       : await rpc(era, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "t", version: "1" } });
-    assert.deepEqual(json.result.capabilities.extensions[EXT], {});
+    // Explicit false, not {}: mcpfs 48b359f panics on a settings object without directoryRead.
+    assert.deepEqual(json.result.capabilities.extensions[EXT], { directoryRead: false });
     assert.ok(json.result.capabilities.resources);
   });
 

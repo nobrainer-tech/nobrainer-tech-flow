@@ -74,7 +74,8 @@ export async function runTool(def: ToolDef, raw: unknown, ctx: ToolContext, reco
 export function buildServer(ctx: ToolContext, record?: CallRecord): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION, title: "NoBrainer Tech Flow" },
-    { instructions: INSTRUCTIONS, capabilities: { tools: {}, prompts: {}, resources: {}, extensions: { [SKILLS_EXTENSION]: {} } } },
+    // directoryRead is explicit (spec default false): openai/mcpfs 48b359f panics when the key is absent.
+    { instructions: INSTRUCTIONS, capabilities: { tools: {}, prompts: {}, resources: {}, extensions: { [SKILLS_EXTENSION]: { directoryRead: false } } } },
   );
   for (const def of TOOLS) {
     server.registerTool(
