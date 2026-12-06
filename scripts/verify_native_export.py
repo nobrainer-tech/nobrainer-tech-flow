@@ -47,6 +47,9 @@ PACKAGE_FILES = {
     "deno.lock", "gemfile", "gemfile.lock", "cargo.toml", "cargo.lock", "go.mod", "go.sum",
     "composer.json", "composer.lock", "pnpmfile.cjs", ".pnpmfile.cjs",
 }
+# The directory refuses agent instruction files from an unverified organization ("Files outside
+# the allowed list accepted only from Verified organizations" refused 6bbe70a and 86a5361).
+AGENT_FILES = {"agents.md", "claude.md", "claude.local.md"}
 FORBIDDEN_PATHS = ("bin", "hooks", "assets", ".codex-plugin", ".mcp.json", "mcp.json", "plugin.json")
 KEPT_DOCS = ["docs/CHAT_PLUGINS.md", "docs/PRIVACY.md"]
 FROM_RELEASE = ["LICENSE", "SECURITY.md", *KEPT_DOCS]
@@ -57,6 +60,8 @@ def file_problem(name: str, data: bytes) -> str | None:
 
     base = name.rsplit("/", 1)[-1]
     suffix = Path(base).suffix.lower()
+    if base.lower() in AGENT_FILES or "/.claude/rules/" in "/" + name.lower():
+        return "agent instruction file"
     if base.lower() in PACKAGE_FILES:
         return "package manager file"
     if suffix == ".webp":

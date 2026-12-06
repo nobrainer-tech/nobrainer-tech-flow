@@ -35,6 +35,7 @@ def current_copy() -> dict[str, bytes]:
     return {
         "README.md": b"See https://github.com/nobrainer-tech/nobrainer-tech-flow/releases/tag/v0.0.1 and /blob/v0.0.1/docs/INSTALL.md.\n",
         "AGENTS.md": b"# Distribution rules\n",
+        "CLAUDE.md": b"@AGENTS.md\n",
         ".claude-plugin/icon.png": (ROOT / "assets/plugin-logo.png").read_bytes(),
         ".claude-plugin/marketplace.json": json.dumps(market).encode(),
         ".claude-plugin/plugin.json": json.dumps(manifest).encode(),
@@ -117,6 +118,17 @@ class NativeExportTests(unittest.TestCase):
         data[-2] ^= 1
         skill.write_bytes(bytes(data))
         self.assertEqual(["skills/nobrainer-review/SKILL.md: differs from the release ZIP"], self.problems(out))
+
+    def test_the_export_drops_agent_files_and_the_verifier_refuses_them(self) -> None:
+        out = self.export()
+        self.assertFalse((out / "AGENTS.md").exists() or (out / "CLAUDE.md").exists())
+        for name in ("AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", "skills/nobrainer-review/AGENTS.md", ".claude/rules/x.md"):
+            (out / name).parent.mkdir(parents=True, exist_ok=True)
+            (out / name).write_text("# rules\n")
+        problems = self.problems(out)
+        for name in ("AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", ".claude/rules/x.md"):
+            self.assertIn(f"{name}: agent instruction file", problems)
+        self.assertIn("skills/nobrainer-review/AGENTS.md: not an allowed file of the release ZIP", problems)
 
     def test_the_verifier_refuses_package_files_and_missing_skill_files(self) -> None:
         out = self.export()
@@ -212,14 +224,15 @@ class NativeExportTests(unittest.TestCase):
             subprocess.run([*git, "init", "-q"], check=True)
             subprocess.run([*git, "add", "-A"], check=True)
             subprocess.run([*git, "commit", "-qm", "fixture"], check=True)
-            (copy / "AGENTS.md").write_text("uncommitted\n")
+            (copy / "README.md").write_text("uncommitted\n")
             args = [str(zip_path), "--tag", self.tag, "--commit", COMMIT, "--copy", str(copy)]
             self.assertEqual(1, quiet(export_native.main, args))
-            self.assertEqual("uncommitted\n", (copy / "AGENTS.md").read_text())
-            subprocess.run([*git, "checkout", "-q", "--", "AGENTS.md"], check=True)
+            self.assertEqual("uncommitted\n", (copy / "README.md").read_text())
+            subprocess.run([*git, "checkout", "-q", "--", "README.md"], check=True)
             self.assertEqual(0, quiet(export_native.main, args))
             self.assertTrue((copy / ".git").is_dir())
             self.assertFalse((copy / "stale.py").exists())
+            self.assertFalse((copy / "AGENTS.md").exists() or (copy / "CLAUDE.md").exists())
             self.assertEqual([], verifier.verify(copy, self.payload, json.loads((copy / "SOURCE.json").read_text())))
 
 

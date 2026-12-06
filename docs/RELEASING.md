@@ -48,12 +48,16 @@ when each channel reads back that version, or the gap is reported:
      the copy's manifests carry the version.
    - Also from the ZIP it takes `LICENSE`, `SECURITY.md`, `docs/CHAT_PLUGINS.md` and
      `docs/PRIVACY.md`.
-   - It keeps the copy's own `README.md`, `AGENTS.md`, `.claude-plugin/icon.png` (no `icon`
+   - It keeps the copy's own `README.md`, `.claude-plugin/icon.png` (no `icon`
      field), marketplace manifest, CI workflow and listing fields in
-     `.claude-plugin/plugin.json`.
+     `.claude-plugin/plugin.json`. It drops `AGENTS.md` and `CLAUDE.md`: the directory
+     refuses agent instruction files (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,
+     `.claude/rules/`) from an unverified organization, which blocked v2.14.0 twice. Do
+     not add them to the copy, even when a repository-wide rule asks for them.
    - It writes `SOURCE.json`, then runs `scripts/verify_native_export.py`, which the copy's
-     CI also runs from the tag. That verifier checks the type rule, refuses `#!`
-     and package-manager files, and requires every kept skill file to match the ZIP.
+     CI also runs from the tag. That verifier checks the type rule, refuses `#!`,
+     package-manager and agent instruction files, and requires every kept skill file to
+     match the ZIP.
 
    The copy is the directory's snapshot of this release, not a second project to promote.
 5. MCP server: pin its guidance cards to the new tag in a PR
