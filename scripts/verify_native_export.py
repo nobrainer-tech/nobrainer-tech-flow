@@ -53,6 +53,16 @@ AGENT_FILES = {"agents.md", "claude.md", "claude.local.md"}
 FORBIDDEN_PATHS = ("bin", "hooks", "assets", ".codex-plugin", ".mcp.json", "mcp.json", "plugin.json")
 KEPT_DOCS = ["docs/CHAT_PLUGINS.md", "docs/PRIVACY.md"]
 FROM_RELEASE = ["LICENSE", "SECURITY.md", *KEPT_DOCS]
+# The copy's CI checks out this verifier at one full commit (`ref: <sha>`), which must be the
+# release commit in SOURCE.json, or the copy's first CI run fails (issue #209).
+WORKFLOW = ".github/workflows/validate.yml"
+PIN = re.compile(rb"^([ \t]*ref:[ \t]*)([0-9a-f]{40})[ \t]*$", re.MULTILINE)
+
+
+def workflow_pins(data: bytes) -> list[str]:
+    """Every full commit SHA the copy's CI workflow pins with a `ref:` line."""
+
+    return [match.group(2).decode() for match in PIN.finditer(data)]
 
 
 def file_problem(name: str, data: bytes) -> str | None:
@@ -151,6 +161,9 @@ def verify(root: Path, payload: bytes, source: dict) -> list[str]:
     if sorted(n for n in entries if not n.startswith("nobrainer-")) != sorted(lock["companions"]):
         problems.append("skills/: companion skills must match scripts/companions.json")
 
+    pins = workflow_pins(files.get(WORKFLOW, b""))
+    if pins != [source.get("commit")]:
+        problems.append(f"{WORKFLOW}: must pin the verifier with one `ref:` equal to SOURCE.json's commit, found {pins or 'none'}")
     problems += manifest_problems(files, version)
     return problems
 

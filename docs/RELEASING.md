@@ -54,10 +54,25 @@ when each channel reads back that version, or the gap is reported:
      refuses agent instruction files (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,
      `.claude/rules/`) from an unverified organization, which blocked v2.14.0 twice. Do
      not add them to the copy, even when a repository-wide rule asks for them.
-   - It writes `SOURCE.json`, then runs `scripts/verify_native_export.py`, which the copy's
-     CI also runs from the tag. That verifier checks the type rule, refuses `#!`,
-     package-manager and agent instruction files, and requires every kept skill file to
-     match the ZIP.
+   - It writes `SOURCE.json` and repins the copy's CI workflow: the one `ref: <sha>` line
+     of its canonical verifier checkout becomes `--commit`. It refuses a workflow without
+     exactly one such line. Before this, every release's first export failed CI until
+     someone repinned it by hand.
+   - Then it runs `scripts/verify_native_export.py`, which the copy's CI also runs from
+     the tag. That verifier checks the type rule, refuses `#!`, package-manager and agent
+     instruction files, requires every kept skill file to match the ZIP, and requires the
+     workflow's `ref:` to equal the commit in `SOURCE.json`.
+
+   After the export PR is merged, publish the native plugin release that
+   `check_release_channels.py` reads back. In the copy's checkout, on the merge commit:
+
+   ```bash
+   git tag -a vX.Y.Z -m "nobrainer-tech-flow X.Y.Z" && git push origin vX.Y.Z
+   git archive --format=zip -o nobrainer-tech-flow-X.Y.Z-native.zip vX.Y.Z
+   gh release create vX.Y.Z --repo nobrainer-tech/nobrainer-tech-flow-plugin \
+     --title "Native NoBrainer.Tech Flow X.Y.Z" \
+     nobrainer-tech-flow-X.Y.Z-native.zip nobrainer-tech-flow-X.Y.Z-plugin.zip
+   ```
 
    The copy is the directory's snapshot of this release, not a second project to promote.
 5. MCP server: pin its guidance cards to the new tag in a PR

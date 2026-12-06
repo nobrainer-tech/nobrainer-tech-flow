@@ -9,7 +9,8 @@ without an extension that is not a license, a readme or .gitignore; the manifest
 version). Both rules come from verify_native_export.file_problem. From the ZIP it also takes LICENSE, SECURITY.md,
 docs/CHAT_PLUGINS.md and docs/PRIVACY.md. From the current copy it keeps the files only
 the copy has (README.md, the brand icon, the marketplace manifest, the CI workflow) and the
-copy's own listing fields in .claude-plugin/plugin.json. Agent instruction files (AGENTS.md,
+copy's own listing fields in .claude-plugin/plugin.json, and repins the CI workflow's
+canonical verifier checkout (its one `ref: <sha>` line) to --commit. Agent instruction files (AGENTS.md,
 CLAUDE.md) in the current copy are dropped: the directory refuses them. It writes
 SOURCE.json for the tag, commit and ZIP digest, then checks the result with
 verify_native_export.py.
@@ -36,7 +37,7 @@ import sys
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from verify_native_export import CANONICAL, FROM_RELEASE, file_problem, verify  # noqa: E402
+from verify_native_export import CANONICAL, FROM_RELEASE, PIN, WORKFLOW, file_problem, verify  # noqa: E402
 
 # Files only the copy has; each must exist in the current copy.
 COPY_ONLY = ("README.md", ".claude-plugin/icon.png", ".claude-plugin/marketplace.json",
@@ -58,6 +59,9 @@ def build(payload: bytes, tag: str, commit: str, current: dict[str, bytes]) -> d
     files = {n: d for n, d in release.items() if n.startswith("skills/") and file_problem(n, d) is None}
     files.update({name: release[name] for name in FROM_RELEASE})
     files.update({name: current[name] for name in COPY_ONLY})
+    files[WORKFLOW], pins = PIN.subn(lambda m: m.group(1) + commit.encode(), files[WORKFLOW])
+    if pins != 1:
+        raise ValueError(f"{WORKFLOW} must hold exactly one `ref: <full sha>` line for the verifier checkout, found {pins}")
 
     previous = json.loads(current["SOURCE.json"])
     old_tag = previous.get("tag", "")
