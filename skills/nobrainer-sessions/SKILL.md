@@ -78,7 +78,7 @@ submission is not delivery; record `SENT` only with transport readback.
 A goal may span turns, but each turn/session is bounded. Run
 `SESSION_HEALTH_GATE` at `START`, `AFTER_COMPACTION`, `MATERIAL_TRANSITION` and
 `BEFORE_CLOSEOUT` using host/configured signals such as turn age, history size,
-compactions, cost/tokens and owned workers. `UNKNOWN` or `UNSUPPORTED` lowers
+compactions, cost and usage, and owned workers. `UNKNOWN` or `UNSUPPORTED` lowers
 runtime proof; optional telemetry does not block safe work. An unmeasurable
 explicitly required hard budget blocks work relying on that guarantee.
 `WARNING` checkpoints the goal/TODO, stops optional workers and
@@ -145,7 +145,7 @@ checkout concurrently.
 Use the project's authoritative lease mechanism when one exists. A Markdown
 `LEASE` is advisory coordination, not atomic locking. `FENCING_EPOCH` is valid
 only when an authoritative control plane allocates a monotonically increasing
-token and every write boundary rejects stale tokens. Otherwise record
+epoch number and every write boundary rejects a stale epoch. Otherwise record
 `FENCING_SUPPORTED: NO` and `FENCING_EPOCH: NONE`; do not fabricate safety.
 
 Malformed, active, or uncertain lease state is `LEASE_CONFLICT`. Stop routing.
@@ -180,7 +180,7 @@ for delegation, reports and handoffs; preserve caller formats and language
 overrides. Build the prompt from the template in the protocol. The worker performs exactly
 one work unit, does not select a successor, releases its lease on finish or hard
 stop, sends exactly one final report, and ends its turn. Bind retryable transport
-to message and payload identity, an idempotency key, delivery receipt and ACK;
+to message and payload identity, an idempotency ID, delivery receipt and ACK;
 record unsupported fields honestly and never blindly retry an uncertain send.
 For every delegation record, including a blocked or stale one, copy the caller's
 schema before filling values; do not rename fields or change nesting. Preserve

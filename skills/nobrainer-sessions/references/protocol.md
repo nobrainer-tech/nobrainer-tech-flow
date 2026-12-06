@@ -63,7 +63,7 @@ WRITE_SCOPE: <exact files/systems or READ_ONLY>
 ISOLATION: SHARED_READ_ONLY | ISOLATED_WORKTREE | OTHER_VERIFIED
 LEASE: FREE | HELD | RELEASED | CONFLICT | UNSUPPORTED
 FENCING_SUPPORTED: YES | NO
-FENCING_EPOCH: <monotonic token or NONE>
+FENCING_EPOCH: <monotonic epoch number or NONE>
 SESSION_HEALTH_GATE: PENDING | HEALTHY | WARNING | ROTATE_REQUIRED | UNKNOWN | UNSUPPORTED
 CLEAR_MODE: HOST_CLEAR | END_TURN | MANUAL_REQUIRED | UNSUPPORTED
 RUNTIME_RELEASE: PENDING | VERIFIED | NOT_RELEASED | UNKNOWN | UNSUPPORTED
@@ -199,7 +199,7 @@ EXPECTED_STATE:
 - PREDECESSOR: <state>
 - ALLOWED_SUCCESSOR: <state after MAIN audit>
 - LEASE: <owner, status, acquisition evidence>
-- FENCING_EPOCH: <token or NONE>
+- FENCING_EPOCH: <epoch number or NONE>
 
 START_GATE:
 1. Read repository instructions, the owning method and canonical inputs. Return
@@ -290,7 +290,7 @@ ATTEMPT_NO: <integer>
 NEXT_ACTION: <one recommendation>
 ROLLBACK: <exact procedure>
 LEASE: RELEASED | NOT_HELD | UNSUPPORTED | NOT_RELEASED_WITH_REASON
-FENCING_EPOCH: <token or NONE>
+FENCING_EPOCH: <epoch number or NONE>
 ```
 
 ## RECEIVE_AUDIT checklist
@@ -312,8 +312,8 @@ MAIN verifies from independent readback:
 8. no hidden writer, task, side effect, secret, or scope expansion;
 9. lease passes: `RELEASED`, or independently verified `NOT_HELD` or
    `UNSUPPORTED`; `NOT_RELEASED_WITH_REASON` always blocks advancement; when
-   fencing is supported, the fencing token must also be valid;
-10. message and payload identity, idempotency key, delivery receipt and ACK, or
+   fencing is supported, the fencing epoch must also be valid;
+10. message and payload identity, idempotency ID, delivery receipt and ACK, or
    honest `UNSUPPORTED`/`NOT_SENT`; uncertain delivery blocks retry and advance.
 
 Only MAIN updates canonical execution state. A worker's `NEXT_ACTION` is a

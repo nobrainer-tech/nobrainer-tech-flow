@@ -31,7 +31,7 @@ valid, and its absence means remain in MAIN.
 - Never log, store or forward secrets; never use or borrow the owner's login.
   `capabilities` reports only whether auth exists.
 - Transport failure after a retryable error is retried once with the same
-  idempotency key; a second failure returns the task to MAIN.
+  idempotency ID; a second failure returns the task to MAIN.
 
 ## Choosing a backend
 

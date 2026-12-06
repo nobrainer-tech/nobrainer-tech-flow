@@ -8,8 +8,9 @@ script, so it omits skills/*/scripts/ and skills/nobrainer-tech-flow/VERSION (a 
 without an extension that is not a license, a readme or .gitignore; the manifests carry the
 version). Both rules come from verify_native_export.file_problem. From the ZIP it also takes LICENSE, SECURITY.md,
 docs/CHAT_PLUGINS.md and docs/PRIVACY.md. From the current copy it keeps the files only
-the copy has (README.md, AGENTS.md, the brand icon, the marketplace manifest, the CI
-workflow) and the copy's own listing fields in .claude-plugin/plugin.json. It writes
+the copy has (README.md, the brand icon, the marketplace manifest, the CI workflow) and the
+copy's own listing fields in .claude-plugin/plugin.json. Agent instruction files (AGENTS.md,
+CLAUDE.md) in the current copy are dropped: the directory refuses them. It writes
 SOURCE.json for the tag, commit and ZIP digest, then checks the result with
 verify_native_export.py.
 
@@ -38,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_native_export import CANONICAL, FROM_RELEASE, file_problem, verify  # noqa: E402
 
 # Files only the copy has; each must exist in the current copy.
-COPY_ONLY = ("README.md", "AGENTS.md", ".claude-plugin/icon.png", ".claude-plugin/marketplace.json",
+COPY_ONLY = ("README.md", ".claude-plugin/icon.png", ".claude-plugin/marketplace.json",
              ".github/workflows/validate.yml")
 # Listing fields the copy sets in its Claude manifest; every other field comes from the release.
 LISTING_FIELDS = ("displayName", "homepage", "privacyPolicyUrl", "supportUrl", "termsOfServiceUrl")
