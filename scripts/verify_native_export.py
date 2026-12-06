@@ -5,7 +5,8 @@ The copy lives in nobrainer-tech/nobrainer-tech-flow-plugin and is the only one 
 plugin directory scans. The directory refuses scripts, programs and files outside a few
 types from organizations it has not verified (LOCAL_CODE_FILE_TYPE), so the copy holds only
 Markdown, plain text, JSON, YAML and a few image types. This script checks that rule and
-that every skill file the copy keeps is byte-identical to the reviewed release ZIP.
+that every skill file the copy keeps is byte-identical to the reviewed release ZIP, apart from
+the directory edition's disclosed omissions and rewrites (directory_edition.py).
 
 Run from the copy's root (its CI does). By default it downloads the ZIP named in
 SOURCE.json and checks the tag-to-commit binding on GitHub; --zip PATH reads a local ZIP
@@ -24,6 +25,9 @@ import re
 import sys
 import urllib.request
 import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import directory_edition as edition  # noqa: E402
 
 CANONICAL = "https://github.com/nobrainer-tech/nobrainer-tech-flow"
 API = "https://api.github.com/repos/nobrainer-tech/nobrainer-tech-flow/git/"
@@ -115,7 +119,14 @@ def text_bytes(files: dict[str, bytes]) -> int:
 def exported_skill(name: str, data: bytes) -> bool:
     """Whether a release ZIP file belongs in the copy's skills/."""
 
-    return name.startswith("skills/") and name not in DIRECTORY_OMIT and file_problem(name, data) is None
+    return (name.startswith("skills/") and name not in DIRECTORY_OMIT and not edition.omitted(name)
+            and file_problem(name, data) is None)
+
+
+def expected_skills(release: dict[str, bytes]) -> dict[str, bytes]:
+    """The copy's skills/ files for a release: kept files with the edition's rewrites applied."""
+
+    return {n: edition.rewrite(n, d) for n, d in release.items() if exported_skill(n, d)}
 
 
 def copy_files(root: Path) -> tuple[dict[str, bytes], list[str]]:
@@ -158,15 +169,16 @@ def verify(root: Path, payload: bytes, source: dict) -> list[str]:
 
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         release = {n: archive.read(n) for n in archive.namelist() if not n.endswith("/")}
-    expected = {n: d for n, d in release.items() if exported_skill(n, d)}
+    problems += edition.check_rewrites(release)
+    expected = expected_skills(release)
     kept = {n: d for n, d in files.items() if n.startswith("skills/")}
     for name in sorted(set(expected) - set(kept)):
-        problems.append(f"{name}: missing; only files of a refused type or in DIRECTORY_OMIT may be left out")
+        problems.append(f"{name}: missing; only refused types, DIRECTORY_OMIT and the edition's omissions may be left out")
     for name in sorted(set(kept) - set(expected)):
         problems.append(f"{name}: not an allowed file of the release ZIP")
     for name in sorted(set(kept) & set(expected)):
         if kept[name] != expected[name]:
-            problems.append(f"{name}: differs from the release ZIP")
+            problems.append(f"{name}: differs from the release ZIP with the edition's rewrites")
     for name in FROM_RELEASE:
         if files.get(name) != release.get(name):
             problems.append(f"{name}: missing or differs from the release ZIP")
@@ -174,8 +186,8 @@ def verify(root: Path, payload: bytes, source: dict) -> list[str]:
     if docs != KEPT_DOCS:
         problems.append(f"docs/: must hold exactly {', '.join(KEPT_DOCS)}")
     entries = [n.split("/")[1] for n in kept if re.fullmatch(r"skills/[^/]+/SKILL\.md", n)]
-    if len([n for n in entries if n.startswith("nobrainer-")]) != 18:
-        problems.append("skills/: must hold exactly 18 module SKILL.md files")
+    if len([n for n in entries if n.startswith("nobrainer-")]) != edition.MODULES:
+        problems.append(f"skills/: must hold exactly {edition.MODULES} module SKILL.md files")
     # Companions are pinned skills Flow ships but does not own; the release lists them.
     lock = json.loads(release.get("scripts/companions.json", b'{"companions": {}}'))
     if sorted(n for n in entries if not n.startswith("nobrainer-")) != sorted(lock["companions"]):
@@ -187,6 +199,7 @@ def verify(root: Path, payload: bytes, source: dict) -> list[str]:
         problems.append(f"copy: {size} bytes of text, over the directory's {TEXT_BUDGET} for an unverified organization; "
                         "largest: " + ", ".join(f"{n} ({b})" for b, n in biggest))
 
+    problems += edition.rule_problems(files)
     pins = workflow_pins(files.get(WORKFLOW, b""))
     if pins != [source.get("commit")]:
         problems.append(f"{WORKFLOW}: must pin the verifier with one `ref:` equal to SOURCE.json's commit, found {pins or 'none'}")
@@ -245,7 +258,8 @@ def main(argv: list[str] | None = None) -> int:
         for problem in problems:
             print("- " + problem)
         return 1
-    print("NATIVE_EXPORT_VERIFIED: allowed file types only; every kept skill file matches the release ZIP.")
+    print("NATIVE_EXPORT_VERIFIED: allowed file types only; every kept skill file matches the release ZIP "
+          "with the directory edition's rewrites.")
     return 0
 
 

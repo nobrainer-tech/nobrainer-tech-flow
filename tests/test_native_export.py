@@ -99,7 +99,8 @@ class NativeExportTests(unittest.TestCase):
         self.assertTrue(left_out)
         scripts = {name for name in left_out if "/scripts/" in name and name.endswith(".py")}
         self.assertTrue(scripts)
-        self.assertEqual({"skills/nobrainer-tech-flow/VERSION", *verifier.DIRECTORY_OMIT}, left_out - scripts)
+        browser = {name for name in left_out if name.startswith("skills/nobrainer-browser/")}
+        self.assertEqual({"skills/nobrainer-tech-flow/VERSION", *verifier.DIRECTORY_OMIT}, left_out - scripts - browser)
         self.assertFalse(any(p.suffix == ".py" or p.read_bytes().startswith(b"#!") for p in out.rglob("*") if p.is_file()))
 
     def test_the_export_fits_the_directory_text_limit(self) -> None:
@@ -149,7 +150,8 @@ class NativeExportTests(unittest.TestCase):
         data = bytearray(skill.read_bytes())
         data[-2] ^= 1
         skill.write_bytes(bytes(data))
-        self.assertEqual(["skills/nobrainer-review/SKILL.md: differs from the release ZIP"], self.problems(out))
+        self.assertEqual(["skills/nobrainer-review/SKILL.md: differs from the release ZIP with the edition's rewrites"],
+                         self.problems(out))
 
     def test_the_export_drops_agent_files_and_the_verifier_refuses_them(self) -> None:
         out = self.export()
@@ -168,7 +170,8 @@ class NativeExportTests(unittest.TestCase):
         (out / "skills/nobrainer-review/SKILL.md").unlink()
         problems = self.problems(out)
         self.assertIn("package.json: package manager file", problems)
-        self.assertIn("skills/nobrainer-review/SKILL.md: missing; only files of a refused type or in DIRECTORY_OMIT may be left out", problems)
+        self.assertIn("skills/nobrainer-review/SKILL.md: missing; only refused types, DIRECTORY_OMIT and the edition's "
+                      "omissions may be left out", problems)
 
     def test_the_verifier_refuses_text_that_is_not_what_its_name_says(self) -> None:
         out = self.export()

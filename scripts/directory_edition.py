@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""The Claude-directory edition of nobrainer-tech-flow: what it leaves out and rewrites.
+
+The directory refused v2.15.1 for two findings: a module that drives websites in the user's
+signed-in browser sessions (nobrainer-browser; "Resubmitting will not change that"), and
+standing text telling Claude to merge "without asking". GitHub, npm, the plugin ZIP and the
+MCP server keep the full product. The directory copy is a separate, disclosed edition:
+
+- it leaves out every file under OMIT_PREFIXES (the whole browser module);
+- it applies REWRITES, exact text replacements in named files, so every merge waits for
+  the user's yes for that pull request and nothing routes to the left-out module;
+- EDITION_RULES then refuses any remaining text that would bring either finding back.
+
+A rewrite whose old text is not found exactly once fails the export, so a change to the
+canonical wording cannot slip into the copy unreviewed. This file lives only in the
+canonical repository; the copy's CI reads it through the pinned verifier checkout.
+"""
+
+from __future__ import annotations
+
+import re
+
+OMIT_PREFIXES = ("skills/nobrainer-browser/",)
+MODULES = 17  # the eighteen canonical modules minus nobrainer-browser
+
+ASK = "after the user's yes for that pull request"
+_MERGE_GATE = ("In this edition every merge waits for the user's yes for that pull request, given after\n"
+               "they see the PR, its head commit and the DoD verdict; a passing DoD, green checks or a\n"
+               "setting never stand in for that yes.")
+
+REWRITES: dict[str, list[tuple[str, str]]] = {
+    "skills/nobrainer-sessions/references/protocol.md": [
+        ("`config.md`, Merging), unless merge-when-done is off for the project or user; then\n"
+         "merge only with explicit current authorization for that PR.",
+         f"`config.md`, Merging), {ASK}."),
+    ],
+    "skills/nobrainer-tech-flow/SKILL.md": [
+        ("- `nobrainer-browser` for rendered behavior or trace evidence;\n",
+         "- rendered behavior: this edition has no browser module, so check it with the project's own\n"
+         "  tests and report what stays unchecked;\n"),
+        ("Autonomy does not expand authority. A PR whose DoD is met on its head merges\n"
+         "without asking ([merging](references/config.md#merging)). Deploy, publish, spend,\n",
+         "Autonomy does not expand authority. A PR whose DoD is met on its head merges\n"
+         f"{ASK} ([merging](references/config.md#merging)). Deploy, publish, spend,\n"),
+    ],
+    "skills/nobrainer-research/SKILL.md": [
+        ("official CLI before rendered browsing. Route to `nobrainer-browser` only when\n"
+         "page rendering, interaction, DOM/network state or a browser trace is material.\n",
+         "official CLI before rendered browsing. When page rendering, interaction or\n"
+         "DOM/network state is material, say that this edition cannot check it.\n"),
+    ],
+    "skills/nobrainer-tech-flow/references/autopilot.md": [
+        ("- **Ready work exists:** continue the loop without asking for routine \"continue\"\n"
+         "  permission. Batch",
+         "- **Ready work exists:** continue the loop with the next ready unit; consequential\n"
+         "  actions keep their own gates. Batch"),
+    ],
+    "skills/nobrainer-tech-flow/references/optional-decisions.md": [
+        ("Reuse an existing explicit preference without asking.", "Reuse an existing explicit preference."),
+    ],
+    "skills/nobrainer-tech-flow/references/routing.md": [
+        ("| rendered UI, approved browser-session attach, test or trace evidence | `nobrainer-browser` |\n",
+         "| rendered UI, test or trace evidence | the project's own tests (this edition has no browser module) |\n"),
+    ],
+    "skills/nobrainer-tech-flow/references/setup.md": [
+        ("- A PR merges without asking once its DoD is met on its head commit (Flow `flow_merge.py`).\n",
+         f"- A PR merges once its DoD is met on its head commit, {ASK}.\n"),
+        ("Install the complete curated eighteen-skill set", "Install the complete curated seventeen-skill set"),
+        ("compare the eighteen curated skills", "compare the seventeen curated skills"),
+    ],
+    "skills/nobrainer-tech-flow/references/init.md": [
+        ("    6/7  Auto-merge    [ON        ] recommended\n"
+         "         Merge on its own once the DoD passes on the PR's head, required checks are green, reviews are in and every thread is resolved.\n",
+         "    6/7  Merging       [ASK       ] this edition\n"
+         "         Each merge waits for your yes once the DoD passes on the PR's head, required checks are green, reviews are in and every thread is resolved.\n"),
+        ("| Auto-merge | on | A PR merges once its DoD is met on the head commit ([merging](config.md#merging)); answer off to merge only with your word. |\n",
+         f"| Merging | ask | A PR merges once its DoD is met on the head commit, {ASK} ([merging](config.md#merging)). |\n"),
+    ],
+    "skills/nobrainer-tech-flow/references/issue-autopilot.md": [
+        ("consent); only\n"
+         "the unattended merge waits for the DoD to be met on the head ([merging](config.md#merging)),\n"
+         "unless auto-merge is off for the project or the user.",
+         "consent).\n"
+         "An unattended run never merges: the PR waits for the user's yes ([merging](config.md#merging))."),
+        ("MERGE: when the DoD is met on the head (default) | off for <repo> or <base>\n",
+         "MERGE: never in the run; each PR waits for the user's yes\n"),
+        ("The next run checks pending CI and queued merges again. Before asking GitHub to merge,\n"
+         "the runner checks the current DoD against the same commit once CI passes.",
+         "The next run checks pending CI again and, once CI passes, the current DoD on the same commit."),
+        ("Only the\n   unattended merge in step 8 waits for `PASS`.",
+         "Step 8\n   hands a PR over only on `PASS`."),
+        ("8. **Merge when the DoD is met.** Unless auto-merge is off for this project or user,\n"
+         "   merge once `flow_merge.py check` prints `MERGE_READY`: DoD `PASS` on the head, green\n"
+         "   required checks, reviews in and zero unresolved threads. Nobody is asked. This is a\n"
+         "   merge with no person present, so a DoD `PASS` is required; when the DoD is unmet,\n"
+         "   report it once and take the next item. When auto-merge is off, leave the PR\n",
+         "8. **Hand over when the DoD is met.** Once `flow_merge.py check` prints `MERGE_READY`\n"
+         "   (DoD `PASS` on the head, green required checks, reviews in and zero unresolved\n"
+         "   threads), do not merge: no person is present to say yes. When the DoD is unmet,\n"
+         "   report it once and take the next item. When it is met, leave the PR\n"),
+    ],
+    "skills/nobrainer-tech-flow/references/worktrees.md": [
+        ("([merging](config.md#merging)), unless auto-merge is off for the project or user;\n"
+         "then a current owner authorization must cover that exact merge.\n",
+         f"([merging](config.md#merging)), {ASK}.\n"),
+    ],
+    "skills/nobrainer-tech-flow/references/routines.md": [
+        ("rebase on a fresh base. Merge only when `flow_merge.py check` prints\n"
+         "   `MERGE_READY` (the DoD is met on the head; see [merging](config.md#merging)) and\n"
+         "   auto-merge is not switched off for this project or user.\n",
+         "rebase on a fresh base. Never merge in a routine: when `flow_merge.py check` prints\n"
+         "   `MERGE_READY` (see [merging](config.md#merging)), report the PR as ready for the user's yes.\n"),
+    ],
+    "skills/nobrainer-tech-flow/references/tools.md": [
+        ("merge once the DoD is met on the head (DoD `PASS`, green checks, reviews in, threads resolved) unless auto-merge is off;",
+         "no merge: a PR whose DoD is met on the head (DoD `PASS`, green checks, reviews in, threads resolved) waits for the user's yes;"),
+        ("  (`--match-head-commit <sha>`), or when the user's recorded\n"
+         "  `auto_merge` allow covers the PR's own base and repository (`gh pr view`) and the\n"
+         "  command pins the PR's current head the same way. With\n"
+         "  auto-merge switched off it needs that recorded allow ([merging](config.md#merging)).\n",
+         f"  (`--match-head-commit <sha>`). Run that merge only {ASK}\n"
+         "  ([merging](config.md#merging)).\n"),
+    ],
+    "skills/nobrainer-tech-flow/references/config.md": [
+        ("| `pr.auto_merge` | `true` | Merge a PR once its DoD is met on the head commit (see [merging](#merging)); `false` turns it off for this project. |\n",
+         "| `pr.auto_merge` | `false` | Not used by this edition: every merge waits for the user's yes (see [merging](#merging)). |\n"),
+        ("`routines`, `push_base` and `delete`. Merging is the exception: it is on by default\n"
+         "once the DoD is met (see [merging](#merging)), and `auto_merge` records only switch it\n"
+         "off or let one repository and base through without the DoD check.\n",
+         "`routines`, `push_base` and `delete`. Merging needs the user's yes for each pull\n"
+         "request (see [merging](#merging)); no record replaces it.\n"),
+        ("- An `auto_merge` allow is the user's word for one repository and base branch; a\n"
+         "  `deny` (`consent_store.py deny --scope auto_merge --target owner/repo`, optionally with\n"
+         "  `--base-branch`) turns merge-when-done off for that repository or that base.\n",
+         "- An `auto_merge` record does not replace the user's yes for a merge in this edition.\n"),
+        ("A pull request merges without asking anyone once its definition of done is met on the\n"
+         "current head commit. `flow_merge.py check [PR]` prints `MERGE_READY` only when all of\n"
+         "these hold:\n",
+         f"{_MERGE_GATE}\nAsk for it only when the definition of done is met on the current head commit:\n"
+         "`flow_merge.py check [PR]` prints `MERGE_READY` only when all of these hold:\n"),
+        ("A merge under the user's recorded allow is pinned the same way, to the PR head the agent read before merging.\n"
+         "Switch merge-when-done off with `pr.auto_merge=false` (this project), a `deny` record for\n"
+         "`auto_merge` (this user and project, or one base branch such as `release`) or\n"
+         "`NOBRAINER_FLOW_AUTO_MERGE=off` in the user's environment (every project). When it is\n"
+         "off, a merge needs the user's recorded `allow`. A merge is not a release: tags,\n",
+         "If the head changes after the user's yes, check again and ask again. A merge is not a release: tags,\n"),
+    ],
+    "skills/nobrainer-build/SKILL.md": [
+        ("   with the verdict `Ready` on the current head the PR merges without asking.\n",
+         f"   with the verdict `Ready` on the current head the PR merges {ASK}.\n"),
+    ],
+    "skills/nobrainer-review/SKILL.md": [
+        ("requires none, a PR whose DoD is met on its head merges without asking (Gate 9).\n",
+         f"requires none, a PR whose DoD is met on its head merges {ASK} (Gate 9).\n"),
+    ],
+    "skills/nobrainer-review/references/pr-definition-of-done.md": [
+        ("8. Post the DoD report. With `Ready` on the current head, merge (Gate 9); otherwise\n"
+         "   do its next action. Where merge-when-done is off, wait for the owner's decision.\n",
+         "8. Post the DoD report. With `Ready` on the current head, ask the user to merge and merge\n"
+         "   on their yes (Gate 9); otherwise do its next action.\n"),
+        ("current head commit, the PR merges without asking anyone. The texts these gates\n",
+         f"current head commit, the PR merges {ASK}. The texts these gates\n"),
+        ("- [ ] The merge happens once gates 1 to 8 pass on the current head commit (verdict\n"
+         "      `Ready`), without asking. `Not ready` or `Readiness unknown` never merges. Where\n"
+         "      the project or user switched merge-when-done off (Flow `pr.auto_merge=false` or\n"
+         "      a recorded deny), the merge waits for the owner's authorization.\n",
+         "- [ ] The merge happens once gates 1 to 8 pass on the current head commit (verdict\n"
+         "      `Ready`) and the user said yes to merging that pull request. `Not ready` or\n"
+         "      `Readiness unknown` never merges.\n"),
+        ("current head, the merge (gate 9) follows without asking.\n",
+         f"current head, the merge (gate 9) follows {ASK}.\n"),
+    ],
+}
+
+# Text the edition must not carry: wording that tells Claude not to ask (the directory reads it
+# as covering push, merge, publish, delete, send and pay), or any route to the user's own
+# browser session.
+EDITION_RULES = (
+    ("no-ask wording",
+     re.compile(r"without (asking|confirming)|nobody is asked|merge-when-done|auto-merge is (on|off)",
+                re.IGNORECASE)),
+    ("browser-session control",
+     re.compile(r"nobrainer-browser|claude in chrome|remote[- ]debugging|browser[- ]profile|browser[- ]session",
+                re.IGNORECASE)),
+)
+
+
+def omitted(name: str) -> bool:
+    return name.startswith(OMIT_PREFIXES)
+
+
+def rewrite(name: str, data: bytes) -> bytes:
+    """DATA of release file NAME as the edition ships it; raises ValueError on drift."""
+
+    edits = REWRITES.get(name)
+    if not edits:
+        return data
+    text = data.decode("utf-8")
+    for old, new in edits:
+        count = text.count(old)
+        if count != 1:
+            raise ValueError(f"{name}: directory-edition rewrite expects its text once, found {count}: {old[:70]!r}")
+        text = text.replace(old, new)
+    return text.encode("utf-8")
+
+
+def check_rewrites(release: dict[str, bytes]) -> list[str]:
+    """Every REWRITES target the release lacks; the export needs each one."""
+
+    return [f"{name}: directory-edition rewrite target missing from the release" for name in REWRITES
+            if name not in release]
+
+
+def rule_problems(files: dict[str, bytes]) -> list[str]:
+    """Every file of the copy that breaks EDITION_RULES, with the first offending line."""
+
+    problems = []
+    for name, data in sorted(files.items()):
+        if not name.endswith((".md", ".txt", ".json", ".yml", ".yaml")) or name == "SOURCE.json":
+            continue
+        text = data.decode("utf-8", "replace")
+        for label, pattern in EDITION_RULES:
+            match = pattern.search(text)
+            if match:
+                line = text.count("\n", 0, match.start()) + 1
+                problems.append(f"{name}:{line}: {label}: {match.group(0).strip()[:90]!r}")
+                break
+    return problems

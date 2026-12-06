@@ -1,0 +1,95 @@
+"""The Claude-directory edition: no browser module, and every merge waits for the user's yes."""
+
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+import directory_edition as edition  # noqa: E402
+import export_native  # noqa: E402
+import verify_native_export as verifier  # noqa: E402
+from test_native_export import COMMIT, current_copy  # noqa: E402
+
+
+class DirectoryEditionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.scratch = tempfile.TemporaryDirectory()
+        output = Path(cls.scratch.name) / "plugin.zip"
+        subprocess.run([sys.executable, str(ROOT / "scripts/build_plugin.py"), "--output", str(output)],
+                       check=True, capture_output=True)
+        cls.payload = output.read_bytes()
+        with zipfile.ZipFile(io.BytesIO(cls.payload)) as archive:
+            cls.release = {n: archive.read(n) for n in archive.namelist() if not n.endswith("/")}
+        cls.tag = "v" + cls.release["skills/nobrainer-tech-flow/VERSION"].decode().strip()
+        cls.files = export_native.build(cls.payload, cls.tag, COMMIT, current_copy())
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.scratch.cleanup()
+
+    def export(self) -> Path:
+        out = Path(tempfile.mkdtemp(dir=self.scratch.name))
+        export_native.write(self.files, out)
+        return out
+
+    def problems(self, out: Path) -> list[str]:
+        return verifier.verify(out, self.payload, json.loads((out / "SOURCE.json").read_text()))
+
+    def test_the_edition_leaves_out_the_whole_browser_module(self) -> None:
+        self.assertTrue(any(n.startswith("skills/nobrainer-browser/") for n in self.release))
+        self.assertFalse(any(n.startswith("skills/nobrainer-browser/") for n in self.files))
+        modules = [n for n in self.files if n.startswith("skills/nobrainer-") and n.count("/") == 2 and n.endswith("/SKILL.md")]
+        self.assertEqual(edition.MODULES, len(modules))
+
+    def test_every_rewrite_target_is_in_the_release_and_changes_it(self) -> None:
+        self.assertEqual([], edition.check_rewrites(self.release))
+        for name in edition.REWRITES:
+            self.assertNotEqual(self.release[name], self.files[name], name)
+
+    def test_the_edition_carries_no_no_ask_or_browser_session_text(self) -> None:
+        self.assertEqual([], edition.rule_problems(self.files))
+        config = self.files["skills/nobrainer-tech-flow/references/config.md"].decode()
+        self.assertIn("every merge waits for the user's yes", config)
+        self.assertNotIn("merges without asking", config)
+
+    def test_the_canonical_release_breaks_the_edition_rules(self) -> None:
+        # Guards the rules themselves: they must catch the wording the directory refused.
+        kept = {n: d for n, d in self.release.items() if n.startswith("skills/") and n.endswith(".md")}
+        labels = {problem.split(": ")[1] for problem in edition.rule_problems(kept)}
+        self.assertEqual({"no-ask wording", "browser-session control"}, labels)
+
+    def test_a_rewrite_fails_when_the_canonical_text_drifts(self) -> None:
+        name = "skills/nobrainer-build/SKILL.md"
+        with self.assertRaisesRegex(ValueError, "expects its text once, found 0"):
+            edition.rewrite(name, self.release[name].replace(b"merges without asking", b"merges on its own"))
+
+    def test_the_verifier_refuses_the_browser_module_put_back(self) -> None:
+        out = self.export()
+        name = "skills/nobrainer-browser/SKILL.md"
+        (out / name).parent.mkdir(parents=True)
+        (out / name).write_bytes(self.release[name])
+        problems = self.problems(out)
+        self.assertIn(f"{name}: not an allowed file of the release ZIP", problems)
+        self.assertTrue(any("browser-session control" in p for p in problems))
+
+    def test_the_verifier_refuses_no_ask_wording_added_to_the_readme(self) -> None:
+        out = self.export()
+        (out / "README.md").write_text("Flow merges without asking once checks pass.\n")
+        self.assertIn("README.md:1: no-ask wording: 'without asking'", self.problems(out))
+
+    def test_source_json_discloses_the_edition(self) -> None:
+        source = json.loads(self.files["SOURCE.json"])
+        self.assertIn("directory edition", source["edition"])
+        self.assertIn("browser module", source["skill_bodies"])
+
+
+if __name__ == "__main__":
+    unittest.main()

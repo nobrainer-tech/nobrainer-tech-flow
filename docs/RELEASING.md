@@ -48,6 +48,16 @@ when each channel reads back that version, or the gap is reported:
      the copy's manifests carry the version. It also leaves out the maintainer-only files in
      `DIRECTORY_OMIT` (`scripts/verify_native_export.py`). No runtime step reads them.
      Today that is only `skills/can-do/references/sources.md`.
+   - It applies the directory edition (`scripts/directory_edition.py`). The directory refused
+     v2.15.1 for a module that drives websites in the user's signed-in browser sessions
+     ("Resubmitting will not change that") and for text telling Claude to merge without
+     asking. So the copy leaves out the whole `nobrainer-browser` module (17 modules) and
+     rewrites the merge passages listed in `REWRITES`: every merge waits for the user's yes
+     for that pull request, and unattended runs and routines never merge. Each rewrite must
+     find its text exactly once, so changed canonical wording fails the export until
+     `REWRITES` is updated. `EDITION_RULES` then refuses any no-ask wording or browser-session
+     route left in the copy. GitHub, npm, the plugin ZIP and the MCP server keep the full
+     product. The copy's README must disclose both differences before installation.
    - Also from the ZIP it takes `LICENSE`, `SECURITY.md`, `docs/CHAT_PLUGINS.md` and
      `docs/PRIVACY.md`.
    - It keeps the copy's own `README.md`, `.claude-plugin/icon.png` (no `icon`
@@ -62,7 +72,8 @@ when each channel reads back that version, or the gap is reported:
      someone repinned it by hand.
    - Then it runs `scripts/verify_native_export.py`, which the copy's CI also runs from
      the tag. That verifier checks the type rule, refuses `#!`, package-manager and agent
-     instruction files, requires every kept skill file to match the ZIP, and requires the
+     instruction files, requires every kept skill file to match the ZIP after the edition's
+     rewrites, applies `EDITION_RULES`, and requires the
      workflow's `ref:` to equal the commit in `SOURCE.json`. It also refuses a copy with more
      than 500 KiB of text (`TEXT_BUDGET`, 512,000 bytes; every file except raster images).
      The directory accepts more only from a Verified organization, and it refused v2.15.0 at

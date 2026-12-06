@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## v2.15.2 - 2026-12-07
+
+A patch release with a separate edition for the Claude plugin directory. Flow itself works
+exactly as in 2.15.1 on GitHub, npm, the plugin ZIP and the MCP server.
+
+- **Claude directory edition.** The directory refused the 2.15.1 copy for two reasons: a
+  module that drives websites in the user's signed-in browser sessions, which it does not
+  list ("Resubmitting will not change that"), and standing text telling Claude to merge
+  without asking. The export now applies `scripts/directory_edition.py`: the copy leaves
+  out the whole `nobrainer-browser` module (17 modules) and rewrites every merge passage
+  so each merge waits for the user's yes for that pull request; unattended runs and
+  routines never merge. Each rewrite must find its canonical text exactly once, so drift
+  fails the export, and `EDITION_RULES` refuses any no-ask wording or browser-session
+  route left in the copy. `SOURCE.json` and the copy's README disclose the difference.
+  The copy built from 2.15.1 this way is about 484 KB.
+
 ## v2.15.1 - 2026-12-06
 
 A patch release so the Claude directory accepts the Flow plugin copy again.
