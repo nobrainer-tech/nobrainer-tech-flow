@@ -1,6 +1,6 @@
 ---
 name: nobrainer-browser
-description: "Use when you need to inspect or operate a rendered website, attach to an existing approved Chrome/Edge session, restart an approved non-default Chromium profile for loopback CDP, reproduce a browser flow, run Playwright tests, or record and analyze a Playwright trace. Prefer a current Playwright CLI with an explicit version readback; do not set up MCP or extra browser plugins by default. Aliases: nb-browser, nobrainer-browser."
+description: "Use when you need to inspect or operate a rendered website, attach to an existing approved Chrome/Edge session, restart an approved non-default Chromium profile for loopback CDP, reproduce a browser flow, test a live site like a buyer in an exploratory pass, run Playwright tests, or record and analyze a Playwright trace. Prefer a current Playwright CLI with an explicit version readback; do not set up MCP or extra browser plugins by default. Aliases: nb-browser, nobrainer-browser."
 ---
 
 # NoBrainer Browser
@@ -20,6 +20,7 @@ analysis. Do not add a second browser framework merely because one exists.
 | Run or debug repository tests | the repository's `npx playwright test` |
 | Record or inspect failure evidence | Playwright trace + `show-trace` |
 | Plain static content already available without a browser | use the cheaper read path |
+| Test a live site like a buyer, an exploratory or scheduled tester pass | the [manual testing method](references/manual-testing.md) on the route chosen above |
 
 ### Codex browser preference and capability
 
