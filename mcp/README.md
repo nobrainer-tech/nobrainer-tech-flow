@@ -129,6 +129,33 @@ file yet, start one from the block and fill in those placeholders. Then continue
 `NEXT_SAFE_ACTION`. Each `check_flow_evidence` call or resume renews a token for 30 days, up to
 90 days after `start_flow_task`.
 
+## Skills
+
+The server also serves the Flow skills themselves through the
+[MCP Skills extension](https://skills.extensions.modelcontextprotocol.io/)
+(`io.modelcontextprotocol/skills`, beta): every `nobrainer-*` skill and `can-do`, with all their
+files, byte for byte from the pinned Flow release. It advertises the extension in its capabilities
+(`server/discover` and `initialize`) and answers `skills/list`, `skills/get` and `resources/read`
+of `skill://<skill>/<file>` on both protocol paths. Each file carries its `sha256:` digest and
+byte size, so a client can verify what it loads.
+
+### Use with mcpfs
+
+[openai/mcpfs](https://github.com/openai/mcpfs) mounts an MCP server as a read-only directory:
+tools become commands, skills become directories. mcpfs is a Linux developer demo, not
+production software. Build it on Linux (see its README), then:
+
+```bash
+mkdir -p /tmp/flow
+target/release/mcpfs-fusefs mount https://mcp.nobrainer.tech/mcp /tmp/flow
+cat /tmp/flow/skills/nobrainer-tech-flow/SKILL.md
+/tmp/flow/tools/start_flow_task --help
+fusermount3 -u -- /tmp/flow
+```
+
+The mount runs in the foreground; read from another terminal. CI repeats this against the local
+server with a pinned mcpfs commit (`scripts/mcpfs-readback.sh`).
+
 ## Run locally
 
 Node.js 22.18 or newer (TypeScript runs directly through Node's type stripping).
@@ -152,17 +179,19 @@ survive a restart. On Vercel the key is required.
 
 ```text
 api/mcp.js          Vercel Function; logic compiled from src/ into dist/ by `npm run build`
-src/rpcguard.ts     fixed-text answers for unknown tool/prompt/resource names, protocol error rewriting
+src/rpcguard.ts     fixed-text answers for unknown tool/prompt/resource/skill names, protocol error rewriting
 src/http.ts         POST only (plus CORS preflight for allow-listed origins), 32 KiB body cap, Host and Origin checks, JSON depth limit, one
                     content-free log line; 2026-07-28 traffic -> SDK handler (JSON responses),
                     2025-era traffic -> fresh stateless transport with JSON responses
-src/server.ts       six tools, prompt `flow`, resource template `flow://card/{id}`, instructions
+src/server.ts       six tools, prompt `flow`, resource template `flow://card/{id}`, skills, instructions
+src/skills.ts       Skills extension: skills/list, skills/get, skill:// files with digest and size
 src/token.ts        176-byte max binary token, HMAC-SHA-256 (128-bit tag), key ring, expiry
 src/evidence/       runner parsers, verdicts, staleness, failure budget, secret screening
 src/rules/          levels, quick/full path, lint, module routing, owner gates
 src/advisor/        model advisor over data/benchmark/snapshot.json
 content/            SOURCE.json pin (tag, commit, file hashes) and cards.yaml
-src/generated/      cards.json built by scripts/build-content.ts from the git tag
+src/generated/      cards.json built by scripts/build-content.ts and skills.json built by
+                    scripts/build-skills.ts, both from the pinned commit
 plugin/             OpenAI submission manifests (plugin.json, mcp.json)
 ```
 
@@ -177,7 +206,7 @@ the pinned tag. A released module without a `cards.yaml` entry gets a descriptio
 warning; a `cards.yaml` module entry that the release no longer has fails the build (this is how
 a rename such as `nobrainer-codex-context` -> `nobrainer-context` surfaces). To move to a new
 release: update `content/SOURCE.json` (tag, commit, hashes), fix `cards.yaml`, run
-`npm run build:content` and `npm test`, then deploy.
+`npm run build:content`, `npm run build:skills` and `npm test`, then deploy.
 
 ### Updating the benchmark snapshot
 

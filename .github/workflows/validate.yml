@@ -225,3 +225,48 @@ jobs:
 
       - name: Verify checkout remains unchanged
         run: git diff --exit-code
+
+  mcpfs-readback:
+    name: mcpfs readback (Linux FUSE)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # openai/mcpfs is a developer demo; build one reviewed commit, never a moving branch.
+      MCPFS_COMMIT: 48b359f59fb58b7d679594d42dadaa205fd2e62c
+    defaults:
+      run:
+        working-directory: mcp
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+
+      - name: Install pinned dependencies
+        run: npm ci
+
+      - name: Install FUSE 3 and the mcpfs build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fuse3 libfuse3-dev pkg-config libssl-dev
+
+      - name: Build mcpfs at the pinned commit
+        working-directory: ${{ runner.temp }}
+        run: |
+          git init -q mcpfs
+          git -C mcpfs fetch -q --depth 1 https://github.com/openai/mcpfs "$MCPFS_COMMIT"
+          git -C mcpfs checkout -q FETCH_HEAD
+          test "$(git -C mcpfs rev-parse HEAD)" = "$MCPFS_COMMIT"
+          cargo build --manifest-path mcpfs/Cargo.toml --workspace --locked --release
+
+      - name: Mount the local server and read a skill and a tool
+        run: bash scripts/mcpfs-readback.sh "$RUNNER_TEMP/mcpfs/target/release/mcpfs-fusefs"

@@ -3,6 +3,7 @@
 // caller-supplied string reaches a response or a log line (review finding 3 and 4).
 import { TOOLS } from "./tools/index.ts";
 import { cardIds } from "./content/cards.ts";
+import { isSkillFile, isSkillManifest } from "./skills.ts";
 import { findSecret } from "./evidence/secrets.ts";
 
 export const TOOL_NAMES: readonly string[] = TOOLS.map((t) => t.name);
@@ -18,7 +19,7 @@ function knownCard(uri: unknown): boolean {
 const KNOWN_METHODS = new Set([
   "initialize", "ping", "server/discover", "tools/list", "tools/call", "prompts/list", "prompts/get",
   "resources/list", "resources/templates/list", "resources/read", "subscriptions/listen", "logging/setLevel",
-  "completion/complete", "notifications/initialized", "notifications/cancelled", "notifications/progress",
+  "completion/complete", "skills/list", "skills/get", "notifications/initialized", "notifications/cancelled", "notifications/progress",
   "notifications/roots/list_changed",
 ]);
 
@@ -52,9 +53,12 @@ export function guardMessage(body: unknown): Rejection | null {
       delete params.arguments; // the prompt takes no arguments and never reflects caller text
       return null;
     case "resources/read":
-      if (!knownCard(params.uri)) {
-        return rpcError(200, id, -32602, "Unknown resource. resources/list returns the card URIs.");
+      if (!knownCard(params.uri) && !isSkillFile(params.uri)) {
+        return rpcError(200, id, -32602, "Unknown resource. resources/list returns the card and skill URIs.");
       }
+      return null;
+    case "skills/get":
+      if (!isSkillManifest(params.uri)) return rpcError(200, id, -32602, "Unknown skill. skills/list returns the skill URIs.");
       return null;
     default:
       return null;
