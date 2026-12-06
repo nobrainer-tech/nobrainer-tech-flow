@@ -175,9 +175,9 @@ Then start with `$nobrainer-tech-flow:nobrainer-tech-flow` or say "Use nobrainer
 **npm** (Node 18+ and Python 3.11+); `--client` is `codex`, `claude`, `opencode` or `copilot`:
 
 ```sh
-npx nobrainer-tech-flow@2.14.0 --client codex            # preview: changes nothing
-npx nobrainer-tech-flow@2.14.0 --client codex --apply    # install
-npx nobrainer-tech-flow@2.14.0 --client codex --undo --apply
+npx nobrainer-tech-flow@2.15.0 --client codex            # preview: changes nothing
+npx nobrainer-tech-flow@2.15.0 --client codex --apply    # install
+npx nobrainer-tech-flow@2.15.0 --client codex --undo --apply
 ```
 
 **Any coding agent** (Git install with preview and undo; macOS, Linux and Windows, no
@@ -302,6 +302,17 @@ flowchart TD
 [`nobrainer-review`](skills/nobrainer-review/).
 What each one owns and its trigger aliases:
 [skill table](docs/HOW_IT_WORKS.md#eighteen-skills-distinct-ownership).
+
+## What's new in 2.15.0
+
+A pull request now merges on its own once its definition of done is met on the current
+head commit, with the merge pinned to that commit; every issue carries a priority and an
+area, and items of one area can share one PR. Agents wait for CI and reviews without a
+model in every client (`wait_for.py`, `pr_review_state.py`). Any MCP client that supports
+the Skills extension, mcpfs included, can load the Flow skills from the MCP server.
+Scheduled site testers get one exploratory testing method, PR descriptions keep checked,
+observed and unknown proof apart, and the Claude directory copy no longer ships the files
+the directory refused. See the [release notes](RELEASE-NOTES.md).
 
 ## What's new in 2.14.0
 

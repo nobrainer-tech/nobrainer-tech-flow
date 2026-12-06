@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v2.15.0 - 2026-12-06
+
+Flow merges a pull request by itself once its definition of done is met on the pinned head,
+waits for CI and reviews without a model in every client, and serves its skills to any MCP
+client through the Skills extension.
+
 - **A merge under the user's consent is pinned too.** When the user's recorded
   `auto_merge` allow covers a merge (that path skips the DoD check), the hook gate now
   also requires `--match-head-commit <head>` with the PR head the agent read, so a push
@@ -34,6 +40,33 @@
   PR with one `Fixes #N` line each and every item's DoD checked on its head. Items of
   different areas, or without an area, are never bundled. The issue-review routine
   proposes an area with the priority. The unattended runner still takes one item per PR.
+
+- **Wait without a model, in every client.** `wait_for.py EVERY LIMIT -- CHECK` repeats a
+  check until its first word is no longer `WORKING`, within one deadline that bounds every
+  check and sleep (exit 0 new state, 3 after five failed checks, 124 at the limit), and
+  `pr_review_state.py` reports whether Copilot or Codex reviewed the PR's current head.
+  [background-wait](skills/nobrainer-tech-flow/references/background-wait.md) holds the
+  loop; each adapter's `background` field says how its client runs the job, with a
+  blocking call where that is unknown (#198).
+- **Prompt cache.** A new reference keeps a series of items in one session, waits in code
+  and compacts at the series boundary, and asks for a measurement before anyone tunes a
+  cache lifetime or adds keep-alive calls (#195).
+- **Skills over MCP, mcpfs included.** The MCP server advertises the Skills extension and
+  serves every file of the 18 skills and can-do, byte for byte from the pinned release
+  with digests and sizes, so a client that supports it, or an `openai/mcpfs` mount on
+  Linux, loads Flow from `https://mcp.nobrainer.tech/mcp`. CI mounts the server with
+  mcpfs and reads a skill back (#204).
+- **Exploratory testing for scheduled site testers.** `nobrainer-browser` gains one
+  method for testing a live site like a buyer: plan paths from the site's docs, walk them
+  at desktop and phone width, and file each finding as a BUG with evidence (#202).
+- **Proof in PR descriptions.** The PR Definition of Done asks for a title that names
+  the change for the affected person and for proof that keeps checked, observed and
+  unknown apart; a planned test reported as a result is a red flag (#201).
+- **can-do pinned at `4249535`** (effective minimalism in its sections 3 and 4) (#196).
+- **The Claude directory copy ships what the directory accepts.** The export drops
+  `AGENTS.md` and `CLAUDE.md`, the verifier refuses agent instruction files, and
+  `nobrainer-sessions` names the lease fencing value an "epoch number" and the delivery
+  identifier an "idempotency ID", words the directory's credential check probably misread (#205).
 
 ## v2.14.0 - 2026-12-03
 
