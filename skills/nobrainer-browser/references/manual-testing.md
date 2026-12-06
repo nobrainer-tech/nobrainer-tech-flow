@@ -99,9 +99,12 @@ Expected behavior: <what should happen, from the site's own docs or labels>
 Evidence: <screenshot or short recording; a trace only after redaction>
 ```
 
-Leave out a guessed root cause and a speculative workaround. Before
-attaching evidence, check that it shows no personal data, token, cookie or
-private account detail; crop or redact it, or describe it instead.
+Leave out a guessed root cause and a speculative workaround. Evidence is
+required for a UI problem. Before attaching it, check that it shows no personal
+data, token, cookie or private account detail, and crop or redact it. If no
+safe screenshot or recording can be made, do not file with prose instead: stop
+with `INPUT_REQUIRED`, name the missing artifact, and list the problem in the
+run report.
 
 ## Close the run
 
