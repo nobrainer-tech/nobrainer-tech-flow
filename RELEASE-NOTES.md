@@ -8,6 +8,11 @@
   that lands after that read makes the merge fail instead of landing unseen. The allow
   itself stays a standing word for the repository and base branch, not for one commit.
   When the head cannot be read, any pin is accepted: GitHub enforces it.
+- **Convenience hooks and safety hooks.** The Claude Code hooks adapter now says how to
+  tell them apart: a convenience hook may fail open, a safety hook sets
+  `"onFailure": "block"` and is tested for its own failures (missing script, timeout,
+  bad JSON) against a sentinel file, because a test of the denial alone proves nothing
+  about a run where the hook never ran.
 - **Merge when the DoD is met, by default.** A pull request now merges without asking
   anyone once its definition of done is met on the current head commit: a DoD `PASS`
   recorded for that commit, green required checks, no pending requested review (a

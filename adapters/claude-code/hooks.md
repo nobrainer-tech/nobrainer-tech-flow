@@ -36,3 +36,16 @@ A rule with no exceptions becomes a hook only after it was written down, broke a
 least once and can be decided from the tool input alone. Test it on a good and a
 deliberately broken sample (`tests/test_flow_tools.py` shows the pattern), keep it
 failing open on unreadable input, and record it in `docs/evals/`.
+
+## Convenience or safety
+
+Say in a hook's header which kind it is. A convenience hook (Flow's guards, a parser
+hint) may fail open: when the script is missing, times out or reads bad input, the action
+goes through. A safety hook, one you rely on to stop an action, sets
+`"onFailure": "block"` (Claude Code 2.1.295 or later) and is tested for its own failures
+too: with a harmless sentinel file as the target, a missing script, a timeout and bad
+JSON must each block, and the sentinel must not appear. A test that only shows the hook
+denying a forbidden action proves nothing about the run where the hook never ran. A hook
+also sees only the tool call: writes made by a script, a subprocess or another tool pass
+it, so start the agent where it may write (its own worktree) and use file permissions or
+a sandbox wherever access must be guaranteed.
