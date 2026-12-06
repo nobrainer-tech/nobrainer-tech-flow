@@ -99,8 +99,19 @@ class NativeExportTests(unittest.TestCase):
         self.assertTrue(left_out)
         scripts = {name for name in left_out if "/scripts/" in name and name.endswith(".py")}
         self.assertTrue(scripts)
-        self.assertEqual({"skills/nobrainer-tech-flow/VERSION"}, left_out - scripts)
+        self.assertEqual({"skills/nobrainer-tech-flow/VERSION", *verifier.DIRECTORY_OMIT}, left_out - scripts)
         self.assertFalse(any(p.suffix == ".py" or p.read_bytes().startswith(b"#!") for p in out.rglob("*") if p.is_file()))
+
+    def test_the_export_fits_the_directory_text_limit(self) -> None:
+        out = self.export()
+        files = {p.relative_to(out).as_posix(): p.read_bytes() for p in out.rglob("*") if p.is_file()}
+        self.assertLessEqual(verifier.text_bytes(files), verifier.TEXT_BUDGET)
+        self.assertTrue(verifier.DIRECTORY_OMIT <= set(self.release))
+
+    def test_the_verifier_refuses_a_copy_over_the_text_limit(self) -> None:
+        out = self.export()
+        (out / "docs/PRIVACY.md").write_bytes(b"x" * verifier.TEXT_BUDGET)
+        self.assertTrue(any(p.startswith("copy: ") and "over the directory's" in p for p in self.problems(out)))
 
     def test_the_copy_keeps_its_listing_fields_and_takes_the_release_version(self) -> None:
         out = self.export()
@@ -157,7 +168,7 @@ class NativeExportTests(unittest.TestCase):
         (out / "skills/nobrainer-review/SKILL.md").unlink()
         problems = self.problems(out)
         self.assertIn("package.json: package manager file", problems)
-        self.assertIn("skills/nobrainer-review/SKILL.md: missing; only files of a refused type may be left out", problems)
+        self.assertIn("skills/nobrainer-review/SKILL.md: missing; only files of a refused type or in DIRECTORY_OMIT may be left out", problems)
 
     def test_the_verifier_refuses_text_that_is_not_what_its_name_says(self) -> None:
         out = self.export()

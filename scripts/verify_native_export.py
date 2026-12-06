@@ -52,6 +52,13 @@ PACKAGE_FILES = {
 AGENT_FILES = {"agents.md", "claude.md", "claude.local.md"}
 FORBIDDEN_PATHS = ("bin", "hooks", "assets", ".codex-plugin", ".mcp.json", "mcp.json", "plugin.json")
 KEPT_DOCS = ["docs/CHAT_PLUGINS.md", "docs/PRIVACY.md"]
+# The directory accepts more than 500 KiB of text (every file except raster images; SVG counts)
+# only from a Verified organization ("New plugins with over 500 KiB of text accepted only from
+# Verified organizations" refused 656d268, v2.15.0 at 526,453 bytes).
+TEXT_BUDGET = 500 * 1024
+# Maintainer-only files the copy leaves out to stay under TEXT_BUDGET; no runtime step reads them
+# (can-do: "The source map is not required for routine use").
+DIRECTORY_OMIT = {"skills/can-do/references/sources.md"}
 FROM_RELEASE = ["LICENSE", "SECURITY.md", *KEPT_DOCS]
 # The copy's CI checks out this verifier at one full commit (`ref: <sha>`), which must be the
 # release commit in SOURCE.json, or the copy's first CI run fails (issue #209).
@@ -98,6 +105,19 @@ def file_problem(name: str, data: bytes) -> str | None:
     return None
 
 
+def text_bytes(files: dict[str, bytes]) -> int:
+    """Bytes the directory counts toward TEXT_BUDGET: every file except raster images."""
+
+    return sum(len(data) for name, data in files.items() if Path(name).suffix.lower() not in IMAGE_MAGIC
+               and Path(name).suffix.lower() != ".webp")
+
+
+def exported_skill(name: str, data: bytes) -> bool:
+    """Whether a release ZIP file belongs in the copy's skills/."""
+
+    return name.startswith("skills/") and name not in DIRECTORY_OMIT and file_problem(name, data) is None
+
+
 def copy_files(root: Path) -> tuple[dict[str, bytes], list[str]]:
     files, problems = {}, []
     for path in sorted(root.rglob("*")):
@@ -138,10 +158,10 @@ def verify(root: Path, payload: bytes, source: dict) -> list[str]:
 
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         release = {n: archive.read(n) for n in archive.namelist() if not n.endswith("/")}
-    expected = {n: d for n, d in release.items() if n.startswith("skills/") and file_problem(n, d) is None}
+    expected = {n: d for n, d in release.items() if exported_skill(n, d)}
     kept = {n: d for n, d in files.items() if n.startswith("skills/")}
     for name in sorted(set(expected) - set(kept)):
-        problems.append(f"{name}: missing; only files of a refused type may be left out")
+        problems.append(f"{name}: missing; only files of a refused type or in DIRECTORY_OMIT may be left out")
     for name in sorted(set(kept) - set(expected)):
         problems.append(f"{name}: not an allowed file of the release ZIP")
     for name in sorted(set(kept) & set(expected)):
@@ -160,6 +180,12 @@ def verify(root: Path, payload: bytes, source: dict) -> list[str]:
     lock = json.loads(release.get("scripts/companions.json", b'{"companions": {}}'))
     if sorted(n for n in entries if not n.startswith("nobrainer-")) != sorted(lock["companions"]):
         problems.append("skills/: companion skills must match scripts/companions.json")
+
+    size = text_bytes({n: d for n, d in files.items() if n != ".git"})
+    if size > TEXT_BUDGET:
+        biggest = sorted(((len(d), n) for n, d in files.items() if n.startswith("skills/")), reverse=True)[:5]
+        problems.append(f"copy: {size} bytes of text, over the directory's {TEXT_BUDGET} for an unverified organization; "
+                        "largest: " + ", ".join(f"{n} ({b})" for b, n in biggest))
 
     pins = workflow_pins(files.get(WORKFLOW, b""))
     if pins != [source.get("commit")]:
