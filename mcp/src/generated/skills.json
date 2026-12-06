@@ -1,6 +1,6 @@
 {
- "tag": "v2.15.0",
- "commit": "65ff74e3569a21383c9f6b9e8fa73f1e947b60f9",
+ "tag": "v2.15.1",
+ "commit": "f5e6404b14d61d46cda6f2068e2106bb05dcfd97",
  "skills": [
   {
    "name": "can-do",
@@ -656,8 +656,8 @@
     },
     {
      "path": "VERSION",
-     "text": "2.15.0\n",
-     "digest": "sha256:c90c3058290761eb1f40ef36a2febaa5a8933a3f473d817f6803f6069def3050",
+     "text": "2.15.1\n",
+     "digest": "sha256:153e5bda2de8752f08e9296dde39977766a00d9d7b5eb1a65aa2a3da5c977cfa",
      "size": 7
     }
    ]
