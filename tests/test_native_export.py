@@ -16,6 +16,10 @@ import export_native  # noqa: E402
 import verify_native_export as verifier  # noqa: E402
 
 COMMIT = "0" * 40
+OLD_PIN = "5" * 40
+WORKFLOW = (b"name: Verify native distribution\non: [push]\njobs:\n  verify:\n    steps:\n"
+            b"      - uses: actions/checkout@v7\n        with:\n          repository: nobrainer-tech/nobrainer-tech-flow\n"
+            b"          ref: " + OLD_PIN.encode() + b"\n          path: canonical\n")
 
 
 def quiet(main, args: list[str]) -> int:
@@ -39,7 +43,7 @@ def current_copy() -> dict[str, bytes]:
         ".claude-plugin/icon.png": (ROOT / "assets/plugin-logo.png").read_bytes(),
         ".claude-plugin/marketplace.json": json.dumps(market).encode(),
         ".claude-plugin/plugin.json": json.dumps(manifest).encode(),
-        ".github/workflows/validate.yml": b"name: Verify native distribution\non: [push]\n",
+        ".github/workflows/validate.yml": WORKFLOW,
         "SOURCE.json": json.dumps({"tag": "v0.0.1"}).encode(),
     }
 
@@ -70,6 +74,23 @@ class NativeExportTests(unittest.TestCase):
 
     def test_an_export_passes_the_verifier(self) -> None:
         self.assertEqual([], self.problems(self.export()))
+
+    def test_the_export_repins_the_ci_verifier_to_the_release_commit(self) -> None:
+        workflow = (self.export() / verifier.WORKFLOW).read_bytes()
+        self.assertEqual([COMMIT], verifier.workflow_pins(workflow))
+        self.assertEqual(WORKFLOW.replace(OLD_PIN.encode(), COMMIT.encode()), workflow)
+
+    def test_the_verifier_refuses_a_ci_pin_that_is_not_the_release_commit(self) -> None:
+        out = self.export()
+        (out / verifier.WORKFLOW).write_bytes(WORKFLOW)
+        self.assertIn(f"{verifier.WORKFLOW}: must pin the verifier with one `ref:` equal to SOURCE.json's commit, "
+                      f"found {[OLD_PIN]}", self.problems(out))
+
+    def test_the_export_refuses_a_workflow_without_one_pinned_ref(self) -> None:
+        for workflow in (b"name: Verify native distribution\n", WORKFLOW + b"          ref: " + OLD_PIN.encode() + b"\n"):
+            current = {**current_copy(), verifier.WORKFLOW: workflow}
+            with self.assertRaisesRegex(ValueError, "exactly one `ref: <full sha>` line"):
+                export_native.build(self.payload, self.tag, COMMIT, current)
 
     def test_the_export_leaves_out_exactly_the_scripts(self) -> None:
         out = self.export()
