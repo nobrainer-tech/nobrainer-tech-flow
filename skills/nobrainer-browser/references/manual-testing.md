@@ -78,7 +78,7 @@ One problem per issue, so each can be fixed and closed on its own. Use the
 bug-report fields from `nobrainer-writing`'s brief artifacts:
 
 ```text
-Title: <what the visitor cannot do, on which page>
+Title: [Bug] <what the visitor cannot do> when <condition, on which page>
 
 Description: <one or two sentences: the problem and who it hurts>
 
@@ -96,7 +96,11 @@ Current behavior: <what happens>
 
 Expected behavior: <what should happen, from the site's own docs or labels>
 
-Evidence: <screenshot or short recording; a trace only after redaction>
+Evidence: <screenshot or MP4 recording; a trace only after redaction>
+HAR, only when the page-load/request chain matters: <attach file or N/A>
+
+Definition of Done (DoD): <the visitor completes the step on the affected
+widths, shown by a re-run of these steps or a regression test>
 ```
 
 Leave out a guessed root cause and a speculative workaround. Evidence is
