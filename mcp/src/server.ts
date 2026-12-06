@@ -1,12 +1,13 @@
-// McpServer factory: six tools, one prompt, one resource template and the instructions (spec 9).
+// McpServer factory: six tools, one prompt, one resource template, the Flow skills and the instructions (spec 9).
 import * as z from "zod";
-import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
+import { McpServer, ProtocolError, ProtocolErrorCode, ResourceTemplate } from "@modelcontextprotocol/server";
 import { ToolError, internalError } from "./errors.ts";
 import { serialise, toAscii } from "./budget.ts";
 import { scanInput } from "./evidence/secrets.ts";
 import { FLOW_VERSION, cardIds, getCard } from "./content/cards.ts";
 import { ANNOTATIONS, jsonSchemaOf, parseArgs, type ToolContext, type ToolDef } from "./tools/common.ts";
 import { TOOLS } from "./tools/index.ts";
+import { SKILLS_EXTENSION, getSkill, listSkills, readSkillFile, skillResources } from "./skills.ts";
 
 export const SERVER_NAME = "nobrainer-tech-flow";
 export const SERVER_VERSION = `1.0.0+flow.${FLOW_VERSION}`;
@@ -73,7 +74,7 @@ export async function runTool(def: ToolDef, raw: unknown, ctx: ToolContext, reco
 export function buildServer(ctx: ToolContext, record?: CallRecord): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION, title: "NoBrainer Tech Flow" },
-    { instructions: INSTRUCTIONS, capabilities: { tools: {}, prompts: {}, resources: {} } },
+    { instructions: INSTRUCTIONS, capabilities: { tools: {}, prompts: {}, resources: {}, extensions: { [SKILLS_EXTENSION]: {} } } },
   );
   for (const def of TOOLS) {
     server.registerTool(
@@ -109,5 +110,21 @@ export function buildServer(ctx: ToolContext, record?: CallRecord): McpServer {
       return { contents: [{ uri: uri.href, mimeType: "application/json", text: toAscii({ ...card, flow_version: FLOW_VERSION }) }] };
     },
   );
+  registerSkills(server);
   return server;
+}
+
+/** The Skills extension: skills/list, skills/get, and each skill file as a resource. */
+function registerSkills(server: McpServer): void {
+  const params = z.object({ cursor: z.string().optional(), uri: z.string().optional() }).passthrough();
+  server.server.setRequestHandler("skills/list", { params }, () => listSkills());
+  server.server.setRequestHandler("skills/get", { params }, (p) => {
+    const found = getSkill(p.uri);
+    // rpcguard answers unknown URIs with -32602 before the SDK sees them.
+    if (!found) throw new ProtocolError(ProtocolErrorCode.InvalidParams, "Unknown skill");
+    return found;
+  });
+  for (const r of skillResources()) {
+    server.registerResource(r.name, r.uri, { mimeType: r.mimeType, size: r.size }, (uri) => ({ contents: [readSkillFile(uri.href)!] }));
+  }
 }
