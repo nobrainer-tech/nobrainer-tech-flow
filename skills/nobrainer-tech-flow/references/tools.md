@@ -58,7 +58,8 @@ unattended merge waits for `PASS`.
 - **Merge gate:** only in a project with a v2 config; lets `gh pr merge` run when
   `flow_merge.py` finds the DoD met on the PR's head and the command pins that head
   (`--match-head-commit <sha>`), or when the user's recorded
-  `auto_merge` allow covers the PR's own base and repository (`gh pr view`). With
+  `auto_merge` allow covers the PR's own base and repository (`gh pr view`) and the
+  command pins the PR's current head the same way. With
   auto-merge switched off it needs that recorded allow ([merging](config.md#merging)).
 - **Consent gate:** in the same projects; denies `gh issue create`, a push to the base
   branch, and deleting a remote branch, a repository or an unmerged local branch until

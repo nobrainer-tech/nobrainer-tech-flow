@@ -115,7 +115,7 @@ class MergeBaseTests(GateCase):  # finding 4
             self.assertIn("--base-branch release", flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo)))
         with mock.patch.object(flow_targets, "run", side_effect=lambda cwd, *a, **k: main if a[:3] == (
                 "gh", "pr", "view") else flow_gates._run(cwd, *a)):
-            self.assertIsNone(flow_gates.consent_gate("gh pr merge 6 --squash", str(self.repo)))
+            self.assertIsNone(flow_gates.consent_gate("gh pr merge 6 --squash --match-head-commit abc", str(self.repo)))
 
     def test_a_repository_named_before_the_subcommand_is_the_one_checked(self) -> None:
         self.v2("pr.auto_merge=false")  # consent decides only when auto-merge is off
@@ -132,7 +132,8 @@ class MergeBaseTests(GateCase):  # finding 4
             for command in ("gh -R other/repo pr merge 5 --squash", "gh --repo=other/repo pr merge 5",
                             "GH_REPO=other/repo gh pr merge 5 --squash"):
                 self.assertIn("other/repo", flow_gates.consent_gate(command, str(self.repo)) or "", command)
-            self.assertIsNone(flow_gates.consent_gate("gh -R owner/repo pr merge 5 --squash", str(self.repo)))
+            self.assertIsNone(flow_gates.consent_gate("gh -R owner/repo pr merge 5 --squash --match-head-commit abc",
+                                                      str(self.repo)))
 
 
     def test_github_target_follows_environment_and_checkout_selection(self) -> None:

@@ -331,7 +331,8 @@ class GateTests(RepoCase):
             self.assertIn("could not be read", flow_gates.consent_gate("gh pr merge 5", str(self.repo)))
         with mock.patch.object(flow_gates.flow_targets, "pr_view",
                                return_value={"baseRefName": "main", "target": "owner/repo"}):
-            self.assertIsNone(flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo)))
+            self.assertIn("--match-head-commit", flow_gates.consent_gate("gh pr merge 5 --squash", str(self.repo)))
+            self.assertIsNone(flow_gates.consent_gate("gh pr merge 5 --squash --match-head-commit abc", str(self.repo)))
 
     def test_push_consent_follows_the_push_destination(self) -> None:
         self.configure_v2()

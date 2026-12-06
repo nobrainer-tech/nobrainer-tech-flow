@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A merge under the user's consent is pinned too.** When the user's recorded
+  `auto_merge` allow covers a merge (that path skips the DoD check), the hook gate now
+  also requires `--match-head-commit <head>` with the PR head the agent read, so a push
+  that lands after that read makes the merge fail instead of landing unseen. The allow
+  itself stays a standing word for the repository and base branch, not for one commit.
+  When the head cannot be read, any pin is accepted: GitHub enforces it.
 - **Convenience hooks and safety hooks.** The Claude Code hooks adapter now says how to
   tell them apart: a convenience hook may fail open, a safety hook sets
   `"onFailure": "block"` and is tested for its own failures (missing script, timeout,
