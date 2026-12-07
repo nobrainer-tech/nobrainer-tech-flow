@@ -17,7 +17,7 @@ without reading every issue.
 - Four standard labels on every issue: `source:`, `type:`, `prio:P0`-`P3` and `area:<slug>`.
   `flow_labels.py sync` creates them in the origin repository; `audit` lists open issues that
   lack exactly one valid label per dimension.
-- `flow_queue.py next` bundles the lead issue with up to four ready issues of its area by
+- `flow_queue.py next` bundles the lead issue with up to five more ready issues of its area by
   default (`--bundle`), never across areas, and leaves out issues another open PR already closes.
   If the open-PR list cannot be read, it does not bundle.
 - The unattended runner keeps every bundled item honest: members carry their lead, a failed
