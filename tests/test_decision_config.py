@@ -76,6 +76,20 @@ class DecisionConfigTests(unittest.TestCase):
             self.assertEqual(result["config"], config.DEFAULT)
             self.assertNotIn("synthetic-secret", str(result))
 
+    def test_a_saved_profile_survives_a_file_older_than_the_autopilot_section(self):
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "flow.json"
+            config.configure(path, "jev", "shadow", "jev-latest", 10, 2)
+            document = json.loads(path.read_text())
+            del document["autopilot"]
+            path.write_text(json.dumps(document))
+            before = path.read_bytes()
+            result = config.read(path)
+            self.assertEqual("CONFIGURED", result["status"])
+            self.assertEqual(("jev", "shadow"), (result["config"]["provider"], result["config"]["mode"]))
+            self.assertEqual(before, path.read_bytes())
+
 
 if __name__ == "__main__":
     unittest.main()

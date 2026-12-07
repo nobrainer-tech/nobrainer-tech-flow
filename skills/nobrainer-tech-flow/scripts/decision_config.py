@@ -68,7 +68,10 @@ def read(path):
             flow = _flow_config()
             if flow is None:
                 raise ValueError("schema version 2 needs flow_config.py")
-            flow.validate(document)
+            # load() validates and fills sections that older v2 files predate.
+            status, document = flow.load(path)
+            if status != "V2":
+                raise ValueError("invalid schema version 2 configuration")
             if document["decisions"] is None:
                 # Configured project, but the decisions question was never answered.
                 return {"status": "DEFAULT_CORE", "configured": False, "config": dict(DEFAULT)}

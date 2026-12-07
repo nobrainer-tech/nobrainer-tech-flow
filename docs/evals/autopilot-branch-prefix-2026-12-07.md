@@ -21,6 +21,8 @@ What changed:
   the base branch: the item becomes `ERROR`, its claim is released and nothing is pushed.
 - `references/issue-autopilot.md`, `references/tools.md` and `references/config.md`
   describe the setting.
+- `decision_config.read()` reads through `flow_config.load()`, so the backfill also
+  reaches the optional-decisions profile.
 
 ## Scenarios
 
@@ -37,14 +39,19 @@ What changed:
    saves and reads back (`tests/test_flow_config.py`).
 5. Invalid prefixes: empty, with `..`, with a space, with `//`. Expected: each refused
    with a reason.
-6. Holdout, non-trigger: a project that never sets the prefix sees no new question at
+6. The optional-decisions reader on a saved `jev`/`shadow` profile whose file predates
+   the `autopilot` section (Copilot review of `0c6819a`). Expected: `CONFIGURED` with the
+   saved profile, the file unchanged. `decision_config.read()` now goes through
+   `flow_config.load()` like every other reader; before, it validated the raw file and fell
+   back to `core`/`off` (`tests/test_decision_config.py`, fails on `0c6819a`).
+7. Holdout, non-trigger: a project that never sets the prefix sees no new question at
    setup and no change in `flow_config.py show` beyond the default section.
 
 ## Evidence status
 
 ```text
-TESTS: scenarios 1-5 in tests/test_flow_autopilot.py, tests/test_flow_config.py and
-       tests/test_autopilot_review_fixes.py
+TESTS: scenarios 1-6 in tests/test_flow_autopilot.py, tests/test_flow_config.py,
+       tests/test_autopilot_review_fixes.py and tests/test_decision_config.py
 REAL_REPOSITORY: not run against the private repository with the release lane; the
        remote branch name and pull request head are checked against a local bare remote
 MODEL_RUN: NONE (the change is in the deterministic runner, not in skill wording)
