@@ -5,7 +5,6 @@ import { fileURLToPath } from "url";
 const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
 const skillsDirectory = path.resolve(currentDirectory, "../../skills");
 const bootstrapPath = path.resolve(currentDirectory, "../../adapters/bootstrap.md");
-const bootstrapMarker = "NOBRAINER_BOOTSTRAP_V1";
 let bootstrapCache;
 
 const getBootstrap = () => {
@@ -15,13 +14,20 @@ const getBootstrap = () => {
   return bootstrapCache;
 };
 
-const hasBootstrap = (parts) =>
-  parts.some(
+const syntheticPartId = (message) => `${message.info?.id ?? "message"}-nobrainer-bootstrap`;
+
+// Only the block this plugin added counts: a text part that starts with the whole
+// bootstrap, or the synthetic part it created. A user message that merely mentions or
+// quotes the marker must still receive the bootstrap.
+const hasBootstrap = (message) => {
+  const bootstrap = getBootstrap().trimEnd();
+  return message.parts.some(
     (part) =>
       part?.type === "text" &&
-      typeof part.text === "string" &&
-      part.text.includes(bootstrapMarker),
+      ((part.synthetic === true && part.id === syntheticPartId(message)) ||
+        (typeof part.text === "string" && part.text.startsWith(bootstrap))),
   );
+};
 
 export const NoBrainerTechSkillsPlugin = async () => ({
   config: async (config) => {
@@ -35,7 +41,7 @@ export const NoBrainerTechSkillsPlugin = async () => ({
     try {
       if (!Array.isArray(output.messages)) return;
       const firstUser = output.messages.find((message) => message.info?.role === "user");
-      if (!firstUser || !Array.isArray(firstUser.parts) || hasBootstrap(firstUser.parts)) {
+      if (!firstUser || !Array.isArray(firstUser.parts) || hasBootstrap(firstUser)) {
         return;
       }
       const bootstrap = getBootstrap().trimEnd();
@@ -49,7 +55,7 @@ export const NoBrainerTechSkillsPlugin = async () => ({
       // After compaction (or with an attachment-only first message) the first user
       // message has no text part to prefix, so add one for this request only.
       firstUser.parts.unshift({
-        id: `${firstUser.info?.id ?? "message"}-nobrainer-bootstrap`,
+        id: syntheticPartId(firstUser),
         sessionID: firstUser.info?.sessionID,
         messageID: firstUser.info?.id,
         type: "text",

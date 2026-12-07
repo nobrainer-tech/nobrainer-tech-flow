@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const BOOTSTRAP_MARKER = "NOBRAINER_BOOTSTRAP_V1";
 const extensionDirectory = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(extensionDirectory, "../..");
 const skillsDirectory = resolve(packageRoot, "skills");
@@ -16,8 +15,8 @@ export default function NoBrainerTechSkillsPiExtension(pi) {
   pi.on("context", async (event) => {
     // Context changes are ephemeral: the host rebuilds the message list for every
     // request, so the bootstrap is added to each request that does not carry it yet.
-    // The marker check keeps one request from receiving it twice, including right
-    // after a compaction.
+    // Recognising the added block itself keeps one request from receiving it twice,
+    // including right after a compaction.
     try {
       if (event.messages.some(messageContainsBootstrap)) return;
       const message = {
@@ -48,12 +47,17 @@ function getBootstrap() {
   return cachedBootstrap;
 }
 
+// Only a user message that starts with the whole bootstrap counts. A question or a
+// quote that merely mentions the marker, or a compaction summary, must not suppress it.
 function messageContainsBootstrap(message) {
-  const content = message?.content;
-  if (typeof content === "string") return content.includes(BOOTSTRAP_MARKER);
+  if (message?.role !== "user") return false;
+  const bootstrap = getBootstrap().trimEnd();
+  const content = message.content;
+  if (typeof content === "string") return content.startsWith(bootstrap);
   if (!Array.isArray(content)) return false;
   return content.some(
-    (part) => part?.type === "text" && part.text?.includes(BOOTSTRAP_MARKER),
+    (part) =>
+      part?.type === "text" && typeof part.text === "string" && part.text.startsWith(bootstrap),
   );
 }
 
