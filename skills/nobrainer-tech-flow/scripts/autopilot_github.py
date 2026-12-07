@@ -145,6 +145,21 @@ def merge(repo: Path, branch: str, head: str) -> bool:
     return gh(repo, "pr", "merge", branch, "--squash", "--match-head-commit", head).returncode == 0
 
 
+def unmark(repo: Path, tasks: Path, picked: dict, labels_ok: bool) -> bool:
+    """Undo the review marker the runner set (label or task STATUS), so the queue offers it again;
+    False when GitHub refused, so the caller can tell a person."""
+    if picked["source"] == "issues":
+        if labels_ok:
+            return gh(repo, "issue", "edit", picked["next"], "--remove-label", "needs-review",
+                      "--remove-label", "ready-to-merge").returncode == 0
+        return True
+    task = tasks / f"{picked['next']}.md"
+    if task.exists():
+        text = task.read_text(encoding="utf-8")
+        flow_config.write_atomic(task, re.sub(r"(?m)^STATUS: IN_REVIEW$", "STATUS: OPEN", text, count=1))
+    return True
+
+
 def mark(repo: Path, tasks: Path, picked: dict, state: str, labels_ok: bool) -> None:
     """An issue gets the state's label (only when LABELS_OK); a task file gets its STATUS."""
     if picked["source"] == "issues":

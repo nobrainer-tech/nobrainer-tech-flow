@@ -39,6 +39,8 @@ FAKE_AGENT = textwrap.dedent('''\
         subprocess.run(git + ["add", "feature.txt"], check=True)
         subprocess.run(git + ["commit", "-q", "-m", "feature"], check=True)
         print("Committed.")
+    for dropped in filter(None, os.environ.get("FAKE_UNBUNDLE", "").split(",")):
+        print("UNBUNDLE: " + dropped)
 ''')
 
 FAKE_GH = textwrap.dedent('''\
@@ -75,17 +77,30 @@ FAKE_GH = textwrap.dedent('''\
             found = subprocess.run(["git", "--git-dir", os.environ["FAKE_ORIGIN"], "rev-parse", "refs/heads/" + args[2]],
                                    capture_output=True, text=True)
             head = found.stdout.strip() or None
-        closes = [{"number": int(n)} for n in os.environ.get("FAKE_CLOSES", "").split(",") if n]
+        body = ""
+        if "FAKE_CLOSES" in os.environ:
+            numbers = [n for n in os.environ["FAKE_CLOSES"].split(",") if n]
+        else:  # what the created PR's body closes, as GitHub reads it
+            import re
+            made = [json.loads(line).get("gh", []) for line in open(os.environ["FAKE_LOG"])]
+            made = [c for c in made if c[:2] == ["pr", "create"]]
+            body = made[-1][made[-1].index("--body") + 1] if made else ""
+            numbers = re.findall(r"Fixes #(\\d+)", body)
+        closes = [{"number": int(n)} for n in numbers]
         print(json.dumps({"state": "MERGED" if merged else "OPEN", "baseRefName": os.environ.get("FAKE_PR_BASE", "main"),
                           "url": "https://github.com/example/demo/pull/42", "isCrossRepository": False,
-                          "headRefOid": head, "number": 42, "isDraft": False, "body": "",
+                          "headRefOid": head, "number": 42, "isDraft": False, "body": body,
                           "closingIssuesReferences": closes,
                           "mergeStateStatus": os.environ.get("FAKE_MERGE_STATE", "CLEAN"),
                           "reviewDecision": "", "reviewRequests": []}))
+    elif args[:2] == ["pr", "list"]:
+        print(os.environ.get("FAKE_OPEN_PRS", "[]"))
     elif args[:2] == ["pr", "merge"]:
         if not os.environ.get("FAKE_MERGE_QUEUE"):  # a merge queue takes it later
             open(os.environ["FAKE_LOG"] + ".merged", "w").close()
     elif args[:2] == ["issue", "edit"]:
+        if "--remove-label" in args and args[2] in os.environ.get("FAKE_REMOVE_FAIL", "").split(","):
+            sys.exit("fake gh: label not removed")
         checkpoint = os.environ.get("FAKE_CLAIM_CHECKPOINT")
         if checkpoint and "--add-label" in args and args[args.index("--add-label") + 1] == "in-progress":
             with open(checkpoint) as state:

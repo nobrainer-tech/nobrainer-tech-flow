@@ -65,7 +65,10 @@ class AreaTests(unittest.TestCase):
         _, result, _ = self.next(items, "--no-claim", "--bundle", "1")
         self.assertEqual(("1", ["2"]), (result["next"], result["bundle"]))
         _, result, _ = self.next(items, "--no-claim")
-        self.assertNotIn("bundle", result)  # bundling is asked for, never assumed
+        self.assertEqual(["2", "6"], result["bundle"])  # one area at a time by default
+        self.assertEqual({"2": "Item 2", "6": "Item 6"}, result["bundle_titles"])
+        _, result, _ = self.next(items, "--no-claim", "--bundle", "0")
+        self.assertNotIn("bundle", result)
 
     def test_items_without_an_area_are_named_and_never_bundled(self) -> None:
         items = [issue(1, ["P1"], "2026-12-01"), issue(2, [], "2026-12-02")]
