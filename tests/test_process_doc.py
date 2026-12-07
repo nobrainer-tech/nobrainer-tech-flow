@@ -167,5 +167,78 @@ class ProcessDocTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "PASS", result["items"])
 
 
+    def dod_of(self, name: str, layout: dict[str, str]) -> tuple[str, str]:
+        text = run(self.repo(name, layout)).stdout
+        return text.split("## Definition of done", 1)[1].split("\n## ", 1)[0], text
+
+    def test_triggers_come_from_the_top_level_on_declaration(self) -> None:
+        inputs = "".join(f"      input{n}:\n        type: string\n" for n in range(25))
+        dod, _ = self.dod_of("triggers", {
+            ".github/workflows/push.yml": "# not a pull_request workflow\non:\n  push:\njobs:\n  a:\n"
+                                          "    steps:\n      - run: make release-check\n",
+            ".github/workflows/pr.yml": f"on:\n  workflow_dispatch:\n    inputs:\n{inputs}  pull_request:\n"
+                                        "jobs:\n  a:\n    steps:\n      - run: ruff check .\n",
+        })
+        self.assertIn("`$ ruff check .`", dod)
+        self.assertNotIn("release-check", dod)
+
+    def test_directories_chains_and_blocks_keep_what_ci_runs(self) -> None:
+        dod, text = self.dod_of("shapes", {".github/workflows/ci.yml": """on: pull_request
+defaults:
+  run:
+    working-directory: web
+jobs:
+  a:
+    steps:
+      - name: Root default
+        run: npm test
+      - name: Quoted
+        working-directory: 'web app'
+        run: npm run lint
+      - name: Chain
+        run: cd api && CI=1 npm test
+      - name: Folded
+        run: >
+          python3 -m unittest discover
+          -s tests
+      - name: Stateful
+        run: |
+          cd pkg
+          npm test
+      - name: Script
+        run: |
+          if [ -f x ]; then
+            npm test
+          fi
+"""})
+        self.assertIn("`$ cd web && npm test`", dod)
+        self.assertIn("`$ cd 'web app' && npm run lint`", dod)
+        self.assertIn("`$ cd web && cd api && CI=1 npm test`", dod)
+        self.assertIn("`$ cd web && python3 -m unittest discover -s tests`", dod)
+        self.assertIn("`$ cd web && cd pkg && npm test`", dod)
+        self.assertNotIn("-s tests` (found: `.github/workflows/ci.yml:19`)", dod)
+        self.assertNotIn("if [", dod)
+        self.assertIn("Runs only in CI: `if [ -f x ]; then ... (3-line script)`", text)
+
+    def test_agent_instructions_supply_the_dod_when_there_is_no_ci(self) -> None:
+        dod, _ = self.dod_of("instructions", {
+            "AGENTS.md": "# Rules\n\nRun `python3 -m unittest discover -s tests` before you finish.\n",
+        })
+        self.assertIn("`$ python3 -m unittest discover -s tests` (inferred: `AGENTS.md:3`)", dod)
+
+    def test_ci_without_tests_still_reports_a_documented_test_rule(self) -> None:
+        _, text = self.dod_of("lint-only", {
+            ".github/workflows/ci.yml": "on: pull_request\njobs:\n  a:\n    steps:\n      - run: ruff check .\n",
+            "CONTRIBUTING.md": "Run `pytest` before a pull request.\n",
+        })
+        self.assertIn("`CONTRIBUTING.md:1` names `pytest`, but CI on pull requests runs no test command "
+                      "(`.github/workflows/ci.yml:5`)", text)
+
+    def test_a_branch_name_alone_is_not_a_pull_request_rule(self) -> None:
+        _, text = self.dod_of("branch", {"README.md": "# App\n"})
+        self.assertNotIn("through pull requests", text)
+        self.assertIn("How does a change reach the main branch", text)
+
+
 if __name__ == "__main__":
     unittest.main()

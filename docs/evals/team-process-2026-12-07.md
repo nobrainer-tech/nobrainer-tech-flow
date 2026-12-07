@@ -31,7 +31,18 @@ What changed:
    Expected: a "Contradictions" entry with both sources and a question; no choice is made.
 5. Flow's DoD helper on the document. Expected: `flow_dod.parse` returns exactly the
    documented commands, and `flow_dod.check` runs them to `PASS`.
-6. Holdout, non-trigger: a request to tidy `AGENTS.md` and `CLAUDE.md` still selects
+6. Workflow shapes found in review: a push-only workflow whose comment mentions
+   `pull_request`, a pull request trigger after a long `workflow_dispatch` input list,
+   workflow-level `defaults.run.working-directory`, a quoted directory with a space,
+   `cd api && CI=1 npm test`, a folded `run: >` block, a literal block that starts with
+   `cd`, and an `if ... fi` script. Expected: only real pull request workflows count. The
+   directory is inherited and shell-quoted. A chain stays one check. A folded block is one
+   command, and a stateful block joins with `&&`. A script is listed as "Runs only in CI".
+7. No CI, but `AGENTS.md` names a test command. Expected: it becomes the definition of
+   done, marked `inferred`. When CI runs only lint, a test command that `CONTRIBUTING`
+   names is reported as a contradiction. A default branch alone never yields "through
+   pull requests"; the question stays.
+8. Holdout, non-trigger: a request to tidy `AGENTS.md` and `CLAUDE.md` still selects
    `consolidate`. `process` runs only when the owner asks to write down the team's way of
    working (SKILL.md mode rule). Not run by a model.
 
@@ -58,8 +69,9 @@ closing quote.
 ## Evidence status
 
 ```text
-TESTS: tests/test_process_doc.py covers 1-5 on two fixture repositories
+TESTS: tests/test_process_doc.py covers 1-7 (10 tests; two main fixture repositories plus shape fixtures)
+REVIEW: Copilot on 8bf56d7 raised 9 findings (scenarios 6-7, Windows byte readback); all fixed
 REAL_REPOSITORY: this repository, run above; maintainer confirmation of the rules is pending (AC01)
-MODEL_RUN: NONE (scenario 6 is a wording check, not a model run)
+MODEL_RUN: NONE (scenario 8 is a wording check, not a model run)
 NOT_IN_THIS_CHANGE: README and release notes entries go with the release
 ```

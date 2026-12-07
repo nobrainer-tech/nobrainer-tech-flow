@@ -14,19 +14,13 @@ import os
 import re
 import statistics
 import subprocess
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from process_ci import kind, workflow_commands  # noqa: E402
+
 MAX_BYTES = 1024 * 1024
-CHECK = re.compile(
-    r"(?<![A-Za-z0-9])(test|tests|pytest|unittest|jest|vitest|mocha|playwright|cypress|lint|eslint|ruff|"
-    r"flake8|pylint|mypy|pyright|tsc|typecheck|check|validate|verify|gitleaks|py_compile|"
-    r"cmp|exit-code|go vet|clippy|build)(?![A-Za-z0-9])",
-    re.I,
-)
-CI_VAR = re.compile(r"\$\{?[A-Z_][A-Z0-9_]*")
-TEST = re.compile(r"\b(test|tests|pytest|unittest|jest|vitest|mocha|playwright|cypress)\b", re.I)
-SETUP = re.compile(r"^(pip3?|npm (ci|install)|pnpm install|yarn( install)?$|apt(-get)?|brew|curl|wget|"
-                   r"tar|echo|cd|export|mkdir|cp|mv|chmod|sudo|git (config|fetch|checkout))\b|^\w+=")
 CMD_HINT = re.compile(r"^(\$ )?(npm|npx|pnpm|yarn|make|python3?|pytest|tox|nox|go|cargo|bundle|"
                       r"rake|mvn|gradle|\./gradlew|dotnet|bash|sh|uv|poetry|bun|deno|php|composer)\b")
 CONTRIBUTING = ("CONTRIBUTING.md", ".github/CONTRIBUTING.md", "docs/CONTRIBUTING.md")
@@ -65,100 +59,6 @@ def exists(root: Path, rel: str) -> bool:
 
 def first(root: Path, names: tuple[str, ...]) -> str | None:
     return next((name for name in names if exists(root, name)), None)
-
-
-def kind(command: str) -> str:
-    if SETUP.search(command):
-        return "setup"
-    if "${{" in command or CI_VAR.search(command):
-        return "ci-only"
-    return "check" if CHECK.search(command) else "other"
-
-
-def unquote(value: str) -> str:
-    """A YAML scalar quoted as a whole loses its quotes; inner quotes stay."""
-    if len(value) > 1 and value[0] == value[-1] and value[0] in "'\"":
-        return value[1:-1]
-    return value
-
-
-def _indent(line: str) -> int:
-    return len(line) - len(line.lstrip())
-
-
-def _commands(body: list[tuple[int, str]]) -> list[tuple[int, str]]:
-    """Join backslash continuations; each command keeps its first line number."""
-    out, pending, start = [], "", 0
-    for number, text in body:
-        start = start or number
-        if text.endswith("\\"):
-            pending += text[:-1].strip() + " "
-            continue
-        out.append((start, (pending + text).strip()))
-        pending, start = "", 0
-    return out
-
-
-def workflow_commands(root: Path) -> list[dict]:
-    """Every `run:` command of GitHub Actions workflows, with step name, directory and line."""
-    found = []
-    for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
-        rel = path.relative_to(root).as_posix()
-        lines = read(root, rel) or []
-        on_pr = any(re.search(r"\bpull_request(_target)?\b", line) for line in lines[:40])
-        step: dict = {}
-        job_dir, defaults = "", -1
-
-        def flush() -> None:
-            folder = step.get("dir") or job_dir
-            for number, command in _commands(step.get("body", [])):
-                found.append({"command": command, "step": step.get("name", ""), "source": f"{rel}:{number}",
-                              "directory": folder, "on_pull_request": on_pr,
-                              "kind": "ci-only" if "${{" in folder else kind(command)})
-
-        index = 0
-        while index < len(lines):
-            line, indent = lines[index], _indent(lines[index])
-            index += 1
-            if not line.strip() or line.lstrip().startswith("#"):
-                continue
-            if defaults >= 0 and indent <= defaults:
-                defaults = -1
-            if re.match(r"^  [\w-]+:\s*$", line):
-                flush()
-                step, job_dir = {}, ""
-                continue
-            if re.match(r"^\s*defaults:\s*$", line):
-                defaults = indent
-                continue
-            folder = re.match(r"^\s*working-directory:\s*(.+?)\s*$", line)
-            if folder:
-                if defaults >= 0:
-                    job_dir = folder.group(1).strip("'\"")
-                else:
-                    step["dir"] = folder.group(1).strip("'\"")
-                continue
-            if defaults >= 0:
-                continue
-            if re.match(r"^\s*-\s", line):
-                flush()
-                step = {}
-            name = re.match(r"^\s*-?\s*name:\s*(.+?)\s*$", line)
-            if name:
-                step["name"] = name.group(1).strip("'\"")
-            match = re.match(r"^\s*-?\s*run:\s*(.*?)\s*$", line)
-            if not match:
-                continue
-            value, body = match.group(1), step.setdefault("body", [])
-            if value in ("|", ">", "|-", ">-"):
-                while index < len(lines) and (not lines[index].strip() or _indent(lines[index]) > indent):
-                    if lines[index].strip():
-                        body.append((index + 1, lines[index].strip()))
-                    index += 1
-            elif value:
-                body.append((index, unquote(value)))
-        flush()
-    return found
 
 
 def package_scripts(root: Path) -> list[dict]:
@@ -225,7 +125,7 @@ def test_levels(root: Path) -> list[dict]:
 def local(root: Path) -> dict:
     contributing = first(root, CONTRIBUTING)
     return {
-        "workflows": workflow_commands(root),
+        "workflows": workflow_commands(root, read),
         "package_scripts": package_scripts(root),
         "make_targets": make_targets(root),
         "test_levels": test_levels(root),
@@ -267,11 +167,13 @@ def remote(root: Path, limit: int = 20) -> dict:
         out["protection"] = {"required_checks": checks,
                              "required_approvals": reviews.get("required_approving_review_count", 0),
                              "code_owner_reviews": bool(reviews.get("require_code_owner_reviews")),
+                             "pull_requests_required": bool(reviews),
                              "source": f"https://github.com/{name}/settings/branches"}
     else:
         out["protection_error"] = error
     fields = "number,url,additions,deletions,reviews,mergedAt"
-    pulls, error = _gh(root, "pr", "list", "--state", "merged", "--limit", str(limit), "--json", fields)
+    pulls, error = _gh(root, "pr", "list", "--state", "merged", "--base", branch, "--limit", str(limit),
+                       "--json", fields)
     if isinstance(pulls, list) and pulls:
         rounds = [len(p.get("reviews") or []) for p in pulls]
         sizes = [int(p.get("additions", 0)) + int(p.get("deletions", 0)) for p in pulls]

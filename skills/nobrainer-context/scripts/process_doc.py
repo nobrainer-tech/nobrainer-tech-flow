@@ -15,11 +15,13 @@ import argparse
 import hashlib
 import json
 import re
+import shlex
 import sys
 from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import process_ci  # noqa: E402
 import process_sources as sources  # noqa: E402
 
 FLAGS = re.compile(r"\s(-v|--verbose|-q|--quiet)(?=\s|$)")
@@ -41,8 +43,8 @@ def checks(facts: dict) -> list[dict]:
     """Commands a change must pass: CI checks on pull requests, else documented ones."""
     seen, out = set(), []
     ci = [c for c in facts["workflows"] if c["on_pull_request"] and c["kind"] == "check"]
-    documented = [c for c in facts["contributing_commands"] + facts["package_scripts"] + facts["make_targets"]
-                  if c["kind"] == "check"]
+    documented = [c for c in facts["contributing_commands"] + facts["instruction_commands"]
+                  + facts["package_scripts"] + facts["make_targets"] if c["kind"] == "check"]
     for item in ci or documented:
         key = (item.get("directory", ""), norm(item["command"]))
         if key not in seen:
@@ -53,17 +55,19 @@ def checks(facts: dict) -> list[dict]:
 
 def contradictions(facts: dict) -> list[str]:
     """Test commands a document names that CI on pull requests does not run."""
-    ci = {norm(c["command"]) for c in facts["workflows"] if c["on_pull_request"] and sources.TEST.search(c["command"])}
-    if not ci:
-        return []
+    pr_ci = [c for c in facts["workflows"] if c["on_pull_request"]]
+    if not pr_ci:
+        return []  # no CI on pull requests: the documented commands are the only source
+    tests = [c for c in pr_ci if process_ci.TEST.search(c["command"])]
+    ci = {norm(part) for c in tests for part in re.split(r"&&|;", c["command"]) if part.strip()}
     scripts = {norm(s["command"]): norm(s["runs"]) for s in facts["package_scripts"]}
     ci |= {scripts[c] for c in ci if c in scripts}
-    ci_sources = sorted({c["source"] for c in facts["workflows"] if norm(c["command"]) in ci})
+    where = ", ".join(f"`{c['source']}`" for c in (tests or pr_ci)[:3])
+    runs = f"runs other test commands ({where})" if tests else f"runs no test command ({where})"
     found = []
     for item in facts["contributing_commands"] + facts["instruction_commands"]:
-        if sources.TEST.search(item["command"]) and norm(item["command"]) not in ci:
-            found.append(f"`{item['source']}` names `{item['command']}`, but CI on pull requests runs "
-                         f"other test commands ({', '.join(f'`{s}`' for s in ci_sources[:3])}). "
+        if process_ci.TEST.search(item["command"]) and norm(item["command"]) not in ci:
+            found.append(f"`{item['source']}` names `{item['command']}`, but CI on pull requests {runs}. "
                          "Which one is the team's rule?")
     return found
 
@@ -78,7 +82,8 @@ def render(facts: dict, today: str) -> str:
     done = checks(facts)
     for item in done:
         label = item.get("step") or item["command"]
-        command = f"cd {item['directory']} && {item['command']}" if item.get("directory") else item["command"]
+        folder = item.get("directory")
+        command = f"cd {shlex.quote(folder)} && {item['command']}" if folder else item["command"]
         lines.append(f"- [ ] {label}: `$ {command}` ({item['mark']}: `{item['source']}`)")
     if facts["pr_template"]:
         lines.append(f"- [ ] The pull request template is filled in (found: `{facts['pr_template']}`)")
@@ -118,17 +123,22 @@ def render(facts: dict, today: str) -> str:
         questions.append("Who reviews a change, and how many approvals does it need?")
         lines.append("- Missing (see questions)")
     lines += ["", "## Branch and merge rule", ""]
-    if rem.get("default_branch"):
-        lines.append(f"- Changes reach `{rem['default_branch']}` through pull requests (inferred: "
-                     f"default branch of {rem['repository']} and its merged pull requests)")
+    branch = rem.get("default_branch")
+    if branch:
+        lines.append(f"- Default branch: `{branch}` (found: settings of {rem['repository']})")
+    if protection and protection["pull_requests_required"]:
+        lines.append(f"- Changes reach `{branch}` only through pull requests (found: {protection['source']})")
+    elif merged:
+        lines.append(f"- Changes reach `{branch}` through pull requests: {merged['count']} merged into it "
+                     f"recently (inferred: {' '.join(merged['links'])})")
+    else:
+        questions.append("How does a change reach the main branch: branch naming, pull request, merge method?")
+        lines.append("- How changes reach the main branch: missing (see questions)")
     if merged:
         lines.append(f"- Typical size: median {merged['median_changed_lines']:g} changed lines per merged "
                      f"pull request (inferred: last {merged['count']})")
     if facts["contributing"]:
         lines.append(f"- Contribution rules: `{facts['contributing']}` (found)")
-    if not (rem.get("default_branch") or facts["contributing"]):
-        questions.append("How does a change reach the main branch: branch naming, pull request, merge method?")
-        lines.append("- Missing (see questions)")
     lines += ["", "## Test levels", ""]
     for level in facts["test_levels"]:
         lines.append(f"- {level['level']}: `{level['source']}` (found)")
@@ -167,8 +177,8 @@ def write(root: Path, target: str, text: str, expect: str, replace: bool) -> int
               file=sys.stderr)
         return 2
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-    back = sha(path.read_text(encoding="utf-8"))
+    path.write_bytes(text.encode("utf-8"))  # exact bytes: no newline translation on Windows
+    back = hashlib.sha256(path.read_bytes()).hexdigest()
     print(f"WROTE: {target}\nREADBACK: {'MATCH' if back == expect else 'MISMATCH'} {back}")
     return 0 if back == expect else 1
 

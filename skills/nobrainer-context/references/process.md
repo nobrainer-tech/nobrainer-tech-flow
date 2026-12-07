@@ -80,8 +80,9 @@ The "Definition of done" section uses the item form that Flow's `flow_dod.py` ru
 ```
 
 A command with a working directory reads `cd <dir> && <command>`. Commands that need CI-only values (`${{ }}` or
-`$RUNNER_TEMP`-style variables) are listed under "Required checks" as "Runs only in CI",
-not as local DoD commands. When `docs/PROCESS.md` exists, Flow copies its definition of
+`$RUNNER_TEMP`-style variables) and multi-line scripts with `if`, loops or heredocs are
+listed under "Required checks" as "Runs only in CI", not as local DoD commands. A block
+that changes directory or environment before its check runs as one `&&` chain. When `docs/PROCESS.md` exists, Flow copies its definition of
 done items with their exact commands into the task's DoD, and
 `flow_dod.py check --file docs/PROCESS.md` runs them on the current commit.
 
