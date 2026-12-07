@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Four standard issue labels.** Every issue carries `source:<who>` (owner, agent, routine,
+  review, customer, partner), `type:<kind>` (fix, feature, core, docs), `prio:P0`-`P3` and
+  `area:<name>`. The new `flow_labels.py` proposes areas from the folder layout, creates the
+  labels in a repository (dry run until `--apply`, `issues` consent) and lists open issues
+  missing one; the queue names them (`ADD_SOURCE`, `ADD_TYPE`). Reference: `issue-labels.md`.
+- **One area at a time by default.** `flow_queue.py next` now also takes up to 5 ready items
+  of the picked item's area (`--bundle 0` turns it off), and the unattended runner works
+  them as one branch and one PR with a `Fixes #N` line each; every item's DoD must pass on
+  the head. The agent prints `UNBUNDLE: <id>` for an item that touches other files, and the
+  runner releases it for a later run.
+
 ## v2.15.3 - 2026-12-07
 
 A patch release for the Claude directory edition only. Flow itself works exactly as in

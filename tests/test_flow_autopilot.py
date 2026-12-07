@@ -39,6 +39,8 @@ FAKE_AGENT = textwrap.dedent('''\
         subprocess.run(git + ["add", "feature.txt"], check=True)
         subprocess.run(git + ["commit", "-q", "-m", "feature"], check=True)
         print("Committed.")
+    for dropped in filter(None, os.environ.get("FAKE_UNBUNDLE", "").split(",")):
+        print("UNBUNDLE: " + dropped)
 ''')
 
 FAKE_GH = textwrap.dedent('''\

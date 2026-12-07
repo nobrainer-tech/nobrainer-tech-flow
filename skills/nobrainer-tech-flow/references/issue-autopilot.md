@@ -17,7 +17,7 @@ python3 <flow-skill-dir>/scripts/flow_autopilot.py run --execute --tool claude-c
 python3 <flow-skill-dir>/scripts/flow_autopilot.py status
 ```
 
-Per item it picks and claims (`flow_queue.py`), creates `.claude/worktrees/autopilot-<id>`
+Per item, together with the ready items of its area (`--bundle`, default 5), it picks and claims (`flow_queue.py`), creates `.claude/worktrees/autopilot-<id>`
 on `<prefix><id>` from the just-fetched `origin/<base>`, runs the host CLI headless with
 the caps above and the project's launch window, pushes only `<prefix><id>`, checks the
 DoD on that head, and after 3 failed rounds marks the item blocked; later runs skip it until
@@ -70,14 +70,17 @@ lives in this text is a wish.
    claimed items skipped) and labels it, so other runners see the claim. The label is
    not a lock: run one autopilot per repository at a time. An item that already has a PR is resumed on that PR's branch, never started
    again. An item without a DoD gets one proposed first (see [routines](routines.md))
-   and waits until the DoD is in the issue body. Every item carries a priority and an
-   area (`area:<name>`); the queue names items missing either.
-   **Bundle one area.** To save context and review rounds, `--bundle N` also takes up
-   to N ready items of the same area that touch the same files or topic. They go into
-   one branch and one PR with one `Fixes #N` line per item, and each item's DoD is
-   checked on the PR head before the merge. Never bundle across areas, and drop an
-   item from the bundle when it turns out to touch other files. The unattended runner
-   (`flow_autopilot.py`) still takes one item per PR.
+   and waits until the DoD is in the issue body. Every item carries the four
+   [standard labels](issue-labels.md): source, type, priority and area; the queue names
+   items missing one.
+   **One area at a time.** To save context and review rounds, the queue also takes up
+   to five more ready items of the picked item's area (`--bundle N`; `--bundle 0` turns
+   it off). They go into one branch and one PR with one `Fixes #N` line per item, and
+   each item's DoD is checked on the PR head before the merge. Never bundle across
+   areas, and drop an item from the bundle when it turns out to touch other files. The
+   unattended runner (`flow_autopilot.py`) works the same way: the bundle shares the
+   lead item's worktree and branch, and the agent prints `UNBUNDLE: <id>` for an item it
+   leaves out, which the runner releases for a later run.
 2. **Branch.** Fetch, then create a worktree from fresh `origin/<base>` under
    `.claude/worktrees/<item>`. Push only to this branch; never to the base branch.
 3. **Work.** Implement through Build; run the self-check; record evidence with

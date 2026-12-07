@@ -14,12 +14,14 @@ needs the user's `issues` consent (without it the claim stays local and a note s
 `ready-to-merge` (files: `STATUS: IN_REVIEW`) are skipped. Exit 0 with one item, 4 when
 nothing is ready.
 
-Every item carries a priority and an area: a label `area:<name>` (or `area/<name>`; files:
-an `AREA:` line). An item without either is still picked and listed as `ADD_PRIORITY` or
-`ADD_AREA`. `next --bundle N` also returns up to N more ready items of the picked item's
-area (`bundle`), in queue order, and claims them with it: one PR may then close them all,
-one `Fixes #N` line each, every item's DoD checked on the PR head. Items of different
-areas, and items without an area, are never bundled.
+Every item carries the four standard labels (references/issue-labels.md): `source:<who>`,
+`type:<kind>`, a priority and `area:<name>` (or `area/<name>`; files: `SOURCE:`, `TYPE:`,
+`PRIORITY:` and `AREA:` lines). An item missing one is still picked and listed as
+`ADD_SOURCE`, `ADD_TYPE`, `ADD_PRIORITY` or `ADD_AREA`. One area at a time: `next` also
+returns up to `--bundle N` (default 5; 0 turns it off) more ready items of the picked
+item's area (`bundle`, with `bundle_titles`), in queue order, and claims them with it, so
+one PR closes them all, one `Fixes #N` line each, every item's DoD checked on the PR head.
+Items of different areas, and items without an area, are never bundled.
 """
 
 from __future__ import annotations
@@ -52,17 +54,23 @@ def label_consent(cwd: Path) -> tuple[bool, str]:
 SKIP = {"blocked", "needs-decision", "wontfix", "duplicate", "on-hold", "in-progress", "ready-to-merge", "needs-review"}
 PRIORITY_LABEL = re.compile(r"^(?:(?:prio(?:rity)?\s*[:/ -]?\s*)?p([0-3])|priority\s*[:/ -]?\s*(critical|high|medium|low))$", re.I)
 WORDS = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-FILE_FIELD = re.compile(r"^(PRIORITY|STATUS|CREATED|AREA):\s*(\S.*)$", re.M)
-AREA_LABEL = re.compile(r"^area\s*[:/]\s*(\S.*)$", re.I)
+FILE_FIELD = re.compile(r"^(PRIORITY|STATUS|CREATED|AREA|TYPE|SOURCE):\s*(\S.*)$", re.M)
+DIMENSION_LABEL = re.compile(r"^(area|type|source)\s*[:/]\s*(\S.*)$", re.I)
+BUNDLE_DEFAULT = 5
+
+
+def dimension(labels: list[str], name: str) -> str | None:
+    """The value of a `<name>:<value>` label (area, type or source), lowercased; None without one."""
+    for label in labels:
+        match = DIMENSION_LABEL.match(label.strip())
+        if match and match.group(1).lower() == name:
+            return match.group(2).strip().lower()
+    return None
 
 
 def area(labels: list[str]) -> str | None:
     """The item's area from an `area:<name>` label, lowercased; None without one."""
-    for label in labels:
-        match = AREA_LABEL.match(label.strip())
-        if match:
-            return match.group(1).strip().lower()
-    return None
+    return dimension(labels, "area")
 
 
 def priority(labels: list[str]) -> int:
@@ -99,8 +107,7 @@ def from_files(folder: Path) -> list[dict]:
         if status in ("complete", "done", "closed"):
             continue
         labels = [f"p{fields['PRIORITY'].lstrip('Pp')}"] if fields.get("PRIORITY") else []
-        if fields.get("AREA"):
-            labels.append(f"area:{fields['AREA']}")
+        labels += [f"{key.lower()}:{fields[key]}" for key in ("AREA", "TYPE", "SOURCE") if fields.get(key)]
         if status in SKIP or status in ("owner-decision-required", "in-review"):
             labels.append("blocked")
         title = next((line.lstrip("# ").strip() for line in text.splitlines() if line.startswith("#")), path.stem)
@@ -166,8 +173,8 @@ def main(argv: list[str] | None = None, *, before_claim: Callable[[dict, bool], 
     nxt.add_argument("--no-claim", action="store_true", help="preview only")
     nxt.add_argument("--claim-label", help="also label the picked issue (e.g. in-progress) so other "
                      "checkouts and cloud runs skip it; needs the issues consent")
-    nxt.add_argument("--bundle", type=int, default=0, metavar="N",
-                     help="also take up to N more ready items of the same area for one PR")
+    nxt.add_argument("--bundle", type=int, default=BUNDLE_DEFAULT, metavar="N",
+                     help="also take up to N more ready items of the same area for one PR (0: off)")
     release = sub.add_parser("release")
     release.add_argument("id")
     release.add_argument("--claim-label", help="also remove this label from the issue")
@@ -214,12 +221,15 @@ def main(argv: list[str] | None = None, *, before_claim: Callable[[dict, bool], 
             for item in (chosen, *bundle):
                 if priority(item["labels"]) == 9:
                     print(f"ADD_PRIORITY: {item['id']} {item['title']}", file=sys.stderr)
-                if area(item["labels"]) is None:
-                    print(f"ADD_AREA: {item['id']} {item['title']}", file=sys.stderr)
+                for name in ("area", "type", "source"):
+                    if dimension(item["labels"], name) is None:
+                        print(f"ADD_{name.upper()}: {item['id']} {item['title']}", file=sys.stderr)
             result = {"next": chosen["id"], "title": chosen["title"], "source": source,
-                      "priority": priority(chosen["labels"]), "area": area(chosen["labels"])}
+                      "priority": priority(chosen["labels"]), "area": area(chosen["labels"]),
+                      "type": dimension(chosen["labels"], "type")}
             if bundle:
                 result["bundle"] = [item["id"] for item in bundle]
+                result["bundle_titles"] = {item["id"]: item["title"] for item in bundle}
             if not args.no_claim:
                 allowed, reason = label_consent(args.cwd) if args.claim_label and source == "issues" else (False, "")
                 if before_claim:
