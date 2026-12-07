@@ -242,7 +242,7 @@ class Runner:
             labels_ok = picked["source"] == "issues" and self.allowed("issues")
             for member in members:
                 if not hub.unmark(self.repo, flow_config.state_dir(self.repo) / "tasks", {**picked, "next": member}, labels_ok):
-                    self.notify(member, "released, but its needs-review label stayed: remove it to queue it again")
+                    self.notify(member, "released, but its review labels stayed: remove needs-review and ready-to-merge to queue it again")
             entry["bundle"] = [item for item in entry.get("bundle", []) if item not in members]
         done = [item for item in bundle.members(picked) if item not in lost]
         entry["state"] = "NEEDS_REVIEW" if picked["next"] in lost else "MERGED"
