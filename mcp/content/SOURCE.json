@@ -1,7 +1,7 @@
 {
   "repo": "https://github.com/nobrainer-tech/nobrainer-tech-flow",
-  "tag": "v2.15.1",
-  "commit": "f5e6404b14d61d46cda6f2068e2106bb05dcfd97",
+  "tag": "v2.15.2",
+  "commit": "a0fa1190b15188585bf7b9b5aa4badd9c0f34973",
   "files": {
     "skills/nobrainer-auto-fine-tune/SKILL.md": "55987bc56d0c25e3e6bee55151dcaa3d2b52e2aa90d3999d3eb488119d266ac2",
     "skills/nobrainer-autoimprove/SKILL.md": "17b2a6422f746186864820dfde2d5b9a7070498c4fd8e64e8a6225a92c350127",
