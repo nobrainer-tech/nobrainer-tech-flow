@@ -105,6 +105,85 @@ def block_commands(lines: list[tuple[int, str]], folded: bool) -> list[tuple[int
     return out
 
 
+def _block(lines: list[str], index: int, column: int) -> tuple[list[tuple[int, str]], int]:
+    """The non-blank lines indented deeper than COLUMN, as (line number, text)."""
+    body = []
+    while index < len(lines) and (not lines[index].strip() or _indent(lines[index]) > column):
+        if lines[index].strip():
+            body.append((index + 1, lines[index].strip()))
+        index += 1
+    return body, index
+
+
+def _parse(lines: list[str]) -> tuple[dict, list[dict]]:
+    """Top-level settings and jobs. A key belongs to the scope its indentation names, so
+    YAML key order (an `env:` after `steps:`, an `- if:` that opens a step) does not matter."""
+    top: dict = {"env": {}}
+    jobs: list[dict] = []
+    job = step = None
+    in_jobs = in_steps = False
+    job_id_at = key_at = item_at = None
+    index = 0
+    while index < len(lines):
+        line, indent = lines[index], _indent(lines[index])
+        index += 1
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if indent == 0:
+            in_jobs, job, step, in_steps = line.startswith("jobs:"), None, None, False
+        elif in_jobs and indent == (job_id_at or indent) and re.match(r"^\s*[\w-]+:\s*$", line):
+            job_id_at, key_at, item_at, step, in_steps = indent, None, None, None, False
+            job = {"env": {}, "steps": []}
+            jobs.append(job)
+            continue
+        elif job is not None and key_at is None:
+            key_at = indent
+        item = re.match(r"^\s*-\s+(\S.*)$", line)
+        if item and in_steps and indent >= key_at and item_at in (None, indent):
+            item_at, step = indent, {"env": {}}
+            job["steps"].append(step)
+            line, indent = " " * (indent + 2) + item.group(1), indent + 2
+        if indent == 0:
+            owner = top
+        elif job is not None and indent == key_at and not item:
+            owner, step = job, None
+            in_steps = line.strip().startswith("steps:")
+        elif step is not None and indent == item_at + 2:
+            owner = step
+        else:
+            continue  # nested inside another key (with:, strategy:, services:, ...)
+        key = re.match(r"^\s*([\w.-]+)\s*:\s*(.*?)\s*$", line)
+        if not key:
+            continue
+        name, value = key.group(1), key.group(2)
+        if name in ("env", "defaults") and not value:
+            children, index = mapping(lines, index, indent)
+            if name == "env":
+                owner["env"] = children
+            else:  # defaults.run.working-directory and defaults.run.shell
+                owner.update({k: v for k, v in children.items() if k in ("working-directory", "shell")})
+        elif name == "runs-on" and owner is job:
+            children, index = _block(lines, index, indent)
+            owner["runs-on"] = value or " ".join(text for _, text in children)
+        elif name in ("if", "shell") or (name == "working-directory" and owner is not top) \
+                or (name == "name" and owner is step):
+            owner[name] = value if name in ("if", "shell") else (scalar(value) or value)
+        elif name == "run" and owner is step:
+            if value[:1] in ("|", ">"):
+                step["folded"] = value.startswith(">")
+                step["body"], index = _block(lines, index, indent)
+            elif value:
+                decoded = scalar(value)
+                step["undecoded"] = decoded is None
+                step["body"] = [(index, decoded if decoded is not None else value)]
+    return top, jobs
+
+
+def _platform_bound(runs_on: str) -> bool:
+    """A literal `runs-on` naming no Ubuntu runner (Windows, macOS, self-hosted labels)."""
+    return bool(runs_on) and "${{" not in runs_on and "ubuntu" not in runs_on.lower()
+
+
 def workflow_commands(root: Path, read) -> list[dict]:
     """Every `run:` command of GitHub Actions workflows, with the context it runs in."""
     found = []
@@ -112,70 +191,21 @@ def workflow_commands(root: Path, read) -> list[dict]:
         rel = path.relative_to(root).as_posix()
         lines = read(root, rel) or []
         on_pr = on_pull_request(lines)
-        top = {"dir": "", "env": {}}
-        job: dict = dict(top)
-        step: dict = {}
-        in_jobs = in_steps = False
-
-        def flush() -> None:
-            folder = step.get("dir") or job["dir"]
-            env = {**top["env"], **job["env"], **step.get("env", {})}
-            condition = step.get("if") or job.get("if")
-            for number, command, script in block_commands(step.get("body", []), step.get("folded", False)):
-                unknown = script or step.get("undecoded") or "${{" in folder or None in env.values() \
-                    or any("${{" in value for value in env.values() if value) or condition
-                found.append({"command": command, "step": step.get("name", ""), "source": f"{rel}:{number}",
-                              "directory": folder, "env": env, "condition": condition or "",
-                              "on_pull_request": on_pr, "kind": "ci-only" if unknown else kind(command)})
-
-        index = 0
-        while index < len(lines):
-            line, indent = lines[index], _indent(lines[index])
-            index += 1
-            if not line.strip() or line.lstrip().startswith("#"):
-                continue
-            if indent == 0:
-                in_jobs = line.startswith("jobs:")
-            if in_jobs and re.match(r"^  [\w-]+:\s*$", line):
-                flush()
-                step, in_steps = {}, False
-                job = {"dir": top["dir"], "env": {}}
-                continue
-            owner = top if indent == 0 else (step if in_steps else job)
-            if re.match(r"^\s*defaults:\s*$", line):
-                defaults, index = mapping(lines, index, indent)
-                if defaults.get("working-directory"):
-                    (top if indent == 0 else job)["dir"] = defaults["working-directory"]
-                continue
-            if re.match(r"^\s*env:\s*$", line):
-                owner["env"], index = mapping(lines, index, indent)
-                continue
-            if re.match(r"^\s*steps:\s*$", line):
-                in_steps = True
-                continue
-            if re.match(r"^\s*-\s", line) and in_steps:
-                flush()
-                step = {}
-            key = re.match(r"^\s*-?\s*(name|if|working-directory|run):\s*(.*?)\s*$", line)
-            if not key:
-                continue
-            name, value = key.group(1), key.group(2)
-            if name == "name":
-                step["name"] = scalar(value) or value
-            elif name == "if":
-                owner["if"] = value
-            elif name == "working-directory":
-                owner["dir"] = scalar(value) or value
-            elif value[:1] in ("|", ">"):
-                body, column = step.setdefault("body", []), line.index("run:")
-                step["folded"] = value.startswith(">")
-                while index < len(lines) and (not lines[index].strip() or _indent(lines[index]) > column):
-                    if lines[index].strip():
-                        body.append((index + 1, lines[index].strip()))
-                    index += 1
-            elif value:
-                decoded = scalar(value)
-                step["undecoded"] = decoded is None
-                step.setdefault("body", []).append((index, decoded if decoded is not None else value))
-        flush()
+        top, jobs = _parse(lines)
+        for job in jobs:
+            for step in job["steps"]:
+                folder = step.get("working-directory") or job.get("working-directory") \
+                    or top.get("working-directory") or ""
+                env = {**top["env"], **job["env"], **step["env"]}
+                condition = step.get("if") or job.get("if") or ""
+                # A named shell (bash -eo pipefail, pwsh, python) or a non-Ubuntu runner changes
+                # what a command means; flow_dod.py runs it with the local default shell.
+                foreign = step.get("shell") or job.get("shell") or top.get("shell") \
+                    or _platform_bound(job.get("runs-on", ""))
+                for number, command, script in block_commands(step.get("body", []), step.get("folded", False)):
+                    unknown = script or step.get("undecoded") or "${{" in folder or None in env.values() \
+                        or any("${{" in value for value in env.values() if value) or condition or foreign
+                    found.append({"command": command, "step": step.get("name", ""), "source": f"{rel}:{number}",
+                                  "directory": folder, "env": env, "condition": condition,
+                                  "on_pull_request": on_pr, "kind": "ci-only" if unknown else kind(command)})
     return found

@@ -50,22 +50,31 @@ What changed:
    done, marked `inferred`. When CI runs only lint, a test command that `CONTRIBUTING`
    names is reported as a contradiction. A default branch alone never yields "through
    pull requests"; the question stays.
-9. Holdout, non-trigger: a request to tidy `AGENTS.md` and `CLAUDE.md` still selects
+9. Key order and runner context (Copilot round on `10db869`). A job `env:` written after
+   `steps:` reaches every step. A step that opens with `- if:`, `- working-directory:` or
+   `- env:` keeps that setting. A named `shell:` and a literal non-Ubuntu `runs-on` make
+   the step "Runs only in CI"; a `${{ matrix.os }}` runner does not. A backtick in a step
+   name cannot become the command `flow_dod.parse` reads. A test that CI runs only under
+   `if:` is a contradiction, not agreement. The three tests fail on `10db869` and pass now.
+10. Holdout, non-trigger: a request to tidy `AGENTS.md` and `CLAUDE.md` still selects
    `consolidate`. `process` runs only when the owner asks to write down the team's way of
    working (SKILL.md mode rule). Not run by a model.
 
 ## Real repository run
 
 `process_doc.py --remote` on this repository (`nobrainer-tech/nobrainer-tech-flow`) at
-`f6e33ce`, read-only, on 2026-12-07:
+`f6e33ce`, read-only, on 2026-12-07. The definition of done and "runs only in CI" lines
+below are from the re-run with the reader fixed after the `10db869` review
+(`validate.yml` is unchanged on this branch):
 
-- definition of done: 14 items, 13 with a command from `.github/workflows/validate.yml`
+- definition of done: 11 items, 10 with a command from `.github/workflows/validate.yml`
   (validators, `cmp -s AGENTS.md CLAUDE.md`, the unittest suite, `py_compile`,
-  `git diff --exit-code`, the Windows smoke steps, the archive suite with
+  `git diff --exit-code`, the archive suite with
   `NOBRAINER_ARCHIVE_ACCEPTANCE=1`, `cd mcp && npm test`, `npm run build` and
   `git diff --exit-code`), each with its job's `export ...` prefix, and the pull
   request template;
-- runs only in CI: gitleaks, the eval coverage check, the mcpfs build and readback;
+- runs only in CI: gitleaks, the eval coverage check, the Windows smoke job
+  (`runs-on: windows-latest`), the plugin ZIP, the mcpfs build and readback;
 - review rule (inferred): 14 of the last 20 merged pull requests have no GitHub review;
   median 111.5 changed lines;
 - contradictions: none (`CONTRIBUTING.md`, `AGENTS.md` and CI name the same commands);
@@ -78,9 +87,9 @@ closing quote.
 ## Evidence status
 
 ```text
-TESTS: tests/test_process_doc.py and tests/test_process_ci.py cover 1-8 (14 tests)
-REVIEW: Copilot raised 9 findings on 8bf56d7 and 9 on 66c7bc6 (scenarios 6-8, Windows byte readback); all fixed
+TESTS: tests/test_process_doc.py and tests/test_process_ci.py cover 1-9 (17 tests)
+REVIEW: Copilot raised 9 findings on 8bf56d7, 9 on 66c7bc6 and 6 on 10db869 (scenarios 6-9, Windows byte readback); all fixed
 REAL_REPOSITORY: this repository, run above; maintainer confirmation of the rules is pending (AC01)
-MODEL_RUN: NONE (scenario 9 is a wording check, not a model run)
+MODEL_RUN: NONE (scenario 10 is a wording check, not a model run)
 NOT_IN_THIS_CHANGE: README and release notes entries go with the release
 ```

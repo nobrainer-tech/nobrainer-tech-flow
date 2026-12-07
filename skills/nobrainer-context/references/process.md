@@ -81,12 +81,21 @@ The "Definition of done" section uses the item form that Flow's `flow_dod.py` ru
 
 A command keeps the context CI gives it: literal workflow, job and step `env` values
 first (`export NAME=value && `), then its working directory (`cd <dir> && `). A block
-that changes directory or environment before its check runs as one `&&` chain.
+that changes directory or environment before its check runs as one `&&` chain. Settings
+belong to the scope their indentation names, so YAML key order does not matter. A
+backtick in a step name becomes `'`, so a label can never pose as the command.
+
+A document's test command that CI runs only under an `if:` condition is reported as a
+contradiction (it may not run on pull requests), never as agreement.
 
 These are listed under "Required checks" as "Runs only in CI", not as local DoD commands:
 
 - commands that need CI values (`${{ }}` or `$RUNNER_TEMP`-style variables);
 - steps or jobs with an `if:` condition;
+- steps under a named `shell:` (step, job or `defaults.run`), because `flow_dod.py` runs
+  the local default shell without options such as `pipefail`;
+- jobs whose literal `runs-on` names no Ubuntu runner (Windows, macOS or self-hosted
+  labels); a `${{ matrix.os }}` runner keeps its commands, since they run on each platform;
 - multi-line scripts with `if`, loops, heredocs or shell comments;
 - commands with backticks or YAML escapes.
 

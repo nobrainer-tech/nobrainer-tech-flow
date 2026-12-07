@@ -48,6 +48,33 @@ jobs:
 """
 
 
+ORDER_WORKFLOW = """on: pull_request
+jobs:
+  late-env:
+    steps:
+      - run: python3 -m unittest tests.test_one
+      - run: python3 -m unittest tests.test_two
+    env:
+      LATE: "1"
+  first-keys:
+    runs-on: ${{ matrix.os }}
+    steps:
+      - if: github.event_name == 'push'
+        run: python3 -m unittest tests.only_on_push
+      - working-directory: web
+        run: npm test
+      - env:
+          FIRST: "1"
+        run: python3 -m unittest tests.test_env_first
+      - run: python3 -m unittest tests.test_matrix
+      - shell: bash -eo pipefail {0}
+        run: python3 -m pytest tests/pipefail_check | tee /dev/null
+  windows:
+    runs-on: windows-latest
+    steps:
+    - run: python3 -m unittest tests.windows_check
+"""
+
 class ProcessCiTests(unittest.TestCase):
     def render(self, layout: dict[str, str]) -> str:
         with tempfile.TemporaryDirectory() as raw:
@@ -73,6 +100,39 @@ class ProcessCiTests(unittest.TestCase):
         for listed in ("npm run lint", "make release-check", "make deploy-check", "cd pkg # enter the package",
                        "--basetemp `mktemp -d`", 'python3 -m pytest -k \\"not slow\\"'):
             self.assertIn(listed, checks)
+
+    def test_yaml_key_order_and_runner_context_are_kept(self) -> None:
+        text = self.render({".github/workflows/ci.yml": ORDER_WORKFLOW})
+        dod = text.split("## Definition of done", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("`$ export LATE=1 && python3 -m unittest tests.test_one`", dod)
+        self.assertIn("`$ export LATE=1 && python3 -m unittest tests.test_two`", dod)
+        self.assertIn("`$ export FIRST=1 && python3 -m unittest tests.test_env_first`", dod)
+        self.assertIn("`$ cd web && npm test`", dod)
+        self.assertIn("`$ python3 -m unittest tests.test_matrix`", dod)
+        for absent in ("only_on_push", "pipefail_check", "windows_check"):
+            self.assertNotIn(absent, dod)
+        checks = text.split("## Required checks", 1)[1].split("\n## ", 1)[0]
+        for listed in ("only_on_push", "pipefail_check", "windows_check"):
+            self.assertIn(listed, checks)
+
+    def test_a_backtick_in_a_step_name_cannot_replace_the_command(self) -> None:
+        sys.path.insert(0, str(ROOT / "skills" / "nobrainer-tech-flow" / "scripts"))
+        import flow_dod  # noqa: E402
+        workflow = "on: pull_request\njobs:\n  a:\n    steps:\n      - name: Run `$ true` first\n" \
+                   "        run: python3 -m unittest tests.test_real\n"
+        items = flow_dod.parse(self.render({".github/workflows/ci.yml": workflow}))
+        self.assertIn("python3 -m unittest tests.test_real", [item["command"] for item in items])
+        self.assertNotIn("true", [item["command"] for item in items])
+
+    def test_a_conditional_ci_test_does_not_confirm_a_document_rule(self) -> None:
+        text = self.render({
+            ".github/workflows/ci.yml": "on: [push, pull_request]\njobs:\n  a:\n    steps:\n"
+                                        "      - run: ruff check .\n"
+                                        "      - if: github.event_name == 'push'\n        run: pytest\n",
+            "CONTRIBUTING.md": "Run `pytest` before you open a pull request.\n",
+        })
+        self.assertIn("`CONTRIBUTING.md:1` names `pytest`, but CI runs it only when "
+                      "`github.event_name == 'push'`", text)
 
     def test_a_document_command_must_match_ci_in_the_same_directory(self) -> None:
         text = self.render({

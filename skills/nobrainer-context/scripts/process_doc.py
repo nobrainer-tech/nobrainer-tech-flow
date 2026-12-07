@@ -54,20 +54,34 @@ def checks(facts: dict) -> list[dict]:
 
 
 def contradictions(facts: dict) -> list[str]:
-    """Test commands a document names that CI on pull requests does not run."""
+    """Test commands a document names that CI on pull requests does not always run."""
     pr_ci = [c for c in facts["workflows"] if c["on_pull_request"]]
     if not pr_ci:
         return []  # no CI on pull requests: the documented commands are the only source
     tests = [c for c in pr_ci if process_ci.TEST.search(c["command"])]
-    root = [c for c in tests if not c.get("directory")]  # a document's command runs at the root
-    ci = {norm(part) for c in root for part in re.split(r"&&|;", c["command"]) if part.strip()}
     scripts = {norm(s["command"]): norm(s["runs"]) for s in facts["package_scripts"]}  # root package.json
-    ci |= {scripts[c] for c in ci if c in scripts}
+
+    def commands(items: list[dict]) -> set[str]:
+        # A document's command runs at the root; a CI step in a subdirectory is another command.
+        out = {norm(part) for c in items if not c.get("directory")
+               for part in re.split(r"&&|;", c["command"]) if part.strip()}
+        return out | {scripts[c] for c in out if c in scripts}
+
+    always = commands([c for c in tests if not c["condition"]])
+    conditional = [c for c in tests if c["condition"]]
     where = ", ".join(f"`{c['source']}`" for c in (tests or pr_ci)[:3])
     runs = f"runs other test commands ({where})" if tests else f"runs no test command ({where})"
     found = []
     for item in facts["contributing_commands"] + facts["instruction_commands"]:
-        if process_ci.TEST.search(item["command"]) and norm(item["command"]) not in ci:
+        name = norm(item["command"])
+        if not process_ci.TEST.search(item["command"]) or name in always:
+            continue
+        guarded = [c for c in conditional if name in commands([c])]
+        if guarded:
+            found.append(f"`{item['source']}` names `{item['command']}`, but CI runs it only when "
+                         f"`{guarded[0]['condition']}` (`{guarded[0]['source']}`), which may skip pull "
+                         "requests. Is it required on every pull request?")
+        else:
             found.append(f"`{item['source']}` names `{item['command']}`, but CI on pull requests {runs}. "
                          "Which one is the team's rule?")
     return found
@@ -92,7 +106,8 @@ def render(facts: dict, today: str) -> str:
              "", "## Definition of done", ""]
     done = checks(facts)
     for item in done:
-        label = item.get("step") or item["command"]
+        # A backtick in a label would open a span flow_dod.py could take for the command.
+        label = (item.get("step") or item["command"]).replace("`", "'")
         command = local_command(item)
         lines.append(f"- [ ] {label}: `$ {command}` ({item['mark']}: `{item['source']}`)")
     if facts["pr_template"]:
