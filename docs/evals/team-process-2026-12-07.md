@@ -38,11 +38,19 @@ What changed:
    `cd`, and an `if ... fi` script. Expected: only real pull request workflows count. The
    directory is inherited and shell-quoted. A chain stays one check. A folded block is one
    command, and a stateful block joins with `&&`. A script is listed as "Runs only in CI".
-7. No CI, but `AGENTS.md` names a test command. Expected: it becomes the definition of
+7. CI context (`tests/test_process_ci.py`). Literal workflow, job and step `env` values
+   come first as an `export ... &&` prefix. Each of these is listed as "Runs only in CI",
+   never as a local check: an `env` holding `${{ }}`, a step or job `if:`, a block with a
+   shell comment, a double-quoted scalar with escapes, and a command with backticks. A
+   single-quoted scalar with doubled quotes decodes to the command Actions runs. A
+   `working-directory` after `- run: |` still applies. A root `npm test` in `CONTRIBUTING`
+   contradicts the same command run under `web`. A continued fenced command is read whole.
+   A bare `tests/` folder is "level not stated".
+8. No CI, but `AGENTS.md` names a test command. Expected: it becomes the definition of
    done, marked `inferred`. When CI runs only lint, a test command that `CONTRIBUTING`
    names is reported as a contradiction. A default branch alone never yields "through
    pull requests"; the question stays.
-8. Holdout, non-trigger: a request to tidy `AGENTS.md` and `CLAUDE.md` still selects
+9. Holdout, non-trigger: a request to tidy `AGENTS.md` and `CLAUDE.md` still selects
    `consolidate`. `process` runs only when the owner asks to write down the team's way of
    working (SKILL.md mode rule). Not run by a model.
 
@@ -51,11 +59,12 @@ What changed:
 `process_doc.py --remote` on this repository (`nobrainer-tech/nobrainer-tech-flow`) at
 `f6e33ce`, read-only, on 2026-12-07:
 
-- definition of done: 12 items, 11 with a command from `.github/workflows/validate.yml`
+- definition of done: 14 items, 13 with a command from `.github/workflows/validate.yml`
   (validators, `cmp -s AGENTS.md CLAUDE.md`, the unittest suite, `py_compile`,
-  `git diff --exit-code`, Windows smoke, the archive suite, `cd mcp && npm test`,
-  `cd mcp && npm run build`, `cd mcp && git diff --exit-code`) and the pull request
-  template;
+  `git diff --exit-code`, the Windows smoke steps, the archive suite with
+  `NOBRAINER_ARCHIVE_ACCEPTANCE=1`, `cd mcp && npm test`, `npm run build` and
+  `git diff --exit-code`), each with its job's `export ...` prefix, and the pull
+  request template;
 - runs only in CI: gitleaks, the eval coverage check, the mcpfs build and readback;
 - review rule (inferred): 14 of the last 20 merged pull requests have no GitHub review;
   median 111.5 changed lines;
@@ -69,9 +78,9 @@ closing quote.
 ## Evidence status
 
 ```text
-TESTS: tests/test_process_doc.py covers 1-7 (10 tests; two main fixture repositories plus shape fixtures)
-REVIEW: Copilot on 8bf56d7 raised 9 findings (scenarios 6-7, Windows byte readback); all fixed
+TESTS: tests/test_process_doc.py and tests/test_process_ci.py cover 1-8 (14 tests)
+REVIEW: Copilot raised 9 findings on 8bf56d7 and 9 on 66c7bc6 (scenarios 6-8, Windows byte readback); all fixed
 REAL_REPOSITORY: this repository, run above; maintainer confirmation of the rules is pending (AC01)
-MODEL_RUN: NONE (scenario 8 is a wording check, not a model run)
+MODEL_RUN: NONE (scenario 9 is a wording check, not a model run)
 NOT_IN_THIS_CHANGE: README and release notes entries go with the release
 ```

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Read the commands a repository's GitHub Actions workflows run. Never writes.
 
-Each command keeps its step name, working directory, `file:line` and a kind: `check`
-(a test, lint, type or build gate), `setup`, `ci-only` (needs CI values or shell state
-that a local run would not have) or `other`. Used by process_sources.py.
+Each command keeps its step name, working directory, environment, `file:line` and a kind:
+`check` (a test, lint, type or build gate), `setup`, `ci-only` (a CI value, an `if:`
+condition, a script or a quoting form that a local `$ command` cannot reproduce) or
+`other`. Used by process_sources.py.
 """
 
 from __future__ import annotations
@@ -32,16 +33,18 @@ def kind(command: str) -> str:
     parts = [ASSIGN.sub("", part.strip()) for part in re.split(r"&&|;|\|\|", command) if part.strip()]
     if parts and all(SETUP.search(part) for part in parts):
         return "setup"
-    if "${{" in command or CI_VAR.search(command):
-        return "ci-only"
+    if "${{" in command or CI_VAR.search(command) or "`" in command:
+        return "ci-only"  # needs CI values, or cannot round-trip through a `$ command` item
     return "check" if any(CHECK.search(p) and not SETUP.search(p) for p in parts) else "other"
 
 
-def unquote(value: str) -> str:
-    """A YAML scalar quoted as a whole loses its quotes; inner quotes stay."""
-    if len(value) > 1 and value[0] == value[-1] and value[0] in "'\"":
-        return value[1:-1]
-    return value
+def scalar(value: str) -> str | None:
+    """Decode a one-line YAML scalar; None when its escapes are not supported here."""
+    if len(value) > 1 and value[0] == value[-1] == "'":
+        return value[1:-1].replace("''", "'")
+    if len(value) > 1 and value[0] == value[-1] == '"':
+        return None if "\\" in value else value[1:-1]
+    return re.split(r"\s#", value, maxsplit=1)[0].strip()  # a plain scalar ends at a comment
 
 
 def _indent(line: str) -> int:
@@ -68,14 +71,26 @@ def on_pull_request(lines: list[str]) -> bool:
     return False
 
 
+def mapping(lines: list[str], index: int, indent: int) -> tuple[dict, int]:
+    """The `KEY: value` children below a key at INDENT, and the index after them."""
+    out = {}
+    while index < len(lines) and (not lines[index].strip() or _indent(lines[index]) > indent):
+        pair = re.match(r"^\s*([\w.-]+)\s*:\s*(.*?)\s*$", lines[index])
+        if pair and not lines[index].lstrip().startswith("#"):
+            out[pair.group(1)] = scalar(pair.group(2))
+        index += 1
+    return out, index
+
+
 def block_commands(lines: list[tuple[int, str]], folded: bool) -> list[tuple[int, str, bool]]:
-    """Commands of a `run:` block as (line, command, keeps_state)."""
+    """Commands of a `run:` block as (line, command, ci_only)."""
+    lines = [(n, t) for n, t in lines if not t.startswith("#")]
     if not lines:
         return []
     texts = [text for _, text in lines]
     if folded:
         return [(lines[0][0], " ".join(texts), False)]
-    if any(CONTROL.search(text) for text in texts):
+    if any(CONTROL.search(text) or re.search(r"\s#", text) for text in texts):
         return [(lines[0][0], f"{texts[0]} ... ({len(texts)}-line script)", True)]  # listed, never run
     out, pending, start = [], "", 0
     for number, text in lines:
@@ -91,23 +106,27 @@ def block_commands(lines: list[tuple[int, str]], folded: bool) -> list[tuple[int
 
 
 def workflow_commands(root: Path, read) -> list[dict]:
-    """Every `run:` command of GitHub Actions workflows."""
+    """Every `run:` command of GitHub Actions workflows, with the context it runs in."""
     found = []
     for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
         rel = path.relative_to(root).as_posix()
         lines = read(root, rel) or []
         on_pr = on_pull_request(lines)
+        top = {"dir": "", "env": {}}
+        job: dict = dict(top)
         step: dict = {}
-        workflow_dir = job_dir = ""
-        defaults, in_jobs = -1, False
+        in_jobs = in_steps = False
 
         def flush() -> None:
-            folder = step.get("dir") or job_dir
-            body = step.get("body", [])
-            for number, command, script in block_commands(body, step.get("folded", False)):
-                label = "ci-only" if script or "${{" in folder else kind(command)
+            folder = step.get("dir") or job["dir"]
+            env = {**top["env"], **job["env"], **step.get("env", {})}
+            condition = step.get("if") or job.get("if")
+            for number, command, script in block_commands(step.get("body", []), step.get("folded", False)):
+                unknown = script or step.get("undecoded") or "${{" in folder or None in env.values() \
+                    or any("${{" in value for value in env.values() if value) or condition
                 found.append({"command": command, "step": step.get("name", ""), "source": f"{rel}:{number}",
-                              "directory": folder, "on_pull_request": on_pr, "kind": label})
+                              "directory": folder, "env": env, "condition": condition or "",
+                              "on_pull_request": on_pr, "kind": "ci-only" if unknown else kind(command)})
 
         index = 0
         while index < len(lines):
@@ -115,46 +134,48 @@ def workflow_commands(root: Path, read) -> list[dict]:
             index += 1
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
-            if defaults >= 0 and indent <= defaults:
-                defaults = -1
             if indent == 0:
                 in_jobs = line.startswith("jobs:")
             if in_jobs and re.match(r"^  [\w-]+:\s*$", line):
                 flush()
-                step, job_dir = {}, workflow_dir
+                step, in_steps = {}, False
+                job = {"dir": top["dir"], "env": {}}
                 continue
+            owner = top if indent == 0 else (step if in_steps else job)
             if re.match(r"^\s*defaults:\s*$", line):
-                defaults = indent
+                defaults, index = mapping(lines, index, indent)
+                if defaults.get("working-directory"):
+                    (top if indent == 0 else job)["dir"] = defaults["working-directory"]
                 continue
-            folder = re.match(r"^\s*working-directory:\s*(.+?)\s*$", line)
-            if folder:
-                value = unquote(folder.group(1))
-                if defaults == 0:
-                    workflow_dir = job_dir = value
-                elif defaults > 0:
-                    job_dir = value
-                else:
-                    step["dir"] = value
+            if re.match(r"^\s*env:\s*$", line):
+                owner["env"], index = mapping(lines, index, indent)
                 continue
-            if defaults >= 0:
+            if re.match(r"^\s*steps:\s*$", line):
+                in_steps = True
                 continue
-            if re.match(r"^\s*-\s", line):
+            if re.match(r"^\s*-\s", line) and in_steps:
                 flush()
                 step = {}
-            name = re.match(r"^\s*-?\s*name:\s*(.+?)\s*$", line)
-            if name:
-                step["name"] = unquote(name.group(1))
-            match = re.match(r"^\s*-?\s*run:\s*(.*?)\s*$", line)
-            if not match:
+            key = re.match(r"^\s*-?\s*(name|if|working-directory|run):\s*(.*?)\s*$", line)
+            if not key:
                 continue
-            value, body = match.group(1), step.setdefault("body", [])
-            if value[:1] in ("|", ">"):
+            name, value = key.group(1), key.group(2)
+            if name == "name":
+                step["name"] = scalar(value) or value
+            elif name == "if":
+                owner["if"] = value
+            elif name == "working-directory":
+                owner["dir"] = scalar(value) or value
+            elif value[:1] in ("|", ">"):
+                body, column = step.setdefault("body", []), line.index("run:")
                 step["folded"] = value.startswith(">")
-                while index < len(lines) and (not lines[index].strip() or _indent(lines[index]) > indent):
+                while index < len(lines) and (not lines[index].strip() or _indent(lines[index]) > column):
                     if lines[index].strip():
                         body.append((index + 1, lines[index].strip()))
                     index += 1
             elif value:
-                body.append((index, unquote(value)))
+                decoded = scalar(value)
+                step["undecoded"] = decoded is None
+                step.setdefault("body", []).append((index, decoded if decoded is not None else value))
         flush()
     return found

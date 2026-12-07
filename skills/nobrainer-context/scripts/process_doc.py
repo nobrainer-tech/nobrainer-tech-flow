@@ -46,7 +46,7 @@ def checks(facts: dict) -> list[dict]:
     documented = [c for c in facts["contributing_commands"] + facts["instruction_commands"]
                   + facts["package_scripts"] + facts["make_targets"] if c["kind"] == "check"]
     for item in ci or documented:
-        key = (item.get("directory", ""), norm(item["command"]))
+        key = (item.get("directory", ""), str(sorted((item.get("env") or {}).items())), norm(item["command"]))
         if key not in seen:
             seen.add(key)
             out.append({**item, "mark": "found" if ci else "inferred"})
@@ -59,8 +59,9 @@ def contradictions(facts: dict) -> list[str]:
     if not pr_ci:
         return []  # no CI on pull requests: the documented commands are the only source
     tests = [c for c in pr_ci if process_ci.TEST.search(c["command"])]
-    ci = {norm(part) for c in tests for part in re.split(r"&&|;", c["command"]) if part.strip()}
-    scripts = {norm(s["command"]): norm(s["runs"]) for s in facts["package_scripts"]}
+    root = [c for c in tests if not c.get("directory")]  # a document's command runs at the root
+    ci = {norm(part) for c in root for part in re.split(r"&&|;", c["command"]) if part.strip()}
+    scripts = {norm(s["command"]): norm(s["runs"]) for s in facts["package_scripts"]}  # root package.json
     ci |= {scripts[c] for c in ci if c in scripts}
     where = ", ".join(f"`{c['source']}`" for c in (tests or pr_ci)[:3])
     runs = f"runs other test commands ({where})" if tests else f"runs no test command ({where})"
@@ -70,6 +71,16 @@ def contradictions(facts: dict) -> list[str]:
             found.append(f"`{item['source']}` names `{item['command']}`, but CI on pull requests {runs}. "
                          "Which one is the team's rule?")
     return found
+
+
+def local_command(item: dict) -> str:
+    """The command as CI runs it: its environment and working directory first."""
+    prefix = ""
+    if item.get("env"):
+        prefix += "export " + " ".join(f"{k}={shlex.quote(v)}" for k, v in item["env"].items()) + " && "
+    if item.get("directory"):
+        prefix += f"cd {shlex.quote(item['directory'])} && "
+    return prefix + item["command"]
 
 
 def render(facts: dict, today: str) -> str:
@@ -82,8 +93,7 @@ def render(facts: dict, today: str) -> str:
     done = checks(facts)
     for item in done:
         label = item.get("step") or item["command"]
-        folder = item.get("directory")
-        command = f"cd {shlex.quote(folder)} && {item['command']}" if folder else item["command"]
+        command = local_command(item)
         lines.append(f"- [ ] {label}: `$ {command}` ({item['mark']}: `{item['source']}`)")
     if facts["pr_template"]:
         lines.append(f"- [ ] The pull request template is filled in (found: `{facts['pr_template']}`)")

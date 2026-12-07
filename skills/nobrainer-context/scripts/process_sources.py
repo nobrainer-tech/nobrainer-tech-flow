@@ -29,10 +29,11 @@ PR_TEMPLATES = (".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLA
                 "pull_request_template.md", "docs/pull_request_template.md")
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md")
 TEST_LEVELS = {
-    "unit": ("tests", "test", "__tests__", "spec", "src/test"),
+    "unit": ("tests/unit", "test/unit", "__tests__/unit", "spec/unit"),
     "integration": ("tests/integration", "test/integration", "integration"),
     "end-to-end": ("e2e", "tests/e2e", "test/e2e", "cypress", "playwright"),
 }
+TEST_DIRS = ("tests", "test", "__tests__", "spec", "src/test")  # tests, level not stated
 TEST_CONFIGS = ("pytest.ini", "tox.ini", "noxfile.py", "jest.config.js", "jest.config.ts",
                 "vitest.config.ts", "vitest.config.js", "playwright.config.ts",
                 "playwright.config.js", "cypress.config.ts", "cypress.config.js", "phpunit.xml")
@@ -93,16 +94,22 @@ def doc_commands(root: Path, rel: str | None) -> list[dict]:
     """Shell commands a document names in code spans or code blocks."""
     if not rel:
         return []
-    found, fenced = [], False
+    found, fenced, pending, start = [], False, "", 0
     for number, line in enumerate(read(root, rel) or [], 1):
         if line.lstrip().startswith("```"):
-            fenced = not fenced
+            fenced, pending = not fenced, ""
             continue
-        spans = [line.strip()] if fenced else re.findall(r"`([^`]+)`", line)
+        if fenced and line.rstrip().endswith("\\"):  # a shell continuation: one command
+            start = start if pending else number
+            pending += line.rstrip()[:-1].strip() + " "
+            continue
+        spans = [pending + line.strip()] if fenced else re.findall(r"`([^`]+)`", line)
+        cited = start if fenced and pending else number
+        pending = ""
         for span in spans:
             text = span.strip().removeprefix("$ ").strip()
             if CMD_HINT.match(text) and len(text) < 200:
-                found.append({"command": text, "source": f"{rel}:{number}", "kind": kind(text)})
+                found.append({"command": text, "source": f"{rel}:{cited}", "kind": kind(text)})
     return found
 
 
@@ -112,6 +119,9 @@ def test_levels(root: Path) -> list[dict]:
         hit = next((d for d in dirs if (root / d).is_dir()), None)
         if hit:
             found.append({"level": level, "source": hit + "/"})
+    for folder in TEST_DIRS:
+        if (root / folder).is_dir():
+            found.append({"level": "tests, level not stated", "source": folder + "/"})
     for name in TEST_CONFIGS:
         if (root / name).is_file():
             found.append({"level": "config", "source": name})

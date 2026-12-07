@@ -79,12 +79,20 @@ The "Definition of done" section uses the item form that Flow's `flow_dod.py` ru
 - [ ] <step>: `$ <command>` (found: `<source>`)
 ```
 
-A command with a working directory reads `cd <dir> && <command>`. Commands that need CI-only values (`${{ }}` or
-`$RUNNER_TEMP`-style variables) and multi-line scripts with `if`, loops or heredocs are
-listed under "Required checks" as "Runs only in CI", not as local DoD commands. A block
-that changes directory or environment before its check runs as one `&&` chain. When `docs/PROCESS.md` exists, Flow copies its definition of
-done items with their exact commands into the task's DoD, and
-`flow_dod.py check --file docs/PROCESS.md` runs them on the current commit.
+A command keeps the context CI gives it: literal workflow, job and step `env` values
+first (`export NAME=value && `), then its working directory (`cd <dir> && `). A block
+that changes directory or environment before its check runs as one `&&` chain.
+
+These are listed under "Required checks" as "Runs only in CI", not as local DoD commands:
+
+- commands that need CI values (`${{ }}` or `$RUNNER_TEMP`-style variables);
+- steps or jobs with an `if:` condition;
+- multi-line scripts with `if`, loops, heredocs or shell comments;
+- commands with backticks or YAML escapes.
+
+When `docs/PROCESS.md` exists, Flow copies its definition of done items with their
+exact commands into the task's DoD, and `flow_dod.py check --file docs/PROCESS.md` runs
+them on the current commit.
 
 ## Closeout additions
 
