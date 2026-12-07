@@ -167,6 +167,8 @@ def foreign_issues(facts: dict) -> list[str]:
 def dod_blocker(cwd: Path | str, facts: dict) -> str | None:
     head, covered, repo = facts.get("headRefOid", ""), covered_keys(facts), pr_repo(facts)
     records = dod_records(cwd, head)
+    if covered:  # an item dropped from the PR keeps its old record: only the items it covers count
+        records = [record for record in records if record.get("key") in covered]
     short = (head or "?")[:12]
     if not records:
         return f"no DoD verdict recorded for the head commit {short}: run flow_dod.py check on that commit"

@@ -11,7 +11,9 @@
   of the picked item's area (`--bundle 0` turns it off), and the unattended runner works
   them as one branch and one PR with a `Fixes #N` line each; every item's DoD must pass on
   the head. The agent prints `UNBUNDLE: <id>` for an item that touches other files, and the
-  runner releases it for a later run.
+  runner releases it for a later run. Issues with an open PR are never bundled, the merge
+  waits while the PR misses an item, and a dropped item's old DoD record no longer blocks
+  the PR (`flow_merge.py` counts only the items the PR closes or names).
 
 ## v2.15.3 - 2026-12-07
 

@@ -11,12 +11,18 @@ from __future__ import annotations
 
 import re
 
-UNBUNDLE = re.compile(r"^\s*UNBUNDLE:\s*#?([A-Za-z0-9._-]+)\s*$", re.M)
+UNBUNDLE = re.compile(r"^[ \t]*UNBUNDLE:[ \t]*#?(.+?)[ \t]*$", re.M)  # whole line: task ids may hold spaces
 
 
 def members(picked: dict) -> list[str]:
     """The lead item first, then the rest of its bundle."""
     return [picked["next"], *picked.get("bundle", [])]
+
+
+def keys(picked: dict, items: list[str] | None = None) -> dict[str, str]:
+    """flow_merge's DoD key of each item (all members by default): `issue-N` or `file-<stem>`."""
+    prefix = "issue-" if picked["source"] == "issues" else "file-"
+    return {item: prefix + item for item in (members(picked) if items is None else items)}
 
 
 def ref(picked: dict, item_id: str) -> str:

@@ -26,7 +26,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from flow_queue import dimension, label_consent, priority  # noqa: E402
+from autopilot_github import origin_repo as origin  # noqa: E402
+from flow_queue import label_consent  # noqa: E402
 
 STANDARD = {
     "source:owner": ("5319E7", "Source: the owner asked for it or wrote it"),
@@ -44,6 +45,8 @@ STANDARD = {
     "prio:P2": ("FBCA04", "Priority P2: normal"),
     "prio:P3": ("C2E0C6", "Priority P3: someday"),
 }
+SOURCES = ("owner", "agent", "routine", "review", "customer", "partner")
+TYPES = ("fix", "feature", "core", "docs")
 AREA_COLOR, AREA_DESCRIPTION = "8A8F98", "Area: issues of one area go into one PR"
 CONTAINERS = {"apps", "packages", "services", "skills", "src", "modules", "libs", "lib", "plugins", "components"}
 IGNORED = {"node_modules", "dist", "build", "out", "coverage", "vendor", "venv", "tmp", "public", "static",
@@ -68,10 +71,20 @@ def areas(root: Path) -> list[str]:
 
 
 def missing(labels: list[str]) -> list[str]:
-    """The standard dimensions an issue's labels lack."""
-    gaps = [name for name in ("source", "type") if dimension(labels, name) is None]
-    gaps += ["prio"] if priority(labels) == 9 else []
-    return gaps + (["area"] if dimension(labels, "area") is None else [])
+    """The standard dimensions an issue's labels lack or break: each needs exactly one
+    canonical label (`source:owner`, `type:fix`, `prio:P1`, `area:web`). The queue still
+    reads older forms such as `P2`; the audit asks for the standard one."""
+    allowed = {"source": SOURCES, "type": TYPES, "prio": ("P0", "P1", "P2", "P3")}
+    gaps = []
+    for name in ("source", "type", "prio", "area"):
+        values = [label.split(":", 1)[1] for label in labels if label.lower().startswith(name + ":")]
+        if name == "area":
+            ok = len(values) == 1 and values[0] != "" and slug(values[0]) == values[0]
+        else:
+            ok = len(values) == 1 and values[0] in allowed[name]
+        if not ok:
+            gaps.append(name)
+    return gaps
 
 
 def gh(cwd: Path, *args: str) -> subprocess.CompletedProcess:
@@ -86,13 +99,18 @@ def sync(cwd: Path, extra: list[str], apply: bool) -> int:
             print(f"WOULD_SYNC: {name}")
         print("nothing was written; add --apply to create or update the labels")
         return 0
-    allowed, reason = label_consent(cwd)
+    repo = origin(cwd)
+    if not repo:
+        print("LABELS_NOT_SYNCED: no GitHub repository behind origin", file=sys.stderr)
+        return 2
+    allowed, reason = label_consent(cwd, repo)
     if not allowed:
         print(f"LABELS_NOT_SYNCED: {reason}; record the issues consent first", file=sys.stderr)
         return 2
     failed = 0
     for name, (color, description) in wanted.items():
-        done = gh(cwd, "label", "create", name, "--color", color, "--description", description, "--force")
+        done = gh(cwd, "label", "create", name, "--repo", repo, "--color", color, "--description", description,
+                  "--force")
         failed += done.returncode != 0
         print(f"{'SYNCED' if done.returncode == 0 else 'SYNC_FAILED'}: {name}")
     return 2 if failed else 0
@@ -100,7 +118,12 @@ def sync(cwd: Path, extra: list[str], apply: bool) -> int:
 
 def audit(cwd: Path, raw: str | None) -> int:
     if raw is None:
-        done = gh(cwd, "issue", "list", "--state", "open", "--limit", "500", "--json", "number,title,labels")
+        repo = origin(cwd)
+        if not repo:
+            print("AUDIT_ERROR: no GitHub repository behind origin", file=sys.stderr)
+            return 2
+        done = gh(cwd, "issue", "list", "--repo", repo, "--state", "open", "--limit", "10000",
+                  "--json", "number,title,labels")
         if done.returncode != 0:
             print(f"AUDIT_ERROR: {done.stderr.strip()[:200]}", file=sys.stderr)
             return 2

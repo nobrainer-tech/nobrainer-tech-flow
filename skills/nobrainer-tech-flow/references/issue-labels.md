@@ -33,8 +33,11 @@ python3 <flow-skill-dir>/scripts/flow_labels.py sync --areas checkout,wiki --app
 python3 <flow-skill-dir>/scripts/flow_labels.py audit                         # open issues missing a label
 ```
 
-`sync --apply` creates or updates the labels in the repository named by `origin` and
-needs the `issues` consent. It never deletes a label. When a repository already has older
+`sync --apply` creates or updates the labels in the repository named by `origin` (never
+the `GH_REPO` or `gh` default) and needs the `issues` consent for it. It never deletes a
+label. `audit` reads every open issue of that repository and passes an issue only with
+exactly one canonical label per dimension: a legacy `P2`, an unknown `source:boss` or two
+`area:` labels count as gaps, although the queue still reads the older forms. When a repository already has older
 labels for the same meaning (`bug`, `enhancement`, `P2`), move each open issue to the
 standard label and leave the old label unused.
 
@@ -52,5 +55,6 @@ The queue picks the most urgent ready item and, by default, up to five more read
 of its area (`flow_queue.py next`, `--bundle N`, `--bundle 0` turns it off). They go into
 one branch and one PR, one `Fixes #N` line each, and every item's DoD must pass on the PR
 head before the merge. Items of different areas, and items without an area, are never
-bundled. An item that turns out to touch other files leaves the bundle and waits for a
-later run ([issue autopilot](issue-autopilot.md)).
+bundled, and neither is an issue an open PR already closes: it resumes on that PR. An item
+that turns out to touch other files leaves the bundle and waits for a later run
+([issue autopilot](issue-autopilot.md)).

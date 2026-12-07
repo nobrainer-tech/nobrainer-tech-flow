@@ -80,7 +80,10 @@ lives in this text is a wish.
    areas, and drop an item from the bundle when it turns out to touch other files. The
    unattended runner (`flow_autopilot.py`) works the same way: the bundle shares the
    lead item's worktree and branch, and the agent prints `UNBUNDLE: <id>` for an item it
-   leaves out, which the runner releases for a later run.
+   leaves out, which the runner releases for a later run (a release that fails is retried
+   on its own). An issue an open PR already closes is never bundled. The runner merges
+   only while the PR still closes or names every item of the bundle, and an item a merged
+   PR no longer names is released, not marked done.
 2. **Branch.** Fetch, then create a worktree from fresh `origin/<base>` under
    `.claude/worktrees/<item>`. Push only to this branch; never to the base branch.
 3. **Work.** Implement through Build; run the self-check; record evidence with

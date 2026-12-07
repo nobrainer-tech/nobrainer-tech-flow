@@ -41,12 +41,14 @@ from flow_dod import parse  # noqa: E402
 from flow_lock import held  # noqa: E402
 
 
-def label_consent(cwd: Path) -> tuple[bool, str]:
-    """A claim label writes to the issue tracker: it needs the user's `issues` consent."""
+def label_consent(cwd: Path, target: str | None = None) -> tuple[bool, str]:
+    """A claim label writes to the issue tracker: it needs the user's `issues` consent for
+    TARGET (`[host/]owner/name`), or for the repository `gh issue edit` would write to."""
     import consent_store  # noqa: PLC0415
+    import flow_targets  # noqa: PLC0415
     from flow_gates import repo_of  # noqa: PLC0415
 
-    repo = repo_of("gh issue edit", str(cwd))
+    repo = flow_targets.github_target(target) if target else repo_of("gh issue edit", str(cwd))
     if not repo:
         return False, "the repository could not be resolved"
     return consent_store.check(consent_store.project_identity(cwd), "issues", target=repo)
@@ -54,7 +56,7 @@ def label_consent(cwd: Path) -> tuple[bool, str]:
 SKIP = {"blocked", "needs-decision", "wontfix", "duplicate", "on-hold", "in-progress", "ready-to-merge", "needs-review"}
 PRIORITY_LABEL = re.compile(r"^(?:(?:prio(?:rity)?\s*[:/ -]?\s*)?p([0-3])|priority\s*[:/ -]?\s*(critical|high|medium|low))$", re.I)
 WORDS = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-FILE_FIELD = re.compile(r"^(PRIORITY|STATUS|CREATED|AREA|TYPE|SOURCE):\s*(\S.*)$", re.M)
+FILE_FIELD = re.compile(r"^(PRIORITY|STATUS|CREATED|AREA|TYPE|SOURCE):[ \t]*(\S.*)$", re.M)
 DIMENSION_LABEL = re.compile(r"^(area|type|source)\s*[:/]\s*(\S.*)$", re.I)
 BUNDLE_DEFAULT = 5
 
@@ -106,7 +108,7 @@ def from_files(folder: Path) -> list[dict]:
         status = fields.get("STATUS", "OPEN").lower().replace("_", "-")
         if status in ("complete", "done", "closed"):
             continue
-        labels = [f"p{fields['PRIORITY'].lstrip('Pp')}"] if fields.get("PRIORITY") else []
+        labels = [f"prio:P{fields['PRIORITY'].lstrip('Pp')}"] if fields.get("PRIORITY") else []
         labels += [f"{key.lower()}:{fields[key]}" for key in ("AREA", "TYPE", "SOURCE") if fields.get(key)]
         if status in SKIP or status in ("owner-decision-required", "in-review"):
             labels.append("blocked")
@@ -115,6 +117,20 @@ def from_files(folder: Path) -> list[dict]:
                       "created": fields.get("CREATED") or str(int(path.stat().st_mtime)),
                       "has_dod": bool(parse(text))})
     return items
+
+
+def issues_with_open_prs(cwd: Path) -> set[str] | None:
+    """Issues an open PR already closes: they resume on that PR, never join another bundle.
+    None when GitHub cannot be read."""
+    done = subprocess.run(["gh", "pr", "list", "--state", "open", "--limit", "500", "--json",
+                           "closingIssuesReferences"], cwd=cwd, capture_output=True, text=True, check=False)
+    try:
+        prs = json.loads(done.stdout) if done.returncode == 0 else None
+    except ValueError:
+        prs = None
+    if not isinstance(prs, list):
+        return None
+    return {str(ref["number"]) for pr in prs for ref in pr.get("closingIssuesReferences") or [] if ref.get("number")}
 
 
 def queue_lock(folder: Path, wait: float = 10.0):
@@ -217,7 +233,13 @@ def main(argv: list[str] | None = None, *, before_claim: Callable[[dict, bool], 
             if chosen is None:
                 print("QUEUE_EMPTY: nothing ready")
                 return 4
-            bundle = same_area(chosen, eligible, claims, args.claim_hours, args.bundle, args.claim_label)
+            busy: set[str] | None = set()
+            if args.bundle > 0 and source == "issues" and not args.issues_json:
+                busy = issues_with_open_prs(args.cwd)
+                if busy is None:
+                    print("BUNDLE_SKIPPED: open pull requests could not be read; one item only", file=sys.stderr)
+            others = [item for item in eligible if item["id"] not in busy] if busy is not None else []
+            bundle = same_area(chosen, others, claims, args.claim_hours, args.bundle, args.claim_label)
             for item in (chosen, *bundle):
                 if priority(item["labels"]) == 9:
                     print(f"ADD_PRIORITY: {item['id']} {item['title']}", file=sys.stderr)

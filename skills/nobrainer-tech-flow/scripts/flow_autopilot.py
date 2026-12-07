@@ -80,6 +80,7 @@ class Runner:
         self.tracker = self.config["tracker"]["mode"]
         self.project = consent_store.project_identity(repo)
         self.destination = hub.origin_repo(repo)
+        self.unbundled: set[str] = set()  # items the agent left out in this run wait for a later one
         self.state_path = flow_config.state_dir(repo) / "autopilot" / "state.json"
         self.state = json.loads(self.state_path.read_text(encoding="utf-8")) if self.state_path.exists() else {
             "items": {}, "notifications": []}
@@ -107,10 +108,13 @@ class Runner:
         if claim and self.tracker == "issues" and self.allowed("issues"):
             args += ["--claim-label", "in-progress"]
         output = io.StringIO()
-        excluded = (seen or set()) | {
-            item_id for item_id, entry in self.state["items"].items()
+        items = self.state["items"]
+        excluded = (seen or set()) | self.unbundled | {
+            item_id for item_id, entry in items.items()
             if entry["state"] in WAITING + ("CLAIM_RELEASE_PENDING", "BUNDLED")
-            or (entry["state"] == "BLOCKED" and entry["rounds"] >= self.args.max_rounds)
+            # a bundled item shares its lead's rounds
+            or (entry["state"] == "BLOCKED"
+                and items.get(entry.get("lead"), entry).get("rounds", 0) >= self.args.max_rounds)
         }
         with contextlib.redirect_stdout(output):
             code = flow_queue.main(args, before_claim=self.checkpoint_claim, exclude=excluded)
@@ -136,18 +140,26 @@ class Runner:
         self.save()
 
     def release(self, item_id: str, members: list[str] | None = None) -> bool:
-        """Drop the claim on ITEM_ID and on its bundle (or only on MEMBERS)."""
+        """Drop the claim on ITEM_ID and on the bundle members it still leads (or only on
+        MEMBERS). A member whose release fails waits as CLAIM_RELEASE_PENDING and is retried
+        on its own; the result is whether ITEM_ID's own claim (when asked for) was dropped."""
+        if members is None:
+            entry = self.item(item_id)
+            members = [item_id, *(m for m in entry.get("bundle", []) if self.item(m).get("lead") == item_id)]
         ok = True
-        for member in members if members is not None else [item_id, *self.item(item_id).get("bundle", [])]:
+        for member in members:
             shared = self.item(member).get("shared_claim", self.tracker == "issues" and self.allowed("issues"))
             labels = ["--claim-label", "in-progress"] if shared else []
             result = script("flow_queue.py", self.repo, "release", member, *labels)
-            if result.returncode or "CLAIM_LABEL_KEPT:" in result.stderr:
+            failed = bool(result.returncode or "CLAIM_LABEL_KEPT:" in result.stderr)
+            if failed:
                 self.notify(member, result.stderr.strip()[:250] or "could not release the claim")
-                ok = False
-            elif member != item_id:
-                self.item(member).pop("lead", None)
-                self.item(member)["state"] = "RELEASED"
+            if member == item_id:
+                ok = not failed
+                continue
+            entry = self.item(member)
+            entry.pop("lead", None)
+            entry.update(state="CLAIM_RELEASE_PENDING" if failed else "RELEASED", bundle=[])
         return ok
 
     def worktree(self, item_id: str) -> tuple[Path, str]:
@@ -195,9 +207,10 @@ class Runner:
         policy, _ = consent_store.merge_policy(self.project, target, base or self.base, self.config["pr"]["auto_merge"])
         return policy != "OFF"
 
-    def mark(self, picked: dict, state: str) -> None:  # a label (issues consent) or the task file STATUS
+    def mark(self, picked: dict, state: str, items: list[str] | None = None) -> None:
+        """A label (issues consent) or the task file STATUS, for ITEMS (default: the whole bundle)."""
         labels_ok = picked["source"] == "issues" and self.allowed("issues")
-        for item in bundle.members(picked):
+        for item in bundle.members(picked) if items is None else items:
             hub.mark(self.repo, flow_config.state_dir(self.repo) / "tasks", {**picked, "next": item}, state, labels_ok)
             if item != picked["next"]:  # the lead's entry owns the work; members follow its state
                 self.item(item).update(state=state, lead=picked["next"])
@@ -211,6 +224,28 @@ class Runner:
                                       entry["head"])
             self.save()
 
+    def unlinked(self, picked: dict, facts: dict) -> list[str]:
+        """Items of the bundle the PR no longer closes or names: GitHub would leave them open."""
+        covered = flow_merge.covered_keys(facts)
+        return [item for item, key in bundle.keys(picked).items() if key not in covered]
+
+    def merged(self, picked: dict, entry: dict) -> None:
+        """Record a merged PR: the items it closed are done; one it no longer names is not."""
+        facts = flow_merge.pr_facts(self.repo, [entry["branch"]])
+        if not facts:  # cannot tell which items it closed: the next run reads it again
+            entry["state"] = "MERGE_QUEUED"
+            return
+        lost = self.unlinked(picked, facts)
+        members = [item for item in lost if item != picked["next"]]
+        if members:  # still open on GitHub: free them for a later run
+            self.release(picked["next"], members)
+            entry["bundle"] = [item for item in entry.get("bundle", []) if item not in members]
+        done = [item for item in bundle.members(picked) if item not in lost]
+        entry["state"] = "NEEDS_REVIEW" if picked["next"] in lost else "MERGED"
+        self.mark(picked, "MERGED", done)
+        if lost:
+            self.notify(picked["next"], f"merged without closing {', '.join(lost)}: {entry.get('pr')}")
+
     def finish(self, picked: dict, entry: dict) -> None:
         """Open the PR; merge unattended once the DoD is met on the head, unless auto-merge is off."""
         item_id, branch = picked["next"], entry["branch"]
@@ -222,9 +257,8 @@ class Runner:
                 return self.notify(item_id, f"could not open the PR for {branch}; the next run tries again")
         entry["state"] = "READY_TO_MERGE" if entry["dod"] == "PASS" else "NEEDS_REVIEW"
         pr = hub.pr_state(self.repo, branch) if entry.get("pr") else {}
-        if pr.get("state") == "MERGED":
-            entry["state"] = "MERGED"
-            return self.mark(picked, "MERGED")  # a task file becomes DONE; an issue closes by its PR
+        if pr.get("state") == "MERGED":  # a task file becomes DONE; an issue closes by its PR
+            return self.merged(picked, entry)
         if entry["dod"] == "PASS" and pr.get("state") == "OPEN" and self.merge_on(pr.get("baseRefName")):
             checks = hub.checks(self.repo, branch, self.args.checks_wait_minutes)
             if checks == "PENDING":
@@ -238,15 +272,18 @@ class Runner:
                 facts = flow_merge.pr_facts(self.repo, [branch]) if entry["dod"] == "PASS" else None
                 # The whole PR's readiness: every issue and task file it covers, not just this item.
                 waiting = flow_merge.readiness(self.repo, facts) if facts else ["the PR could not be read"]
+                lost = self.unlinked(picked, facts) if facts else []
+                waiting += [f"the PR no longer closes or names {', '.join(lost)}"] if lost else []
                 if entry["dod"] != "PASS":
                     entry["state"] = "NEEDS_REVIEW"
                 elif waiting:  # reviews, threads, merge state or another item's DoD: each run checks again
                     entry["state"] = "AWAITING_REVIEW"
                     entry["waiting"] = "; ".join(waiting)[:300]
                 elif hub.merge(self.repo, branch, entry["head"]):
-                    merged = hub.pr_state(self.repo, branch).get("state") == "MERGED"
-                    entry["state"] = "MERGED" if merged else "MERGE_QUEUED"
-                    return self.mark(picked, "MERGED") if merged else None
+                    if hub.pr_state(self.repo, branch).get("state") == "MERGED":
+                        return self.merged(picked, entry)
+                    entry["state"] = "MERGE_QUEUED"
+                    return None
         self.mark(picked, entry["state"])
         notice = (f"DoD {entry['dod']} on {entry['head'][:12]}; {entry['state'].lower().replace('_', ' ')}: "
                   f"{entry.get('pr') or branch}" + (f" (waiting: {entry.pop('waiting')})" if entry.get("waiting") else ""))
@@ -281,6 +318,7 @@ class Runner:
                 continue
             gone = bundle.dropped(output, picked)
             if gone:  # the agent left these out: free them for a later run
+                self.unbundled.update(gone)
                 self.release(item_id, gone)
                 picked = {**picked, "bundle": [item for item in picked["bundle"] if item not in gone]}
                 entry["bundle"] = picked["bundle"]

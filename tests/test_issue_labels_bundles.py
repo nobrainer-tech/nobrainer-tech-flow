@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills" / "nobrainer-tech-flow" / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
+import autopilot_bundle  # noqa: E402
 import flow_labels  # noqa: E402
+import flow_merge  # noqa: E402
 import flow_queue  # noqa: E402
 from test_flow_autopilot import DOD, AutopilotCase  # noqa: E402
 
@@ -71,12 +73,53 @@ class LabelTests(unittest.TestCase):
         self.assertIn("MISSING source,type,prio,area: #2 Bare", out)
         self.assertNotIn("#1", out)
 
+    def test_audit_asks_for_one_canonical_label_per_dimension(self) -> None:
+        self.assertEqual(["source", "type", "prio", "area"],
+                         flow_labels.missing(["source:boss", "type:fix", "type:core", "P2", "area:web", "area:app"]))
+        self.assertEqual(["area"], flow_labels.missing(["source:owner", "type:fix", "prio:P1", "area:Web App"]))
+
+    def test_sync_writes_only_to_the_origin_repository(self) -> None:
+        with mock.patch.object(flow_labels, "origin", return_value="github.com/example/demo"), \
+                mock.patch.object(flow_labels, "label_consent", return_value=(True, "")) as consent, \
+                mock.patch.object(flow_labels, "gh", return_value=mock.Mock(returncode=0)) as gh:
+            code, _, _ = run("--cwd", str(self.root), "sync", "--apply")
+        self.assertEqual(0, code)
+        self.assertEqual("github.com/example/demo", consent.call_args.args[1])
+        self.assertTrue(all(c.args[4:6] == ("--repo", "github.com/example/demo") for c in gh.call_args_list))
+
+    def test_a_blank_field_line_does_not_take_the_next_line(self) -> None:
+        tasks = self.root / "tasks"
+        tasks.mkdir()
+        (tasks / "4.md").write_text("# Four\nSOURCE:\nTYPE: docs\n\n" + DOD, encoding="utf-8")
+        labels = flow_queue.from_files(tasks)[0]["labels"]
+        self.assertIn("type:docs", labels)
+        self.assertFalse(any(label.startswith("source:") for label in labels))
+
+    def test_unbundle_names_task_ids_with_spaces(self) -> None:
+        picked = {"next": "1", "bundle": ["fix login", "b"], "source": "files"}
+        self.assertEqual(["fix login"], autopilot_bundle.dropped("UNBUNDLE: fix login\nUNBUNDLE: x\n", picked))
+
+    def test_a_dropped_item_record_does_not_block_the_pr(self) -> None:
+        import flow_dod  # noqa: PLC0415
+        head = "a" * 40
+        fingerprint = flow_dod.fingerprint(flow_dod.parse(DOD))
+        records = [{"key": "issue-5", "verdict": "PASS", "tree_clean": True, "dod_fingerprint": fingerprint},
+                   {"key": "issue-6", "verdict": "FAIL", "tree_clean": True, "dod_fingerprint": fingerprint}]
+        facts = {"headRefOid": head, "url": "https://github.com/example/demo/pull/1",
+                 "closingIssuesReferences": [{"number": 5}], "body": ""}
+        with mock.patch.object(flow_merge, "dod_records", return_value=records), \
+                mock.patch.object(flow_merge, "criteria_text", return_value=DOD):
+            self.assertIsNone(flow_merge.dod_blocker(self.root, facts))
+            facts["closingIssuesReferences"].append({"number": 6})
+            self.assertIn("FAIL", flow_merge.dod_blocker(self.root, facts))
+
     def test_sync_is_a_dry_run_and_needs_the_issues_consent(self) -> None:
         code, out, _ = run("--cwd", str(self.root), "sync", "--areas", "Web App,docs")
         self.assertEqual(0, code)
         for name in ("source:owner", "type:core", "prio:P0", "area:web-app", "area:docs"):
             self.assertIn(f"WOULD_SYNC: {name}", out)
-        with mock.patch.object(flow_labels, "label_consent", return_value=(False, "no issues consent")), \
+        with mock.patch.object(flow_labels, "origin", return_value="github.com/example/demo"), \
+                mock.patch.object(flow_labels, "label_consent", return_value=(False, "no issues consent")), \
                 mock.patch.object(flow_labels, "gh") as gh:
             code, _, err = run("--cwd", str(self.root), "sync", "--apply")
         self.assertEqual((2, False), (code, gh.called))
