@@ -94,11 +94,12 @@ class BundleSafetyTests(AutopilotCase):
 
 
 class CoveredKeyTests(unittest.TestCase):
-    def test_only_own_issues_count_and_body_keywords_do(self) -> None:
-        facts = {"url": "https://github.com/acme/app/pull/3", "body": "Fixes #8\nTask file `.nobrainer/tasks/don't break.md`",
+    def test_only_own_linked_issues_and_named_task_files_count(self) -> None:
+        facts = {"url": "https://github.com/acme/app/pull/3",
+                 "body": "Fixes #8\nTask file `.nobrainer/tasks/don't break.md`\nReplace '.nobrainer/tasks/old' with MIGRATION.md",
                  "closingIssuesReferences": [{"number": 6, "repository": {"name": "other", "owner": {"login": "acme"}}},
                                              {"number": 7, "repository": {"name": "app", "owner": {"login": "acme"}}}]}
-        self.assertEqual({"issue-7", "issue-8", "file-don't break"}, flow_merge.covered_keys(facts))
+        self.assertEqual({"issue-7", "file-don't break"}, flow_merge.covered_keys(facts))  # a keyword alone: no
 
     def test_unmark_reopens_a_task_file_the_runner_put_in_review(self) -> None:
         import tempfile  # noqa: PLC0415

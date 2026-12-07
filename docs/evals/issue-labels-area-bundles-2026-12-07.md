@@ -25,9 +25,9 @@ without reading every issue.
   for a later run, a blocked lead keeps its members out, and a PR is merged only when it still
   closes or names every member; a merged PR that missed a member releases it and removes the
   runner's review marker, so the queue offers it again.
-- A PR covers an issue it closes in its own repository or names with a closing keyword in its
-  body (GitHub links those only on the default branch); a same-numbered issue in another
-  repository does not count. A bundle holds at most ten issues, GitHub's limit per PR.
+- A PR covers an issue only when GitHub links it as closed in the PR's own repository; a
+  same-numbered issue in another repository does not count. A bundle holds at most ten issues,
+  GitHub's limit per PR.
 
 ## Check
 
@@ -41,4 +41,5 @@ before and after merge, and a blocked lead.
 
 No live agent run: the runner was exercised against the fake `gh` and fake agent in the test
 harness, not against a real repository and model. Whether bundling lowers token cost or review
-rounds in practice is not measured here.
+rounds in practice is not measured here. A PR into a non-default branch gets no closing links
+from GitHub, so the runner leaves it in review for a person instead of merging.
