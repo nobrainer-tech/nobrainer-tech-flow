@@ -1,4 +1,4 @@
-"""The Claude-directory edition: no browser module, and every merge waits for the user's yes."""
+"""The Claude-directory edition: no browser module, no self-update, every merge waits for a yes."""
 
 import io
 import json
@@ -64,7 +64,22 @@ class DirectoryEditionTests(unittest.TestCase):
         # Guards the rules themselves: they must catch the wording the directory refused.
         kept = {n: d for n, d in self.release.items() if n.startswith("skills/") and n.endswith(".md")}
         labels = {problem.split(": ")[1] for problem in edition.rule_problems(kept)}
-        self.assertEqual({"no-ask wording", "browser-session control"}, labels)
+        self.assertEqual({"no-ask wording", "browser-session control", "self-update or download-and-run"}, labels)
+
+    def test_the_edition_never_updates_itself(self) -> None:
+        name = "skills/nobrainer-tech-flow/references/daily-update.md"
+        self.assertEqual([], edition.check_rewrites(self.release))
+        update = self.files[name].decode()
+        self.assertIn("never downloads, installs or replaces its own files", update)
+        self.assertNotIn("check_flow_update", update)
+        skill = self.files["skills/nobrainer-tech-flow/SKILL.md"].decode()
+        self.assertIn("Updates come only through the client's plugin manager", skill)
+        self.assertNotIn("upgrade only within standing authorization", skill)
+
+    def test_a_whole_file_replacement_fails_when_the_canonical_text_drifts(self) -> None:
+        name = "skills/nobrainer-tech-flow/references/daily-update.md"
+        with self.assertRaisesRegex(ValueError, "hash differs"):
+            edition.rewrite(name, self.release[name] + b"\nA new canonical line.\n")
 
     def test_a_rewrite_fails_when_the_canonical_text_drifts(self) -> None:
         name = "skills/nobrainer-build/SKILL.md"

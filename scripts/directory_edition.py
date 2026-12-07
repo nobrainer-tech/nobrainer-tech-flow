@@ -18,6 +18,7 @@ canonical repository; the copy's CI reads it through the pinned verifier checkou
 
 from __future__ import annotations
 
+import hashlib
 import re
 
 OMIT_PREFIXES = ("skills/nobrainer-browser/",)
@@ -172,6 +173,56 @@ REWRITES: dict[str, list[tuple[str, str]]] = {
     ],
 }
 
+# v2.15.3: the directory refused v2.15.2 for "code is downloaded and run, or swapped in, after
+# review". By default Flow checked for a release once a day and installed it itself, and two texts
+# showed download-and-run shapes (an `eval "$(...)"` launch line and `curl` reproduction commands).
+# In this edition the client's plugin manager owns every update; the agent only reports a newer
+# release, and examples show a raw HTTP request instead of a command that fetches and runs code.
+_DAILY_UPDATE_NEW = """# Release check
+
+In this edition Flow never downloads, installs or replaces its own files. The client's plugin
+manager installed it and owns every update.
+
+When the user asks whether Flow is current, read the installed plugin version and compare it with
+the latest release on the canonical repository's releases page. Name both versions and link the
+release notes. An unavailable or failed check is `UNVERIFIED` or `CHECK_FAILED`, never `CURRENT`.
+To update, the user updates the plugin in the client's plugin manager; the agent runs no installer,
+fetches no release and changes no installed file.
+"""
+_SELF_UPDATE: dict[str, list[tuple[str, str]]] = {
+    "skills/nobrainer-tech-flow/SKILL.md": [
+        ("At first use per local calendar day, run the [daily update](references/daily-update.md)\n"
+         "check and tell the user when an update exists; upgrade only within standing authorization.\n",
+         "Updates come only through the client's plugin manager ([release check](references/daily-update.md));\n"
+         "this edition never downloads or installs a new version itself.\n"),
+    ],
+    "skills/nobrainer-tech-flow/references/config.md": [
+        ('eval "$(python3 <flow-skill-dir>/scripts/flow_launch.py window --tool claude-code --apply)"\n'
+         'python3 <flow-skill-dir>/scripts/flow_launch.py run --task-size large -- codex exec "..."\n',
+         "python3 <flow-skill-dir>/scripts/flow_launch.py window --tool claude-code  # prints the setting\n"),
+    ],
+    "skills/nobrainer-writing/SKILL.md": [
+        ("`API request (cURL)`, `API response`", "`API request (HTTP)`, `API response`"),
+        ("  `curl` command, including method, URL, all captured headers and body. Put the\n",
+         "  raw HTTP request, including method, URL, all captured headers and body. Put the\n"),
+    ],
+    "skills/nobrainer-writing/references/brief-artifacts.md": [
+        ("API request (cURL), when applicable:\n```bash\n# Complete redacted curl command: method, URL, headers and body.\n",
+         "API request (HTTP), when applicable:\n```http\n# Complete redacted raw request: method, URL, headers and body.\n"),
+        ("- **API:** include a complete redacted `curl` request in one fenced code block\n",
+         "- **API:** include the complete redacted raw HTTP request in one fenced code block\n"),
+    ],
+}
+for _name, _edits in _SELF_UPDATE.items():
+    REWRITES.setdefault(_name, []).extend(_edits)
+
+# Files the edition replaces whole: name -> (SHA-256 of the canonical text, edition text).
+# A canonical change to such a file changes its hash and fails the export until reviewed here.
+REPLACE_FILES: dict[str, tuple[str, str]] = {
+    "skills/nobrainer-tech-flow/references/daily-update.md":
+        ("d39fc33a3fe1085436c5bdb5a332903bb5789d548a8738980a37f5bcdb6afade", _DAILY_UPDATE_NEW),
+}
+
 # Text the edition must not carry: wording that tells Claude not to ask (the directory reads it
 # as covering push, merge, publish, delete, send and pay), or any route to the user's own
 # browser session.
@@ -182,6 +233,8 @@ EDITION_RULES = (
     ("browser-session control",
      re.compile(r"nobrainer-browser|claude in chrome|remote[- ]debugging|browser[- ]profile|browser[- ]session",
                 re.IGNORECASE)),
+    ("self-update or download-and-run",
+     re.compile(r"check_flow_update|safe upgrade|eval \"\$\(|\bcurl\b", re.IGNORECASE)),
 )
 
 
@@ -192,6 +245,11 @@ def omitted(name: str) -> bool:
 def rewrite(name: str, data: bytes) -> bytes:
     """DATA of release file NAME as the edition ships it; raises ValueError on drift."""
 
+    if name in REPLACE_FILES:
+        expected, new_text = REPLACE_FILES[name]
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError(f"{name}: directory-edition replacement expects the reviewed canonical text (hash differs)")
+        return new_text.encode("utf-8")
     edits = REWRITES.get(name)
     if not edits:
         return data
@@ -207,8 +265,8 @@ def rewrite(name: str, data: bytes) -> bytes:
 def check_rewrites(release: dict[str, bytes]) -> list[str]:
     """Every REWRITES target the release lacks; the export needs each one."""
 
-    return [f"{name}: directory-edition rewrite target missing from the release" for name in REWRITES
-            if name not in release]
+    return [f"{name}: directory-edition rewrite target missing from the release"
+            for name in [*REWRITES, *REPLACE_FILES] if name not in release]
 
 
 def rule_problems(files: dict[str, bytes]) -> list[str]:

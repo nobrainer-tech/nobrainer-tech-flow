@@ -58,6 +58,10 @@ when each channel reads back that version, or the gap is reported:
      `REWRITES` is updated. `EDITION_RULES` then refuses any no-ask wording or browser-session
      route left in the copy. GitHub, npm, the plugin ZIP and the MCP server keep the full
      product. The copy's README must disclose both differences before installation.
+   - Since v2.15.3 the edition also never updates itself: the directory refused v2.15.2
+     because Flow installed new releases on its own. `REPLACE_FILES` swaps
+     `daily-update.md` whole, guarded by the SHA-256 of its reviewed canonical text, and
+     `EDITION_RULES` refuses self-update steps and download-and-run text in the copy.
    - Also from the ZIP it takes `LICENSE`, `SECURITY.md`, `docs/CHAT_PLUGINS.md` and
      `docs/PRIVACY.md`.
    - It keeps the copy's own `README.md`, `.claude-plugin/icon.png` (no `icon`
