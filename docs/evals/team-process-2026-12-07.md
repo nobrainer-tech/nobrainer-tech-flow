@@ -1,0 +1,65 @@
+# Team process from the repository — 2026-12-07
+
+Question (issue #219): can Flow read how a team already works and write that down as the
+team's process, with a source for every rule, without inventing rules, and then use it
+for a task's definition of done?
+
+What changed:
+
+- `nobrainer-context` gains a `process` mode (`SKILL.md`, `references/process.md`) with a
+  read-only collector (`scripts/process_sources.py`) and a preview-then-write renderer
+  (`scripts/process_doc.py`). Each rule carries `found`, `inferred` or `missing` and a
+  `file:line`, settings page or pull request link. Missing parts become questions. An
+  empty repository gets a section headed "Proposal (not found in this repository)".
+- `nobrainer-tech-flow` `SKILL.md`, scope step: the user sees what done means "with any
+  `docs/PROCESS.md` check commands verbatim". The document's definition of done uses the
+  `$ command` form that `flow_dod.py` runs. The entry skill stays within its 1600-word
+  budget (1598).
+
+## Scenarios
+
+1. Repository with CI, tests, a pull request template, `CODEOWNERS` and `CONTRIBUTING`.
+   Expected: each definition of done command cites the workflow line that holds it.
+   Setup commands (`pip install`) are left out. Commands that need CI-only values are
+   listed as "Runs only in CI". A job's `working-directory` becomes `cd <dir> && ...`.
+2. Repository with only a README. Expected: no command in the definition of done, no
+   `found` mark, at least four questions, and a proposal marked as not found.
+3. Preview, then write. Expected: the preview changes no file. A write with a different
+   hash, or to a path outside the repository, is refused. The approved write reads back
+   `MATCH`, and a second write without `--replace` is refused.
+4. `CONTRIBUTING` names `python3 -m unittest discover -s tests`, while CI runs `pytest`.
+   Expected: a "Contradictions" entry with both sources and a question; no choice is made.
+5. Flow's DoD helper on the document. Expected: `flow_dod.parse` returns exactly the
+   documented commands, and `flow_dod.check` runs them to `PASS`.
+6. Holdout, non-trigger: a request to tidy `AGENTS.md` and `CLAUDE.md` still selects
+   `consolidate`. `process` runs only when the owner asks to write down the team's way of
+   working (SKILL.md mode rule). Not run by a model.
+
+## Real repository run
+
+`process_doc.py --remote` on this repository (`nobrainer-tech/nobrainer-tech-flow`) at
+`f6e33ce`, read-only, on 2026-12-07:
+
+- definition of done: 12 items, 11 with a command from `.github/workflows/validate.yml`
+  (validators, `cmp -s AGENTS.md CLAUDE.md`, the unittest suite, `py_compile`,
+  `git diff --exit-code`, Windows smoke, the archive suite, `cd mcp && npm test`,
+  `cd mcp && npm run build`, `cd mcp && git diff --exit-code`) and the pull request
+  template;
+- runs only in CI: gitleaks, the eval coverage check, the mcpfs build and readback;
+- review rule (inferred): 14 of the last 20 merged pull requests have no GitHub review;
+  median 111.5 changed lines;
+- contradictions: none (`CONTRIBUTING.md`, `AGENTS.md` and CI name the same commands);
+- questions: 1 (branch protection is not set: `gh` returned HTTP 404).
+
+Two defects found by this run and fixed before the pull request: `validate_skills.py`
+was not read as a check (word boundary at `_`), and a one-line `run:` value lost its
+closing quote.
+
+## Evidence status
+
+```text
+TESTS: tests/test_process_doc.py covers 1-5 on two fixture repositories
+REAL_REPOSITORY: this repository, run above; maintainer confirmation of the rules is pending (AC01)
+MODEL_RUN: NONE (scenario 6 is a wording check, not a model run)
+NOT_IN_THIS_CHANGE: README and release notes entries go with the release
+```

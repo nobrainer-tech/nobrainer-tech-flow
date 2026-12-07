@@ -1,15 +1,16 @@
 ---
 name: nobrainer-context
-description: "Use when one project's instructions for coding agents (AGENTS.md, CLAUDE.md, GEMINI.md, Cursor rules, Copilot instructions) need setup, an audit or tidying: find what each client loads and its size against documented limits, report duplicates and contradictions, then propose one source of truth with short pointers, applied only after approval and read back. Alias: nb-context."
+description: "Use when one project's instructions for coding agents (AGENTS.md, CLAUDE.md, GEMINI.md, Cursor rules, Copilot instructions) need setup, an audit or tidying: find what each client loads and its size against documented limits, report duplicates and contradictions, then propose one source of truth with short pointers, applied only after approval and read back. Also use when a team's existing process (CI checks, test commands, templates, review and merge practice) should be written down from its repository as a sourced process document. Alias: nb-context."
 ---
 
 # NoBrainer Context
 
 Keep one tidy set of project instructions that every coding agent in use reads.
 This module owns the project-instruction boundary of one repository: which files
-each client loads, what they cost, where they repeat or disagree, and one
-consolidation change. It does not own model selection, global client settings,
-session transfer, goal tracking or the delivery workflow.
+each client loads, what they cost, where they repeat or disagree, one
+consolidation change, and the team process document drawn from the repository.
+It does not own model selection, global client settings, session transfer, goal
+tracking or the delivery workflow.
 
 ## Select a mode
 
@@ -19,10 +20,16 @@ session transfer, goal tracking or the delivery workflow.
   then inspect again.
 - `repair` - fix one known defect, such as a duplicate managed block, a dangling
   import or a truncated Codex chain. Do not rewrite unrelated instructions.
+- `process` - read the repository's CI, test commands, templates, `CONTRIBUTING`,
+  `CODEOWNERS` and merged pull requests, preview a process document in which every
+  rule cites its source and is marked found, inferred or missing, and write it
+  (default `docs/PROCESS.md`) only after approval, then read it back. Missing parts
+  become questions, never invented rules. Follow [process.md](references/process.md).
 
 A question gets `inspect`. Use `consolidate` only when the owner asks to tidy or
-set up the project's instructions. Findings are evidence to report, not
-permission to edit.
+set up the project's instructions, and `process` only when the owner asks to
+write down or adopt the team's existing way of working. Findings are evidence to
+report, not permission to edit.
 
 ## 1. Inventory what each client loads
 
@@ -105,6 +112,7 @@ SOURCE_OF_TRUTH: <file, or NOT_PROPOSED>
 GOAL_POINTER: NONE | POINTED | NOT_POINTED | STALE_POINTER
 PROJECT_WRITE: NONE | <files changed>
 RUNTIME_READBACK: VERIFIED | UNKNOWN | UNSUPPORTED
+PROCESS_DOC: PREVIEWED <sha> | WRITTEN <path> READBACK MATCH | NOT_RUN
 OWNER_ACTION_REQUIRED: <one exact action or NONE>
 ROLLBACK: <exact preimages or NOT_APPLICABLE>
 ```

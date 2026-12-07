@@ -58,7 +58,7 @@ it; a question, review or brainstorm gets an answer and no unrequested changes.
 ### Quick path for small changes
 
 For a clear low-risk answer, rewrite, calculation or one coherent, reversible edit,
-deliver and check directly. Chat-only work needs no repository or tools.
+deliver and check directly.
 For file edits inspect instructions, actual files and the nearest deterministic check;
 use checkout, dirty state and `git diff --check` only in a Git repository.
 Skip ledger, delegation, review and startup care. Escalate to the full Flow lifecycle
@@ -94,8 +94,8 @@ architecture, interfaces, migration, rollback or resumability justify a spec.
 
 ## Scope and progress
 
-Before substantial work, show the user what done means and set
-it as the host-native goal where supported. Choose the least complex capable method;
+Before substantial work, show the user what done means, with any `docs/PROCESS.md`
+check commands verbatim, and set it as the host-native goal where supported. Choose the least complex capable method;
 new dependencies, abstractions, workers, skills and tests need an acceptance reason.
 Do not add a repetitive skill/mode preamble or invent unseen schemas.
 One canonical TODO owner stays visible: the host's plan or todo tool, else the Progress checklist:
