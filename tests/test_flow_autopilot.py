@@ -77,17 +77,19 @@ FAKE_GH = textwrap.dedent('''\
             found = subprocess.run(["git", "--git-dir", os.environ["FAKE_ORIGIN"], "rev-parse", "refs/heads/" + args[2]],
                                    capture_output=True, text=True)
             head = found.stdout.strip() or None
+        body = ""
         if "FAKE_CLOSES" in os.environ:
             numbers = [n for n in os.environ["FAKE_CLOSES"].split(",") if n]
         else:  # what the created PR's body closes, as GitHub reads it
             import re
             made = [json.loads(line).get("gh", []) for line in open(os.environ["FAKE_LOG"])]
             made = [c for c in made if c[:2] == ["pr", "create"]]
-            numbers = re.findall(r"Fixes #(\\d+)", made[-1][made[-1].index("--body") + 1]) if made else []
+            body = made[-1][made[-1].index("--body") + 1] if made else ""
+            numbers = re.findall(r"Fixes #(\\d+)", body)
         closes = [{"number": int(n)} for n in numbers]
         print(json.dumps({"state": "MERGED" if merged else "OPEN", "baseRefName": os.environ.get("FAKE_PR_BASE", "main"),
                           "url": "https://github.com/example/demo/pull/42", "isCrossRepository": False,
-                          "headRefOid": head, "number": 42, "isDraft": False, "body": "",
+                          "headRefOid": head, "number": 42, "isDraft": False, "body": body,
                           "closingIssuesReferences": closes,
                           "mergeStateStatus": os.environ.get("FAKE_MERGE_STATE", "CLEAN"),
                           "reviewDecision": "", "reviewRequests": []}))
