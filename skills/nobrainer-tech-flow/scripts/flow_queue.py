@@ -39,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import load, config_path, state_dir, write_atomic  # noqa: E402
 from flow_dod import parse  # noqa: E402
 from flow_lock import held  # noqa: E402
+import flow_merge  # noqa: E402
 
 
 def label_consent(cwd: Path, target: str | None = None) -> tuple[bool, str]:
@@ -123,14 +124,14 @@ def issues_with_open_prs(cwd: Path) -> set[str] | None:
     """Issues an open PR already closes: they resume on that PR, never join another bundle.
     None when GitHub cannot be read."""
     done = subprocess.run(["gh", "pr", "list", "--state", "open", "--limit", "500", "--json",
-                           "closingIssuesReferences"], cwd=cwd, capture_output=True, text=True, check=False)
+                           "url,closingIssuesReferences"], cwd=cwd, capture_output=True, text=True, check=False)
     try:
         prs = json.loads(done.stdout) if done.returncode == 0 else None
     except ValueError:
         prs = None
     if not isinstance(prs, list):
         return None
-    return {str(ref["number"]) for pr in prs for ref in pr.get("closingIssuesReferences") or [] if ref.get("number")}
+    return {str(ref["number"]) for pr in prs for ref in flow_merge.own_refs(pr)}
 
 
 def queue_lock(folder: Path, wait: float = 10.0):
@@ -233,6 +234,7 @@ def main(argv: list[str] | None = None, *, before_claim: Callable[[dict, bool], 
             if chosen is None:
                 print("QUEUE_EMPTY: nothing ready")
                 return 4
+            args.bundle = min(args.bundle, 9)  # GitHub links at most 10 issues to one PR
             busy: set[str] | None = set()
             if args.bundle > 0 and source == "issues" and not args.issues_json:
                 busy = issues_with_open_prs(args.cwd)

@@ -11,7 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills" / "nobrainer-tech-flow" / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
+import autopilot_github  # noqa: E402
 import flow_config  # noqa: E402
+import flow_merge  # noqa: E402
 from test_flow_autopilot import AutopilotCase  # noqa: E402
 from test_issue_labels_bundles import item  # noqa: E402
 
@@ -89,6 +91,22 @@ class BundleSafetyTests(AutopilotCase):
         done = self.autopilot("--execute", "--max-items", "2", plan={"5": "commit", "7": "commit"}, issues=ISSUES)
         self.assertIn("ITEM 7:", done.stdout)
         self.assertNotIn("ITEM 6:", done.stdout)
+
+
+class CoveredKeyTests(unittest.TestCase):
+    def test_only_own_issues_count_and_body_keywords_do(self) -> None:
+        facts = {"url": "https://github.com/acme/app/pull/3", "body": "Fixes #8\nTask file `.nobrainer/tasks/don't break.md`",
+                 "closingIssuesReferences": [{"number": 6, "repository": {"name": "other", "owner": {"login": "acme"}}},
+                                             {"number": 7, "repository": {"name": "app", "owner": {"login": "acme"}}}]}
+        self.assertEqual({"issue-7", "issue-8", "file-don't break"}, flow_merge.covered_keys(facts))
+
+    def test_unmark_reopens_a_task_file_the_runner_put_in_review(self) -> None:
+        import tempfile  # noqa: PLC0415
+        with tempfile.TemporaryDirectory() as tmp:
+            task = Path(tmp) / "6.md"
+            task.write_text("# Task 6\nSTATUS: IN_REVIEW\n", encoding="utf-8")
+            autopilot_github.unmark(Path(tmp), Path(tmp), {"source": "files", "next": "6"}, False)
+            self.assertIn("STATUS: OPEN", task.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

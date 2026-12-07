@@ -37,7 +37,7 @@ from flow_config import state_dir  # noqa: E402
 
 FIELDS = ("number,url,state,isDraft,baseRefName,headRefOid,mergeStateStatus,reviewDecision,reviewRequests,"
           "body,closingIssuesReferences")  # closingIssuesReferences carries each issue's repository
-TASK_FILE = re.compile(r"\.nobrainer/tasks/([^`'\"\n/]+?)\.md")  # spaces allowed, as task files allow them
+TASK_FILE = re.compile(r"\.nobrainer/tasks/([^`\"\n/]+?)\.md")  # spaces allowed, as task files allow them
 MERGEABLE = ("CLEAN", "HAS_HOOKS", "UNSTABLE")  # UNSTABLE: only checks that are not required fail
 PR_URL = re.compile(r"https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)")
 THREADS = ("query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name)"
@@ -147,10 +147,25 @@ def criteria_text(cwd: Path | str, record: dict, repo: str | None = None) -> str
         return None
 
 
+CLOSES = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)\b")
+
+
+def own_refs(facts: dict) -> list[dict]:
+    """Closing references to issues of the PR's own repository (a foreign #6 is not our #6)."""
+    own = (pr_repo(facts) or "").split("/", 1)[-1].lower()
+    def repo(ref: dict) -> str:
+        found = ref.get("repository") or {}
+        return f"{(found.get('owner') or {}).get('login', '')}/{found.get('name', '')}".lower()
+    return [ref for ref in facts.get("closingIssuesReferences") or []
+            if ref.get("number") and (not own or not ref.get("repository") or repo(ref) == own)]
+
+
 def covered_keys(facts: dict) -> set[str]:
-    """The DoD keys a PR covers: each issue it closes and each task file its body names."""
-    keys = {f"issue-{ref['number']}" for ref in facts.get("closingIssuesReferences") or [] if ref.get("number")}
-    return keys | {f"file-{stem}" for stem in TASK_FILE.findall(facts.get("body") or "")}
+    """The DoD keys a PR covers: each own issue it closes or its body closes by keyword (GitHub
+    links those only on the default branch) and each task file its body names."""
+    body = facts.get("body") or ""
+    keys = {f"issue-{ref['number']}" for ref in own_refs(facts)} | {f"issue-{n}" for n in CLOSES.findall(body)}
+    return keys | {f"file-{stem}" for stem in TASK_FILE.findall(body)}
 
 
 def foreign_issues(facts: dict) -> list[str]:

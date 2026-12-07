@@ -239,6 +239,9 @@ class Runner:
         members = [item for item in lost if item != picked["next"]]
         if members:  # still open on GitHub: free them for a later run
             self.release(picked["next"], members)
+            labels_ok = picked["source"] == "issues" and self.allowed("issues")
+            for member in members:
+                hub.unmark(self.repo, flow_config.state_dir(self.repo) / "tasks", {**picked, "next": member}, labels_ok)
             entry["bundle"] = [item for item in entry.get("bundle", []) if item not in members]
         done = [item for item in bundle.members(picked) if item not in lost]
         entry["state"] = "NEEDS_REVIEW" if picked["next"] in lost else "MERGED"

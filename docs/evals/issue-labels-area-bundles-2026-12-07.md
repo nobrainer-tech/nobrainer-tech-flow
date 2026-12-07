@@ -23,7 +23,11 @@ without reading every issue.
 - The unattended runner keeps every bundled item honest: members carry their lead, a failed
   claim release waits as `CLAIM_RELEASE_PENDING` and is retried on its own, a dropped item waits
   for a later run, a blocked lead keeps its members out, and a PR is merged only when it still
-  closes or names every member; a merged PR that missed a member releases it.
+  closes or names every member; a merged PR that missed a member releases it and removes the
+  runner's review marker, so the queue offers it again.
+- A PR covers an issue it closes in its own repository or names with a closing keyword in its
+  body (GitHub links those only on the default branch); a same-numbered issue in another
+  repository does not count. A bundle holds at most ten issues, GitHub's limit per PR.
 
 ## Check
 
