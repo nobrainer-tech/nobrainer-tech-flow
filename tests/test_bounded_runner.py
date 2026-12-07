@@ -384,6 +384,9 @@ class BoundedRunnerTests(unittest.TestCase):
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
+                # A suite started as a background job inherits SIGINT as ignored, and
+                # Python then never raises KeyboardInterrupt; restore the default (#238).
+                preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
             )
             child_pid = self.wait_for_published_pid(child_pid_path)
             runner.send_signal(signal.SIGINT)
