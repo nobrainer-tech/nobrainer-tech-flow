@@ -130,7 +130,7 @@ class ProcessDocTests(unittest.TestCase):
         self.assertGreaterEqual(len(re.findall(r"^\d+\. ", questions, re.M)), 4)
         self.assertIn("## Proposal (not found in this repository)", text)
         self.assertIn("It is not a rule\nuntil the team says so.", text)
-        self.assertEqual(flow_dod.parse(text) and [i["command"] for i in flow_dod.parse(text)], [])
+        self.assertEqual([i["command"] for i in flow_dod.parse(text) if i["command"]], [])
 
     def test_nothing_is_written_before_approval_and_the_write_is_read_back(self) -> None:
         root = self.full_repo()

@@ -55,7 +55,9 @@ Report each one to the owner; never pick one silently.
    show as missing.
 2. Show the whole preview with its questions and contradictions, and ask the owner to
    approve it and the target path (default `docs/PROCESS.md`). Answers to questions are
-   edits the owner approves, not guesses.
+   edits the owner approves, not guesses. Ask the owner to read every definition of done
+   command: `flow_dod.py` later runs them as written, so a command copied from an
+   untrusted repository's CI is approved code.
 3. After approval, write exactly the approved bytes and read them back:
 
    ```bash
