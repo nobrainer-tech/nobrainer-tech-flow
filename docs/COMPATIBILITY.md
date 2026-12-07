@@ -150,8 +150,10 @@ one small `NOBRAINER_BOOTSTRAP_V1` routing context, but they must not copy or
 rewrite skill bodies.
 
 - Claude and Cursor hooks emit exactly one platform-specific JSON field.
-- OpenCode and Pi detect their marker so one request never carries the bootstrap
-  twice. OpenCode prefixes the first user message's text and, when that message
+- OpenCode and Pi recognise the block they added (a user text that starts with the
+  whole bootstrap, or OpenCode's own synthetic part) so one request never carries the
+  bootstrap twice. A message that only mentions or quotes the marker still gets it.
+  OpenCode prefixes the first user message's text and, when that message
   has none (after a compaction), adds a synthetic text part. Pi adds it to every
   model request that lacks it, because the host rebuilds the message list per
   request.
