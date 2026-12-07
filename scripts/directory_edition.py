@@ -66,7 +66,27 @@ REWRITES: dict[str, list[tuple[str, str]]] = {
     "skills/nobrainer-tech-flow/references/setup.md": [
         ("- A PR merges without asking once its DoD is met on its head commit (Flow `flow_merge.py`).\n",
          f"- A PR merges once its DoD is met on its head commit, {ASK}.\n"),
-        ("Install the complete curated eighteen-skill set", "Install the complete curated seventeen-skill set"),
+        ("Prefer the active client's native plugin or Agent Skills mechanism. For a local\n"
+         "checkout, dry-run `scripts/install_skills.py`, inspect every target, then apply.\n"
+         "Existing foreign targets are conflicts, never overwrite candidates.\n\n"
+         "Install the short global routing instruction through\n"
+         "`scripts/install_personalization.py --client CLIENT`: preview first and\n"
+         "apply only to the client's verified instruction path. Record a resolved\n"
+         "global wiki with `--wiki-root PATH` when applicable; otherwise leave\n"
+         "discovery in project setup. Codex and Claude imports may share one rule\n"
+         "owner. Never infer client loading from the file write.\n\n"
+         "Install the complete curated eighteen-skill set unless the owner deliberately\n"
+         "requests an exact subset. Restart the client, read back loaded skills and run the\n"
+         "clean-session acceptance in `docs/COMPATIBILITY.md` when available. Files on\n"
+         "disk and an installer exit code prove installation only, not routing.\n",
+         "In this edition the client's plugin manager installs and upgrades Flow. The agent runs\n"
+         "no installer, fetches no release and changes no installed file. For an install or\n"
+         "upgrade request, compare the installed and latest versions ([release check](daily-update.md))\n"
+         "and ask the user to install or update the plugin in the client's plugin manager.\n\n"
+         "The plugin ships the complete curated seventeen-skill set. Once the user has installed\n"
+         "or updated it and restarted the client, read back the loaded skills and run the\n"
+         "clean-session acceptance when available. Files on disk prove installation only,\n"
+         "not routing.\n"),
         ("compare the eighteen curated skills", "compare the seventeen curated skills"),
     ],
     "skills/nobrainer-tech-flow/references/init.md": [
@@ -234,7 +254,8 @@ EDITION_RULES = (
      re.compile(r"nobrainer-browser|claude in chrome|remote[- ]debugging|browser[- ]profile|browser[- ]session",
                 re.IGNORECASE)),
     ("self-update or download-and-run",
-     re.compile(r"check_flow_update|safe upgrade|eval \"\$\(|\bcurl\b", re.IGNORECASE)),
+     re.compile(r"check_flow_update|safe upgrade|eval \"\$\(|\bcurl\b|install_skills\.py|install_personalization\.py",
+                re.IGNORECASE)),
 )
 
 

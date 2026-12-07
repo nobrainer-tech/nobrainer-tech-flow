@@ -38,6 +38,8 @@ Cost: run 1 took 9 turns and USD 0.31; run 2 took 10 turns and USD 0.37.
 
 - Other clients; they keep their levels in [compatibility](../COMPATIBILITY.md).
 - The directory's own scan and policy review of the 2.15.3 edition; that happens after submission.
+- The edition's `setup.md` install and upgrade section, rewritten after these runs in review of
+  the pull request. Neither run read it; `tests/test_directory_edition.py` checks the shipped text.
 
 Verdict for Claude Code 2.1.337 with `claude-opus-5-5`:
 

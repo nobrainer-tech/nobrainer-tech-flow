@@ -16,6 +16,10 @@ A patch release for the Claude directory edition only. Flow itself works exactly
 - **No download-and-run shapes in the edition's text.** The `eval "$(...)"` launch line in
   `config.md` and the `curl` reproduction commands in `nobrainer-writing` become a printed
   setting and a raw HTTP request. A new `EDITION_RULES` entry refuses such text in the copy.
+- **Install and upgrade go through the plugin manager.** The edition's `setup.md` no longer
+  routes an install or upgrade to `install_skills.py` or `install_personalization.py`; it
+  compares versions and hands the update to the user's plugin manager. The same rule
+  refuses either installer name in the copy.
 - The browser module stays out and every merge still waits for the user's yes.
 
 ## v2.15.2 - 2026-12-07
