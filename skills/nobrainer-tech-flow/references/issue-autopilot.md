@@ -18,8 +18,8 @@ python3 <flow-skill-dir>/scripts/flow_autopilot.py status
 ```
 
 Per item it picks and claims (`flow_queue.py`), creates `.claude/worktrees/autopilot-<id>`
-on `autopilot/<id>` from the just-fetched `origin/<base>`, runs the host CLI headless with
-the caps above and the project's launch window, pushes only `autopilot/<id>`, checks the
+on `<prefix><id>` from the just-fetched `origin/<base>`, runs the host CLI headless with
+the caps above and the project's launch window, pushes only `<prefix><id>`, checks the
 DoD on that head, and after 3 failed rounds marks the item blocked; later runs skip it until
 a person resets it. A task-file item's prompt names the file in the main checkout. A verdict only a
 person can settle (`NEEDS_MANUAL`, `UNTRUSTED`) ends the rounds at once. Pushed work
@@ -37,6 +37,12 @@ and checks consent for that repository. Items waiting for a person, checks or a 
 without using a `--max-items` slot. A line `NEEDS_DECISION: ...` in the agent's output is a gate: one
 notification, then the next item. State lives in `.nobrainer/autopilot/state.json` in
 the main checkout.
+
+The branch prefix is `autopilot.branch_prefix` in `.nobrainer/flow.json` (default
+`autopilot/`). A repository whose rules let only some branches merge into the base, for
+example only `release/*` into `main`, sets one that matches them:
+`flow_config.py set autopilot.branch_prefix=release/autopilot-`. The worktree name does not
+change, and `--execute` refuses an item whose branch would be the base branch itself.
 
 ## Start record
 

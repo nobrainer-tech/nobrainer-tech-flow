@@ -5,7 +5,7 @@
   "description": "The file .nobrainer/flow.json in the main checkout. It stays out of Git through .git/info/exclude. skills/nobrainer-tech-flow/scripts/flow_config.py is the reference validator; this schema documents the same rules.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "init", "project", "wiki", "tracker", "pr", "context", "workers", "decisions", "consents"],
+  "required": ["schema_version", "init", "project", "wiki", "tracker", "pr", "context", "workers", "autopilot", "decisions", "consents"],
   "properties": {
     "schema_version": {"const": 2},
     "init": {
@@ -80,6 +80,14 @@
       "properties": {
         "series": {"enum": ["reuse", "new"]},
         "max_parallel": {"type": "integer", "minimum": 1, "maximum": 16}
+      }
+    },
+    "autopilot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["branch_prefix"],
+      "properties": {
+        "branch_prefix": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_/-]{0,59}$", "not": {"pattern": "//"}, "default": "autopilot/", "description": "The autopilot pushes each item to <branch_prefix><id>, for example release/autopilot- where only release/* may merge into the base branch. A file without this section reads as autopilot/."}
       }
     },
     "decisions": {
