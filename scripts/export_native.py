@@ -9,8 +9,8 @@ without an extension that is not a license, a readme or .gitignore; the manifest
 version). Both rules come from verify_native_export.file_problem. It also omits the
 maintainer-only files in DIRECTORY_OMIT, so the copy stays under the directory's 500 KiB text
 limit for an unverified organization (TEXT_BUDGET), and applies the directory edition
-(directory_edition.py): it leaves out the browser module and makes every merge wait for the
-user's yes. From the ZIP it also takes LICENSE, SECURITY.md,
+(directory_edition.py): it leaves out the browser module, makes every merge wait for the
+user's yes and leaves every update to the plugin manager. From the ZIP it also takes LICENSE, SECURITY.md,
 docs/CHAT_PLUGINS.md and docs/PRIVACY.md. From the current copy it keeps the files only
 the copy has (README.md, the brand icon, the marketplace manifest, the CI workflow) and the
 copy's own listing fields in .claude-plugin/plugin.json, and repins the CI workflow's
@@ -86,9 +86,10 @@ def build(payload: bytes, tag: str, commit: str, current: dict[str, bytes]) -> d
         "tag": tag,
         "commit": commit,
         "distribution_repository": DISTRIBUTION,
-        "edition": "Claude directory edition: the browser module is left out and every merge waits for the user's yes",
+        "edition": "Claude directory edition: the browser module is left out, every merge waits for the user's yes "
+                   "and the plugin manager owns every update",
         "skill_bodies": "canonical release with scripts, maintainer-only files and the browser module omitted; "
-                        "merge wording rewritten by scripts/directory_edition.py",
+                        "merge, update and download-and-run wording rewritten by scripts/directory_edition.py",
         "plugin_zip_sha256": hashlib.sha256(payload).hexdigest(),
     })
     return files

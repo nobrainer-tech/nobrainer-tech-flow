@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## v2.15.3 - 2026-12-07
+
+A patch release for the Claude directory edition only. Flow itself works exactly as in
+2.15.2 on GitHub, npm, the plugin ZIP and the MCP server.
+
+- **The directory edition never updates itself.** The directory refused the 2.15.2 copy
+  because "code is downloaded and run, or swapped in, after review": by default Flow checked
+  for a release once a day and installed it itself. In the edition the client's plugin
+  manager owns every update; the agent only names the installed and the latest version when
+  asked. `daily-update.md` is replaced whole and guarded by the hash of its reviewed
+  canonical text (`REPLACE_FILES`), so a canonical change fails the export until reviewed.
+- **No download-and-run shapes in the edition's text.** The `eval "$(...)"` launch line in
+  `config.md` and the `curl` reproduction commands in `nobrainer-writing` become a printed
+  setting and a raw HTTP request. A new `EDITION_RULES` entry refuses such text in the copy.
+- **Install and upgrade go through the plugin manager.** The edition's `setup.md` no longer
+  routes an install or upgrade to `install_skills.py` or `install_personalization.py`; it
+  compares versions and hands the update to the user's plugin manager. The same rule
+  refuses either installer name in the copy.
+- The browser module stays out and every merge still waits for the user's yes.
+
 ## v2.15.2 - 2026-12-07
 
 A patch release with a separate edition for the Claude plugin directory. Flow itself works
