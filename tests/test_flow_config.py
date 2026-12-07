@@ -82,6 +82,10 @@ class SchemaTests(unittest.TestCase):
             "context key missing": {"context": {"compact_after_task_tokens": None, "safety_window_tokens": None}},
             "consent in the repository": {"consents": {"auto_merge": {"decision": "allow"}}},
             "too many workers": {"workers": {"series": "reuse", "max_parallel": 99}},
+            "empty branch prefix": {"autopilot": {"branch_prefix": ""}},
+            "branch prefix with dots": {"autopilot": {"branch_prefix": "release/../main-"}},
+            "branch prefix with a space": {"autopilot": {"branch_prefix": "release autopilot-"}},
+            "branch prefix with a double slash": {"autopilot": {"branch_prefix": "release//"}},
         }
         for name, change in cases.items():
             with self.subTest(name):
@@ -89,6 +93,19 @@ class SchemaTests(unittest.TestCase):
                 document.update(change)
                 with self.assertRaises(flow_config.ConfigError):
                     flow_config.validate(document)
+
+
+    def test_a_file_without_the_autopilot_section_keeps_the_default_prefix(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            path = Path(raw) / "flow.json"
+            document = json.loads(json.dumps(flow_config.DEFAULT))
+            del document["autopilot"]
+            path.write_text(json.dumps(document), encoding="utf-8")
+            status, loaded = flow_config.load(path)
+            self.assertEqual("V2", status)
+            self.assertEqual({"branch_prefix": "autopilot/"}, loaded["autopilot"])
+            flow_config.set_values(path, ["autopilot.branch_prefix=release/autopilot-"])
+            self.assertEqual("release/autopilot-", flow_config.load(path)[1]["autopilot"]["branch_prefix"])
 
 
 class MigrationTests(unittest.TestCase):

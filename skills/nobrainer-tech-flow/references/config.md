@@ -51,6 +51,7 @@ overwritten.
 | `context.large_task_window_tokens` | `600000` | The window for a large task, chosen before launch. |
 | `context.compact_after_task_tokens` | `200000` | Above this, compact at the next task boundary. |
 | `workers.series`, `max_parallel` | `reuse`, `1` | One standing worker per series; raise parallelism only for file-disjoint work. |
+| `autopilot.branch_prefix` | `autopilot/` | The autopilot pushes each item to `<prefix><id>`; set `release/autopilot-` where only `release/*` may merge into the base. A file without it reads as the default. |
 | `decisions` | `null` | The optional-decisions profile; `null` until the user answers once. |
 | `consents` | `{}` | Always empty here. |
 

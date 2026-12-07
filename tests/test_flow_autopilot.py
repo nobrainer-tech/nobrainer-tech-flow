@@ -135,8 +135,10 @@ class AutopilotCase(unittest.TestCase):
         flow_config.set_values(flow_config.config_path(self.repo), ["init.state=ready", "tracker.mode=issues",
                                                                      "pr.open=allowed"])
 
-    def autopilot(self, *args: str, plan: dict | None = None) -> subprocess.CompletedProcess:
+    def autopilot(self, *args: str, plan: dict | None = None, issues: list | None = None) -> subprocess.CompletedProcess:
         env = dict(self.env, FAKE_PLAN=json.dumps(plan or {}))
+        if issues is not None:
+            env["FAKE_ISSUES"] = json.dumps(issues)
         return subprocess.run([sys.executable, str(AUTOPILOT), "--cwd", str(self.repo), "run", "--notify",
                                self.notifier, *args], capture_output=True, text=True, env=env, check=False)
 
@@ -186,6 +188,24 @@ class AutopilotTests(AutopilotCase):
         self.assertFalse(any(c[:2] == ["pr", "merge"] for c in gh))
         self.assertEqual(1, len(self.notes.read_text(encoding="utf-8").splitlines()))
         self.assertEqual("https://github.com/example/demo/pull/42", self.state()["items"]["5"]["pr"])
+
+    def test_a_branch_prefix_names_the_pushed_branch_but_never_the_base(self) -> None:
+        flow_config.set_values(flow_config.config_path(self.repo),
+                               ["pr.auto_merge=false", "autopilot.branch_prefix=release/autopilot-"])
+        self.grant("open_pr")
+        done = self.autopilot("--execute", plan={"5": "commit"})
+        self.assertIn("ITEM 5: READY_TO_MERGE (rounds 1, DoD PASS)", done.stdout)
+        worktree = self.repo / ".claude" / "worktrees" / "autopilot-5"  # the worktree name stays
+        self.assertEqual(git(worktree, "rev-parse", "HEAD"),
+                         git(self.origin, "rev-parse", "refs/heads/release/autopilot-5"))
+        create = next(c["gh"] for c in self.calls() if c.get("gh", [])[:2] == ["pr", "create"])
+        self.assertIn("release/autopilot-5", create)
+        refused = self.autopilot("--execute", "--base", "release/autopilot-6", plan={"6": "commit"},
+                                 issues=[{"number": 6, "title": "Base", "labels": [], "createdAt": "2026-12-02",
+                                          "body": DOD}])
+        self.assertIn("ITEM 6: ERROR", refused.stdout)
+        self.assertIn("push to the base branch release/autopilot-6", refused.stdout)
+        self.assertNotIn("release/autopilot-6", git(self.origin, "branch", "--list", "release/*"))
 
     def test_three_failed_rounds_block_the_item_with_one_notification(self) -> None:
         done = self.autopilot("--execute", plan={"5": "nothing"})

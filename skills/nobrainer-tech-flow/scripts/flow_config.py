@@ -13,6 +13,7 @@ import argparse
 import copy
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -42,11 +43,15 @@ DEFAULT = {
     "context": {"compact_after_task_tokens": 200_000, "safety_window_tokens": 400_000,
                 "large_task_window_tokens": 600_000},
     "workers": {"series": "reuse", "max_parallel": 1},
+    # The autopilot pushes each item to <branch_prefix><id>; a repository whose rules let only
+    # some branches reach the base (for example release/*) sets a prefix that matches them.
+    "autopilot": {"branch_prefix": "autopilot/"},
     # null until the user answers the optional-decisions question once (ask-once).
     "decisions": None,
     # Always empty here: consent records live in the user's store, never in the repo.
     "consents": {},
 }
+BRANCH_PREFIX = re.compile(r"[A-Za-z0-9][A-Za-z0-9_/-]{0,59}")
 CONTEXT_KEYS = ("compact_after_task_tokens", "safety_window_tokens", "large_task_window_tokens")
 SCOPES = ("issues", "priorities", "open_pr", "auto_merge", "wiki_write", "wiki_schedule", "routines",
           "push_base", "delete")
@@ -202,6 +207,10 @@ def validate(value) -> dict:
     workers = value["workers"]["max_parallel"]
     if type(workers) is not int or not 1 <= workers <= 16:
         errors.append("workers.max_parallel must be an integer from 1 to 16")
+    prefix = value["autopilot"]["branch_prefix"]
+    if not isinstance(prefix, str) or not BRANCH_PREFIX.fullmatch(prefix) or "//" in prefix:
+        errors.append("autopilot.branch_prefix must start with a letter or digit and hold up to 60 "
+                      "letters, digits, '_', '-' or single '/'")
     if value["consents"] != {}:
         errors.append("consents must stay empty here; consent records live in the user's consent store")
     if errors:
@@ -261,6 +270,9 @@ def load(path: Path) -> tuple[str, dict | None]:
     if isinstance(raw, dict) and isinstance(raw.get("context"), dict):
         # Early v2 files predate the large-task window: read them as the host policy (null).
         raw["context"].setdefault("large_task_window_tokens", None)
+    if isinstance(raw, dict) and raw.get("schema_version") == SCHEMA_VERSION:
+        # Files written before the autopilot section keep the default branch prefix.
+        raw.setdefault("autopilot", copy.deepcopy(DEFAULT["autopilot"]))
     try:
         return "V2", validate(raw)
     except ConfigError:

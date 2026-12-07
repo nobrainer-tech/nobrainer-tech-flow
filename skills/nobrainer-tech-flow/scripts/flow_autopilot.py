@@ -5,10 +5,11 @@
 writes nothing). With `--execute`, per item (references/issue-autopilot.md, Runner):
 
 1. `flow_queue.py next` picks and claims it; a fresh worktree `.claude/worktrees/
-   autopilot-<id>` on `autopilot/<id>` from the fetched `origin/<base>` (or resumed).
+   autopilot-<id>` on `<prefix><id>` (`autopilot.branch_prefix`, default `autopilot/`)
+   from the fetched `origin/<base>` (or resumed).
 2. The host CLI runs headless there under caps (turns and budget where the CLI has
    them, a time cap that stops its whole process group, the launch window). The agent
-   commits; the runner pushes, and only to `autopilot/<id>`.
+   commits; the runner pushes, and only to `<prefix><id>`, never to the base branch.
 3. The DoD is checked on the pushed head; failed rounds go back to the agent, and after
    `--max-rounds` the item is `BLOCKED` (later runs skip it). `NEEDS_MANUAL`/`UNTRUSTED` go to a person.
 4. Pushed work gets a PR whatever the verdict (`pr.open` allowed, `open_pr` consent;
@@ -138,7 +139,8 @@ class Runner:
         safe = re.sub(r"[^A-Za-z0-9._-]", "-", item_id)[:60]
         if safe != item_id:  # changed by the cleanup: a suffix keeps distinct keys apart
             safe = f"{safe[:51]}-{hashlib.sha256(item_id.encode()).hexdigest()[:8]}"
-        return self.repo / ".claude" / "worktrees" / f"autopilot-{safe}", f"autopilot/{safe}"
+        prefix = self.config["autopilot"]["branch_prefix"]  # the worktree name never changes
+        return self.repo / ".claude" / "worktrees" / f"autopilot-{safe}", f"{prefix}{safe}"
 
     def brief(self, picked: dict, feedback: str) -> str:
         source = (f"issue #{picked['next']}" if picked["source"] == "issues"
@@ -238,6 +240,8 @@ class Runner:
         item_id = picked["next"]
         entry = self.item(item_id)
         path, branch = self.worktree(item_id)
+        if branch == self.base:  # the runner pushes only its own branch, never the base
+            raise RuntimeError(f"autopilot.branch_prefix makes item {item_id} push to the base branch {branch}")
         hub.prepare_worktree(self.repo, self.base, path, branch)
         entry.update(branch=branch, worktree=str(path), state="WORKING", title=picked["title"],
                      source=picked["source"], pid=os.getpid())

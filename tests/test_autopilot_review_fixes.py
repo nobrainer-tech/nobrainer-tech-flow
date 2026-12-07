@@ -193,7 +193,7 @@ class FourthReviewTests(ThirdReviewTests):
         import flow_autopilot  # noqa: PLC0415
 
         runner = flow_autopilot.Runner.__new__(flow_autopilot.Runner)
-        runner.repo = self.repo
+        runner.repo, runner.config = self.repo, flow_autopilot.flow_config.DEFAULT
         first, second = runner.worktree("5 extra"), runner.worktree("5-extra")
         self.assertNotEqual(first[1], second[1])
         self.assertNotEqual(first[0], second[0])
