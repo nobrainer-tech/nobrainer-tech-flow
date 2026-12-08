@@ -3,10 +3,10 @@
   "source_path": null,
   "website_commit": null,
   "website_dirty": null,
-  "snapshot_date": "2026-11-27",
-  "snapshot_sha256": "9e622899c7094f44fa0790cec15f7e90b6f0877bcc35d4e4eac65bd90b9b5f2a",
+  "snapshot_date": "2026-12-06",
+  "snapshot_sha256": "b9f79a1495deec67ce5c9152e3ce939d06594787666fc53ada1a81efb4863bf0",
   "inputs": {
-    "task-data.json": "e817cba453ca3c626ecf269e4da77c2e732ec36d957fa8c2623df9e1a4dae67e",
+    "task-data.json": "3481cc037d924678b0032aceab931a304634f91538e2e96a04c702eb5868bf62",
     "task-router-core.js": "3c3eceae6384851a00597831df94613afea459c1bd97a8b2156f819e24110329",
     "task-app-defaults.js": "b4a80e2a442b7d2b3cba0f86ef616f2d8147032bedf9839c7d3abcd7b630dd14",
     "task-model-policy.js": "91334e94da6473639fec514696060518c72917a58fb960747fb6b1e58812feca",

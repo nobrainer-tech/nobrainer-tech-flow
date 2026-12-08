@@ -21,13 +21,13 @@ const NOW = new Date(Date.parse(SNAPSHOT.fetched_at) + 3600000);
 const pickOf = (input: Record<string, unknown>) =>
   ((recommendFlowModel(input, NOW) as { shortlist: Entry[] }).shortlist).filter(e => e.eligible !== false).map(e => e.model + '@' + (e.effort ?? 'default'));
 
-// Captured from the website's rank() on 2026-11-27, fetchedAt 2026-11-27T05:30:04.450355+00:00,
-// snapshotId sha256:5c879f59e4acbc77e97f56b09f386cd04337024c3e000cb4002adea4a3d47135
-// (daily-refresh candidate; router modules identical to the published site on 2026-11-27).
+// Captured from the website's rank() on 2026-12-08, fetchedAt 2026-12-06T01:34:22.149744+00:00,
+// snapshotId sha256:bdc3cfeedd8b018ba026f550590caed8938c8262d81fd5a7a149fe5564b49730
+// (the capture published on the site on 2026-12-06; router modules unchanged since 2026-11-27).
 // Date.now() at fetchedAt + 1 h, app opencode via ocx:
 // the first three distinct models of its eligible pool.
 const CAPTURE_INPUTS = {
-  'task-data.json': 'e817cba453ca3c626ecf269e4da77c2e732ec36d957fa8c2623df9e1a4dae67e',
+  'task-data.json': '3481cc037d924678b0032aceab931a304634f91538e2e96a04c702eb5868bf62',
   'task-router-core.js': '3c3eceae6384851a00597831df94613afea459c1bd97a8b2156f819e24110329',
   'task-app-defaults.js': 'b4a80e2a442b7d2b3cba0f86ef616f2d8147032bedf9839c7d3abcd7b630dd14',
   'task-model-policy.js': '91334e94da6473639fec514696060518c72917a58fb960747fb6b1e58812feca'
@@ -42,12 +42,12 @@ const FIXED: [Record<string, unknown>, string[]][] = [
   ...['coding', 'Coding', 'CODING', 'cOdInG', ' Coding ', '\tcOdInG\n'].map(task =>
     [{ task, have: ['openai', 'anthropic'], priority: 'quality' },
       ['anthropic/claude-sonnet-5-5@max', 'openai/gpt-6.2-sol@max', 'openai/gpt-6.1-terra@max']] as [Record<string, unknown>, string[]]),
-  [{ task: 'instructions' }, ['opencode-zen/gemini-4-neon@high']],
+  [{ task: 'instructions' }, ['anthropic/claude-sonnet-5-5@max']],
   // An app beside an explicit plan does not narrow it (the site has no app filter).
   [{ task: 'Coding', have: ['muse', 'deepseek'], priority: 'quality' }, ['deepseek/deepseek-flash@max']],
   // The free Zen plan ranks only -free route IDs.
   [{ task: 'terminal-coding', have: ['zenfree'], priority: 'quality' },
-    ['opencode-zen/deepseek-v4.1-flash-free@max', 'opencode-zen/hy4-flash-free@none', 'opencode-zen/beam-free@none']]
+    ['opencode-zen/deepseek-v4.1-flash-free@max', 'opencode-zen/hy4-flash-free@none', 'opencode-zen/nemotron-3.5-super-vl-free@none']]
 ];
 
 describe('ranking parity with the site router', () => {
