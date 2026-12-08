@@ -142,6 +142,9 @@ class ReadinessTests(MergeCase):
                         body="Fixes #5\nWith `Fixes #7`, ``Fixes #10`` and\n```\nCloses #8\n```\n"
                         "~~~text\nFixes #11\n~~~\n<!-- resolves #9 -->\n````\nFixes #12")
         self.assertEqual([], flow_merge.readiness(self.repo, quoting))  # a quoted keyword claims nothing
+        stray = facts(baseRefName="release", closingIssuesReferences=[],
+                      body="Fixes #5\n\nUse `` for empty code.\n\nFixes #6\n\nTests: `pytest`.")
+        self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(stray))  # no span across paragraphs
 
     def test_a_bare_task_path_with_an_apostrophe_is_reported_not_skipped(self) -> None:
         self.dod("PASS")
