@@ -138,6 +138,9 @@ class ReadinessTests(MergeCase):
         self.dod("PASS", key="issue-6")
         self.assertEqual([], flow_merge.readiness(self.repo, pr))
         self.assertEqual(set(), flow_merge.covered_keys(pr))  # what GitHub closes after the merge: none
+        quoting = facts(baseRefName="release", closingIssuesReferences=[],
+                        body="Fixes #5\nWith `Fixes #7` and\n```\nCloses #8\n```\n<!-- resolves #9 -->")
+        self.assertEqual([], flow_merge.readiness(self.repo, quoting))  # a quoted keyword claims nothing
 
     def test_a_bare_task_path_with_an_apostrophe_is_reported_not_skipped(self) -> None:
         self.dod("PASS")

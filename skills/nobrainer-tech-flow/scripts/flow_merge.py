@@ -41,6 +41,7 @@ TASK_FILE = re.compile(r"\.nobrainer/tasks/([^`'\"\n/]+?)\.md")  # spaces allowe
 TASK_CODE = re.compile(r"`\.nobrainer/tasks/([^`\n/]+?)\.md`")  # in backticks, as the runner writes it: ' allowed
 TASK_LOOSE = re.compile(r"\.nobrainer/tasks/([^`\"\n/]+?)\.md")  # ' allowed: finds bare paths TASK_FILE cannot read
 CLOSES = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b")  # own issues only: no owner/repo
+QUOTED = re.compile(r"```.*?```|`[^`\n]*`|<!--.*?-->", re.S)  # code and comments quote a keyword, they claim nothing
 MERGEABLE = ("CLEAN", "HAS_HOOKS", "UNSTABLE")  # UNSTABLE: only checks that are not required fail
 PR_URL = re.compile(r"https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)")
 THREADS = ("query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name)"
@@ -172,8 +173,10 @@ def covered_keys(facts: dict) -> set[str]:
 def required_keys(facts: dict) -> set[str]:
     """The DoD keys the merge gate requires: every covered key and each issue the body closes by
     keyword. Off the default branch GitHub links none of them, so the keyword is the only sign that
-    the PR claims the issue; the gate must not pass it without that issue's DoD."""
-    return covered_keys(facts) | {f"issue-{number}" for number in CLOSES.findall(facts.get("body") or "")}
+    the PR claims the issue; the gate must not pass it without that issue's DoD. A keyword in code
+    or an HTML comment is a quote, not a claim."""
+    prose = QUOTED.sub(" ", facts.get("body") or "")
+    return covered_keys(facts) | {f"issue-{number}" for number in CLOSES.findall(prose)}
 
 
 def unread_task_paths(facts: dict) -> list[str]:
