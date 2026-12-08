@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fallback review when no bot reviews a PR.** A new Review reference,
+  `fallback-review.md`, describes how a separate local model can stand in for a review bot
+  that is out of credits or silent. It covers when to start one, which paths each reviewer may
+  not review, a fresh checkout of the head, a fixed answer form, and a PR comment marker that
+  caches the verdict on head, base and diff. The verdict binds and the rounds are capped.
+  Gate 7 of the PR Definition of Done links it.
 - **Four standard issue labels.** Every issue carries `source:<who>` (owner, agent, routine,
   review, customer, partner), `type:<kind>` (fix, feature, core, docs), `prio:P0`-`P3` and
   `area:<name>`. The new `flow_labels.py` proposes areas from the folder layout, creates the

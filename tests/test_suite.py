@@ -2988,9 +2988,11 @@ class SuiteTests(unittest.TestCase):
             {"SKILL.md", "references"}, {path.name for path in directory.iterdir()}
         )
         self.assertEqual(
-            {"implicit-state.md", "pr-definition-of-done.md"},
+            {"fallback-review.md", "implicit-state.md", "pr-definition-of-done.md"},
             {path.name for path in (directory / "references").iterdir()},
         )
+        gates = (directory / "references" / "pr-definition-of-done.md").read_text(encoding="utf-8")
+        self.assertIn("[fallback review](fallback-review.md)", gates)
         for term in (
             "CLOSEOUT",
             "BUG_HUNT",
