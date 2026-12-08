@@ -1,7 +1,7 @@
 {
-  "flow_version": "2.15.3",
-  "tag": "v2.15.3",
-  "commit": "f6e33ce6131dc151481322d7805fbb3ba779cc4b",
+  "flow_version": "2.15.4",
+  "tag": "v2.15.4",
+  "commit": "45f96575876a08cd6aa372e4836be5a31c4139df",
   "repo": "https://github.com/nobrainer-tech/nobrainer-tech-flow",
   "modules": [
     "nobrainer-auto-fine-tune",
