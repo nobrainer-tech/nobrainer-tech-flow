@@ -175,9 +175,9 @@ Then start with `$nobrainer-tech-flow:nobrainer-tech-flow` or say "Use nobrainer
 **npm** (Node 18+ and Python 3.11+); `--client` is `codex`, `claude`, `opencode` or `copilot`:
 
 ```sh
-npx nobrainer-tech-flow@2.15.3 --client codex            # preview: changes nothing
-npx nobrainer-tech-flow@2.15.3 --client codex --apply    # install
-npx nobrainer-tech-flow@2.15.3 --client codex --undo --apply
+npx nobrainer-tech-flow@2.15.4 --client codex            # preview: changes nothing
+npx nobrainer-tech-flow@2.15.4 --client codex --apply    # install
+npx nobrainer-tech-flow@2.15.4 --client codex --undo --apply
 ```
 
 **Any coding agent** (Git install with preview and undo; macOS, Linux and Windows, no
@@ -302,6 +302,13 @@ flowchart TD
 [`nobrainer-review`](skills/nobrainer-review/).
 What each one owns and its trigger aliases:
 [skill table](docs/HOW_IT_WORKS.md#eighteen-skills-distinct-ownership).
+
+## What's new in 2.15.4
+
+The plugin ZIP declares that its MCP server needs no sign-in, as OpenAI's plugin directory
+now asks of a new submission, and the model advisor understands app names as people write
+them ("Claude Code"). Every issue carries four standard labels, and an autopilot works the
+issues of one area in one pull request. See the [release notes](RELEASE-NOTES.md).
 
 ## What's new in 2.15.3
 
