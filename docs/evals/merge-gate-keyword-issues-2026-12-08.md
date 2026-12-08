@@ -1,0 +1,40 @@
+# Merge gate: keyword-closed issues and apostrophe task paths — 2026-12-08
+
+Question (issue #240): can `flow_merge.py` report `MERGE_READY` for a pull request without a
+DoD PASS for every item it claims?
+
+Two gaps on `main` (found in the review of #236):
+
+1. A pull request into a non-default branch gets no closing references from GitHub. With
+   `Fixes #5` and `Fixes #6` and a PASS only for #5, the gate saw no covered keys, checked
+   the records it had and could pass.
+2. A bare task path whose name holds an apostrophe (`.nobrainer/tasks/don't-break.md`) is not
+   read by `TASK_FILE`, which stops at `'` so a quote can close a path. Next to a task with a
+   passing DoD, the gate could pass without the ignored one.
+
+What changed (`skills/nobrainer-tech-flow/scripts/flow_merge.py`; `references/tools.md` states the rule):
+
+- `required_keys()`: the gate requires a PASS for every covered key and for each issue the
+  body closes by keyword (`close`, `fix`, `resolve` forms, optional colon, `#N` only, so
+  `owner/repo#N` stays foreign). `covered_keys()` is unchanged: the autopilot still uses it
+  after a merge to learn what GitHub actually closed, where a keyword alone off the default
+  branch closes nothing.
+- `unread_task_paths()`: a bare task path with an apostrophe outside backticks is a blocker
+  that says to put the path in backticks. In backticks it is read, as before.
+
+## Scenarios (`tests/test_flow_merge.py`)
+
+1. Base `release`, no closing references, body `Fixes #5`, `fixes: #6`, `Closes other/repo#9`;
+   PASS for #5 only. Expected: not ready, "no DoD verdict recorded for issue-6"; with a PASS
+   for #6, ready; `covered_keys` stays empty.
+2. Body names `.nobrainer/tasks/don't-break.md` bare, PASS for #5 and for the task. Expected:
+   not ready, the path is named with "outside backticks". The same path in backticks: ready.
+3. Holdout: `tests/test_bundle_runner_safety.py` (a keyword alone is not covered for the
+   runner's closed-item bookkeeping) and the rest of `tests/test_flow_merge.py` pass unchanged.
+
+## Evidence status
+
+```text
+TESTS: tests/test_flow_merge.py, tests/test_bundle_runner_safety.py, tests/test_issue_labels_bundles.py
+MODEL_RUN: NONE (deterministic gate code, no skill wording changed)
+```
