@@ -22,6 +22,10 @@ What changed (`skills/nobrainer-tech-flow/scripts/flow_merge.py`; `references/to
   A keyword inside a code span of any width, a fenced block (backticks or tildes, closed or
   running to the end) or an HTML comment is a quote and is not required. A code span starts
   on a whole backtick run and never crosses a blank line, so a stray backtick cannot hide a claim.
+  A backtick fence's info string holds no backtick (CommonMark), so ```` ```example``` ```` is a
+  code span, not a fence running to the end; a fence closes only with its own character.
+  An indented block stays a claim: without list context it reads like a list item's
+  continuation paragraph, so the gate fails safe and the author fences the example.
 - `unread_task_paths()`: a bare task path with an apostrophe outside backticks is a blocker
   that says to put the path in backticks. In backticks it is read, as before.
 
@@ -34,6 +38,8 @@ What changed (`skills/nobrainer-tech-flow/scripts/flow_merge.py`; `references/to
    span, `Fixes #11` in a tilde fence and `Fixes #12` in an unclosed fence: ready.
    Paragraphs `Fixes #5`, a stray double backtick, `Fixes #6` and an inline code span: both #5
    and #6 are required.
+   `Fixes #5`, ```` ```example``` ````, `Fixes #6`: both required (the old pattern required only #5).
+   `Fixes #5` and an indented `    Fixes #6`: both required.
 2. Body names `.nobrainer/tasks/don't-break.md` bare, PASS for #5 and for the task. Expected:
    not ready, the path is named with "outside backticks". The same path in backticks: ready.
 3. Holdout: `tests/test_bundle_runner_safety.py` (a keyword alone is not covered for the

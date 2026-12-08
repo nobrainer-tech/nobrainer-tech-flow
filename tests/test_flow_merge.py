@@ -145,6 +145,10 @@ class ReadinessTests(MergeCase):
         stray = facts(baseRefName="release", closingIssuesReferences=[],
                       body="Fixes #5\n\nUse `` for empty code.\n\nFixes #6\n\nTests: `pytest`.")
         self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(stray))  # no span across paragraphs
+        inline = facts(baseRefName="release", closingIssuesReferences=[], body="Fixes #5\n\n```example```\n\nFixes #6")
+        self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(inline))  # ``` with ` after it: no fence
+        indented = facts(baseRefName="release", closingIssuesReferences=[], body="Fixes #5\n\n    Fixes #6")
+        self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(indented))  # indented: kept, fails safe
 
     def test_a_bare_task_path_with_an_apostrophe_is_reported_not_skipped(self) -> None:
         self.dod("PASS")
