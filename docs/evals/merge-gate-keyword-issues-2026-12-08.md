@@ -19,8 +19,8 @@ What changed (`skills/nobrainer-tech-flow/scripts/flow_merge.py`; `references/to
   `owner/repo#N` stays foreign). `covered_keys()` is unchanged: the autopilot still uses it
   after a merge to learn what GitHub actually closed, where a keyword alone off the default
   branch closes nothing.
-  A keyword inside a code span, a fenced block or an HTML comment is a quote and is not
-  required.
+  A keyword inside a code span of any width, a fenced block (backticks or tildes, closed or
+  running to the end) or an HTML comment is a quote and is not required.
 - `unread_task_paths()`: a bare task path with an apostrophe outside backticks is a blocker
   that says to put the path in backticks. In backticks it is read, as before.
 
@@ -29,7 +29,8 @@ What changed (`skills/nobrainer-tech-flow/scripts/flow_merge.py`; `references/to
 1. Base `release`, no closing references, body `Fixes #5`, `fixes: #6`, `Closes other/repo#9`;
    PASS for #5 only. Expected: not ready, "no DoD verdict recorded for issue-6"; with a PASS
    for #6, ready; `covered_keys` stays empty. The same base with `Fixes #7` in a code span,
-   `Closes #8` in a fenced block and `resolves #9` in an HTML comment: ready.
+   `Closes #8` in a fenced block, `resolves #9` in an HTML comment, `Fixes #10` in a double-backtick
+   span, `Fixes #11` in a tilde fence and `Fixes #12` in an unclosed fence: ready.
 2. Body names `.nobrainer/tasks/don't-break.md` bare, PASS for #5 and for the task. Expected:
    not ready, the path is named with "outside backticks". The same path in backticks: ready.
 3. Holdout: `tests/test_bundle_runner_safety.py` (a keyword alone is not covered for the
