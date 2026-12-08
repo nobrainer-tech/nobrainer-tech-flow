@@ -16,13 +16,16 @@ DIRECTORIES = ("skills", "scripts", "adapters", "docs", "assets")
 ROOT_FILES = ("plugin.json", "README.md", "LICENSE", "SECURITY.md", "package.json")
 EXCLUDED = {"__pycache__", ".DS_Store", "node_modules"}
 ARCHIVES = {".zip", ".tgz", ".tar", ".gz"}
-# Exact shape required by OpenAI for Codex packages: one remote server, url only.
-MCP_CONFIG = {"mcpServers": {"nobrainer-tech-flow": {"url": "https://mcp.nobrainer.tech/mcp"}}}
+# OpenAI reads the server's authentication from extensions["com.openai"].auth.type in both
+# MCP files of a new public submission; the hosted server needs none.
+OPENAI_AUTH = {"com.openai": {"auth": {"type": "none"}}}
+# Codex package shape: one remote server, url and the OpenAI auth extension.
+MCP_CONFIG = {"mcpServers": {"nobrainer-tech-flow": {"url": "https://mcp.nobrainer.tech/mcp", "extensions": OPENAI_AUTH}}}
 # The root plugin.json makes the ZIP a portable (Agent Plugins) package, and OpenAI then
 # ignores .codex-plugin/plugin.json; portable packages discover this root mcp.json.
 PORTABLE_MCP_CONFIG = {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-    "mcpServers": {"nobrainer-tech-flow": {"type": "streamable-http", "url": "https://mcp.nobrainer.tech/mcp"}},
+    "mcpServers": {"nobrainer-tech-flow": {"type": "streamable-http", "url": "https://mcp.nobrainer.tech/mcp", "extensions": OPENAI_AUTH}},
 }
 # Fixed entry metadata keeps the ZIP byte-identical across builds of the same source.
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
