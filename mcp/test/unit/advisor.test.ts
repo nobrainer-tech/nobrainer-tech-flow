@@ -95,6 +95,16 @@ describe('recommend_flow_model notes', () => {
     assert.match(late.note ?? '', /Snapshot expired/);
   });
 
+  it('reads app names as people write them and ignores an unknown entry next to known ones', () => {
+    const expected = run({ task: 'coding', have: ['codex', 'claude-code'] });
+    assert.ok(expected.shortlist.length > 0);
+    assert.deepEqual(run({ task: 'Coding', have: ['Codex', 'Claude Code'] }).shortlist, expected.shortlist);
+    assert.deepEqual(run({ task: 'coding', have: ['codex', 'claude_code'] }).shortlist, expected.shortlist);
+    const mixed = run({ task: 'coding', have: ['codex', 'not-a-model-xyz'] });
+    assert.deepEqual(mixed.shortlist, run({ task: 'coding', have: ['codex'] }).shortlist);
+    assert.match(mixed.note ?? '', /Not in snapshot: have\[1\]\./);
+  });
+
   it('returns an empty shortlist with a note when no available model has data', () => {
     const none = run({ task: 'writing', have: ['not-a-model-xyz'] });
     assert.deepEqual(none.shortlist, []);
