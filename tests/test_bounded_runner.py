@@ -265,7 +265,10 @@ class BoundedRunnerTests(BoundedRunnerCase):
             receipt = self.read_receipt(receipt_path)
             child_pid = int(result.stdout.strip())
             self.assertEqual(0, result.returncode, result.stderr)
-            self.assertLess(duration, 1.5)
+            # Cleanup after the leader exits takes at most 0.8 s, but the time also holds three
+            # interpreter starts that a loaded machine slows (#238); the hang this guards against
+            # is waiting out the descendant's 30 s sleep.
+            self.assertLess(duration, 10)
             self.assertEqual("completed", receipt["status"])
             self.assertTrue(
                 receipt["termination"][
