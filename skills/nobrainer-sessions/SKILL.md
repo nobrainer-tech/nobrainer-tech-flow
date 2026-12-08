@@ -22,8 +22,8 @@ completion and artifact review in nobrainer-tech-flow
 No durable registry or new visible task is required. Use this full protocol for
 durable or explicitly visible sessions.
 
-Read [references/protocol.md](references/protocol.md) before setup, dispatch, or
-RECEIVE_AUDIT.
+Read [references/protocol.md](references/protocol.md) before setup or dispatch,
+and [references/receive-audit.md](references/receive-audit.md) before RECEIVE_AUDIT.
 
 When a session shares its repository with another writer, or another reason in
 [references/worktrees.md](../nobrainer-tech-flow/references/worktrees.md) holds,
@@ -173,7 +173,8 @@ the worker's context readback before work; stale context or evidence, mismatch o
 Bind the frozen `MODEL_POLICY` and `MODEL_REQUESTED`, effort, budget and
 escalation gate. If the host does not expose one field, record
 `UNKNOWN` or `UNSUPPORTED` and keep runtime proof lower;
-never silently substitute another model.
+never silently substitute another model. A readback that names another model
+or setting than requested is `MISMATCH`, never proof.
 
 Use Flow [communication](../nobrainer-tech-flow/references/communication.md)
 for delegation, reports and handoffs; preserve caller formats and language
