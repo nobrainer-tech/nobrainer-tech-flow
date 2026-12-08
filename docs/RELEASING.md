@@ -63,7 +63,10 @@ when each channel reads back that version, or the gap is reported:
      `daily-update.md` whole, guarded by the SHA-256 of its reviewed canonical text, and
      `EDITION_RULES` refuses self-update steps and download-and-run text in the copy.
    - Also from the ZIP it takes `LICENSE`, `SECURITY.md`, `docs/CHAT_PLUGINS.md` and
-     `docs/PRIVACY.md`.
+     `docs/PRIVACY.md`, the two docs in their edition text: the directory refused v2.15.4
+     because `docs/CHAT_PLUGINS.md` told the user to add the remote MCP server, which the
+     copy does not declare. `EDITION_RULES` refuses the server's address, a custom-connector
+     step and an MCP configuration anywhere in the copy.
    - It keeps the copy's own `README.md`, `.claude-plugin/icon.png` (no `icon`
      field), marketplace manifest, CI workflow and listing fields in
      `.claude-plugin/plugin.json`. It drops `AGENTS.md` and `CLAUDE.md`: the directory

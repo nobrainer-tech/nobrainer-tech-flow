@@ -11,7 +11,7 @@ maintainer-only files in DIRECTORY_OMIT, so the copy stays under the directory's
 limit for an unverified organization (TEXT_BUDGET), and applies the directory edition
 (directory_edition.py): it leaves out the browser module, makes every merge wait for the
 user's yes and leaves every update to the plugin manager. From the ZIP it also takes LICENSE, SECURITY.md,
-docs/CHAT_PLUGINS.md and docs/PRIVACY.md. From the current copy it keeps the files only
+docs/CHAT_PLUGINS.md and docs/PRIVACY.md (the two docs in their edition text, which names no MCP server). From the current copy it keeps the files only
 the copy has (README.md, the brand icon, the marketplace manifest, the CI workflow) and the
 copy's own listing fields in .claude-plugin/plugin.json, and repins the CI workflow's
 canonical verifier checkout (its one `ref: <sha>` line) to --commit. Agent instruction files (AGENTS.md,
@@ -42,6 +42,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_native_export import CANONICAL, FROM_RELEASE, PIN, WORKFLOW, expected_skills, verify  # noqa: E402
+from directory_edition import rewrite  # noqa: E402
 
 # Files only the copy has; each must exist in the current copy.
 COPY_ONLY = ("README.md", ".claude-plugin/icon.png", ".claude-plugin/marketplace.json",
@@ -61,7 +62,7 @@ def build(payload: bytes, tag: str, commit: str, current: dict[str, bytes]) -> d
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         release = {safe_name(n): archive.read(n) for n in archive.namelist() if not n.endswith("/")}
     files = expected_skills(release)
-    files.update({name: release[name] for name in FROM_RELEASE})
+    files.update({name: rewrite(name, release[name]) for name in FROM_RELEASE})
     files.update({name: current[name] for name in COPY_ONLY})
     files[WORKFLOW], pins = PIN.subn(lambda m: m.group(1) + commit.encode(), files[WORKFLOW])
     if pins != 1:
