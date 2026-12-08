@@ -178,6 +178,9 @@ Evidence must let a reviewer confirm the result without rerunning anything.
 - [ ] Every review comment was answered or resolved. Each fix was pushed and the
       evidence rechecked.
 - [ ] The required approvals are present.
+- [ ] When the project waits for a review bot and none reviewed the head, a
+      [fallback review](fallback-review.md) may stand in for that bot, never for
+      human approvals.
 
 ### Gate 8: Tracker records (automation or QA task)
 
