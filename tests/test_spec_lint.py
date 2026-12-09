@@ -56,6 +56,15 @@ class SpecLintTests(unittest.TestCase):
             spec_lint.lint(spec("| AC01 | **<stimulus>** | **TBD** | _TODO_ |\n"))[1],
         )
 
+    def test_rows_without_outer_pipes_are_checked(self) -> None:
+        self.assertEqual(["AC02: MISSING_STIMULUS", "AC02: MISSING_RESULT", "AC02: MISSING_EVIDENCE"],
+                         spec_lint.lint(spec(GOOD + "AC02 | | |\n"))[1])
+
+    def test_a_longer_fence_is_not_closed_by_a_shorter_one(self) -> None:
+        example = "````markdown\n```\n| AC08 | | | |\n```\n````\n\n"
+        text = spec(GOOD) + "\n" + example + HEADER + "| AC03 |  | x | y |\n"
+        self.assertEqual(["AC03: MISSING_STIMULUS"], spec_lint.lint(text)[1])
+
     def test_a_fully_empty_row_is_reported_not_skipped(self) -> None:
         findings = spec_lint.lint(spec(GOOD + "|  |  |  |  |\n"))[1]
         self.assertEqual(["row 2: MISSING_STIMULUS", "row 2: MISSING_RESULT", "row 2: MISSING_EVIDENCE"], findings)

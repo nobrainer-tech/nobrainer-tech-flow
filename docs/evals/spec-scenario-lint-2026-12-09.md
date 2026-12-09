@@ -40,7 +40,8 @@ Changed skill: `nobrainer-spec-driven-development` (`scripts/spec_lint.py`,
 | Table, or the profile line, only inside a code block | NO_SCENARIO_TABLE; SKIPPED | pass |
 | Another profile; no profile with empty cells | SKIPPED | pass |
 | A fully empty row | three findings for `row N`, not skipped as a separator | pass |
-| A ``` block holding a ~~~ line | the block closes only on its own marker | pass |
+| A ``` block holding a ~~~ line; a ```` block holding a ``` line | a block closes only on a bare fence of its own character, at least as long | pass |
+| A row written without outer pipes (`AC02 \| \| \|`) | still checked, three findings | pass |
 | A cell holding an escaped pipe `a\|b` | stays one cell; a missing evidence cell is still found | pass |
 | `**<stimulus>**`, `**TBD**`, `_TODO_` | three findings: emphasis is not content | pass |
 | Polish criterion text | OK | pass |

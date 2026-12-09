@@ -21,7 +21,8 @@ import sys
 from pathlib import Path
 
 PROFILE = re.compile(r"^\s*ACCEPTANCE_PROFILE:\s*(\S+)\s*$", re.IGNORECASE)
-FENCE = re.compile(r"^\s*(```|~~~)")
+FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
+PIPE = re.compile(r"(?<!\\)\|")
 COLUMNS = {
     "id": ("acceptance_id",),
     "stimulus": ("stimulus",),
@@ -37,17 +38,20 @@ def unfenced(text: str) -> list[str]:
     lines, marker = [], ""
     for line in text.splitlines():
         fence = FENCE.match(line)
-        if fence and (not marker or fence.group(1) == marker):
-            marker = "" if marker else fence.group(1)
-            continue
         if not marker:
-            lines.append(line)
+            if fence:
+                marker = fence.group(1)
+            else:
+                lines.append(line)
+        elif fence and fence.group(1)[0] == marker[0] and len(fence.group(1)) >= len(marker) \
+                and not line.strip().strip(marker[0]):
+            marker = ""  # only a bare fence of the same character, at least as long, closes it
     return lines
 
 
 def cells(line: str) -> list[str]:
     """Split a table row on unescaped pipes only; `a\\|b` stays one cell."""
-    parts = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip())]
+    parts = [cell.strip() for cell in PIPE.split(line.strip())]
     if parts and not parts[0]:
         parts = parts[1:]
     if parts and not parts[-1]:
@@ -85,7 +89,7 @@ def lint(text: str) -> tuple[str, list[str]]:
     rows = 0
     columns: dict[str, int] | None = None
     for line in lines:
-        if not line.lstrip().startswith("|"):
+        if not PIPE.search(line):  # the outer pipes of a row are optional
             columns = None
             continue
         row = cells(line)
