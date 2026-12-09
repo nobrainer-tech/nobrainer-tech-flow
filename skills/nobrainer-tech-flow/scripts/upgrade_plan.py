@@ -24,6 +24,7 @@ from pathlib import Path
 JUNK_DIRECTORIES = frozenset({"__pycache__"})
 JUNK_FILES = frozenset({".DS_Store", "Thumbs.db"})
 ORDER = ("TAKE_UPSTREAM", "KEEP_LOCAL", "CONFLICT", "UNKNOWN", "UNMANAGED")
+HELD = frozenset({"KEEP_LOCAL", "CONFLICT", "UNKNOWN", "UNMANAGED"})
 Entry = tuple[str, bool, str]
 
 
@@ -122,7 +123,16 @@ def plan(base: Path | None, installed: Path, new: Path) -> dict[str, str]:
     names = skill_names(new) | (skill_names(base) if base else set())
     trees = [tree(base, names, "base"), tree(installed, names, "installed"), tree(new, names, "new")]
     paths = sorted(set().union(*trees))
-    return {path: decide(*(t.get(path) for t in trees), base is not None) for path in paths}
+    decisions = {path: decide(*(t.get(path) for t in trees), base is not None) for path in paths}
+    # Taking a folder's removal or replacement deletes what lies under it, so it is safe
+    # only when nothing there is kept or undecided. Deepest paths first, so a nested
+    # folder's conflict reaches the folders above it.
+    for path in reversed(paths):
+        removes_folder = trees[1].get(path, ("",))[0] == "folder" and trees[2].get(path, ("",))[0] != "folder"
+        if decisions[path] == "TAKE_UPSTREAM" and removes_folder and any(
+                other.startswith(path + "/") and decisions[other] in HELD for other in paths):
+            decisions[path] = "CONFLICT"
+    return decisions
 
 
 def main(argv: list[str] | None = None) -> int:
