@@ -67,6 +67,8 @@ FAKE_GH = textwrap.dedent('''\
             sys.exit("fake gh: GitHub is down")
         print("https://github.com/example/demo/pull/42")
     elif args[:2] == ["pr", "checks"]:
+        if os.environ.get("FAKE_NO_CHECKS"):  # right after a push, before CI has started
+            sys.exit("no checks reported on the '" + args[2] + "' branch")
         sys.exit(int(os.environ.get("FAKE_CHECKS", "0")))
     elif args[:2] == ["pr", "view"]:
         merged = os.path.exists(os.environ["FAKE_LOG"] + ".merged")
