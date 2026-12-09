@@ -22,7 +22,11 @@ when each channel reads back that version, or the gap is reported:
    `npm pack` tarball built from the merge commit; download each asset and compare its
    SHA-256 with the digest of that same file before upload.
 2. npm: run the `Publish npm` workflow from the tag, then read back
-   `npm view nobrainer-tech-flow version`.
+   `npm view nobrainer-tech-flow version`. The registry can answer 404 for several
+   minutes after a successful publish, so the workflow's readback waits up to 20 minutes.
+   If it still fails with `PUBLISHED_NOT_YET_READABLE`, the version is published: inspect
+   it with `npm view`, never publish it again; a rerun from the same tag skips the publish
+   and repeats only the readback.
 3. Claude Code and Codex marketplaces in this repository: they follow the default
    branch, so install `nobrainer-tech-flow@nobrainer-tech` in a throwaway profile while
    `main` still equals the tag, and read back the version and the installed commit.

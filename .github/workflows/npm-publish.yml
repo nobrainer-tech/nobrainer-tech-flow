@@ -16,7 +16,7 @@ jobs:
   publish:
     if: github.repository == 'nobrainer-tech/nobrainer-tech-flow' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     permissions:
       contents: read
       id-token: write
@@ -66,35 +66,16 @@ jobs:
       - name: Publish through the package's Trusted Publisher
         run: |
           artifact=$(node -e 'const fs=require("fs"); console.log(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/flow-pack.json"))[0].filename)')
-          npm publish "$RUNNER_TEMP/$artifact" --access public --provenance --ignore-scripts
+          version=$(node -p 'require("./package.json").version')
+          spec="$(node -p 'require("./package.json").name')@$version"
+          # A rerun after a slow registry readback must not publish the same version again.
+          # npm view can print nothing and exit 0 for a missing version, so compare its output.
+          if [ "$(npm view "$spec" version 2>/dev/null)" = "$version" ]; then
+            echo "ALREADY_PUBLISHED: $spec is on the registry; skipping publish, reading it back."
+          else
+            npm publish "$RUNNER_TEMP/$artifact" --access public --provenance --ignore-scripts
+          fi
 
+      # The registry can answer 404 for minutes after a successful publish (v2.15.3, #247).
       - name: Read back registry version and tarball integrity
-        run: |
-          node --input-type=module <<'JS'
-          import { readFileSync } from 'node:fs';
-          const local = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/flow-pack.json'))[0];
-          const endpoint = 'https://registry.npmjs.org/' + local.name + '/' + local.version;
-          const deadline = Date.now() + 300000;
-          let last = 'version not yet visible';
-          while (Date.now() < deadline) {
-            try {
-              const remaining = Math.max(1, deadline - Date.now());
-              const response = await fetch(endpoint, { signal: AbortSignal.timeout(Math.min(10000, remaining)) });
-              if (response.ok) {
-                const remote = await response.json();
-                if (remote.name !== local.name || remote.version !== local.version || remote.dist?.integrity !== local.integrity) {
-                  throw new Error('Registry version or tarball integrity differs from the checked artifact.');
-                }
-                console.log('REGISTRY_VERIFIED: ' + remote.name + '@' + remote.version + '; tarball integrity matches.');
-                process.exit(0);
-              }
-              last = 'registry HTTP ' + response.status;
-            } catch (error) {
-              if (String(error.message).includes('differs')) throw error;
-              last = error.message;
-            }
-            const remaining = deadline - Date.now();
-            if (remaining > 0) await new Promise(resolve => setTimeout(resolve, Math.min(5000, remaining)));
-          }
-          throw new Error('Publication needs registry inspection before any retry: ' + last);
-          JS
+        run: node .github/scripts/npm_readback.mjs
