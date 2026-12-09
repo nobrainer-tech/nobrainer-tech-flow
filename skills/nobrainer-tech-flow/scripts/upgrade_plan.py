@@ -95,8 +95,15 @@ def tree(root: Path | None, names: set[str], role: str) -> dict[str, Entry]:
             if role == "installed":
                 raise PlanError(f"installed skill is a link, not a copy: {name}; it updates with its source")
             raise PlanError(f"{role} skill is a link: {name}")
+        # The skill folder is an entry too, so a local file at a skill's name is seen.
         if skill.is_dir():
+            entries[name] = ("folder", False, "")
             entries.update({f"{name}/{path}": entry for path, entry in skill_entries(skill).items()})
+        elif skill.exists():
+            mode = skill.lstat().st_mode
+            if not stat.S_ISREG(mode):
+                raise PlanError(f"unsupported entry: {skill}")
+            entries[name] = ("file", bool(mode & 0o111), digest(skill))
     return entries
 
 
@@ -132,13 +139,13 @@ def plan(base: Path | None, installed: Path, new: Path) -> dict[str, str]:
         if decisions[path] == "TAKE_UPSTREAM" and removes_folder and any(
                 other.startswith(path + "/") and decisions[other] in HELD for other in paths):
             decisions[path] = "CONFLICT"
-    # Taking a path below a folder the copy keeps as a file or link would remove that
-    # kept entry, so such a path is held too.
+    # Taking a path below a folder the copy keeps as a file or link, or keeps deleted,
+    # would remove that entry or undo that deletion, so such a path is held too.
     for path in paths:
         parts = path.split("/")
         ancestors = ("/".join(parts[:depth]) for depth in range(1, len(parts)))
         if decisions[path] == "TAKE_UPSTREAM" and any(
-                decisions.get(a) in HELD and trees[1].get(a, ("folder",))[0] != "folder" for a in ancestors):
+                decisions.get(a) in HELD and trees[1].get(a, ("absent",))[0] != "folder" for a in ancestors):
             decisions[path] = "CONFLICT"
     return decisions
 

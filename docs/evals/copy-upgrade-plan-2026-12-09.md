@@ -46,8 +46,8 @@ Also covered: a local deletion of an upstream-changed file is a `CONFLICT`; a ba
 another release never marks a local edit `TAKE_UPSTREAM`; the three trees are
 byte-identical after a run; foreign skills, junk and permission bits are ignored; the
 executable bit counts; a local folder where upstream adds a file, and a folder upstream
-replaces while a local file lies under it, and a new upstream file under a folder the copy
-turned into a file, are a `CONFLICT` (Codex review of PR #263), while
+replaces while a local file lies under it, a new upstream file under a folder the copy
+turned into a file or deleted, and a local file at a new skill's name, are a `CONFLICT` (Codex review of PR #263), while
 a folder removed upstream with nothing local under it is taken; a linked install, an unreadable folder and a missing directory exit 2.
 
 ## Real upgrade, v2.15.4 copy to this branch
@@ -56,10 +56,11 @@ Base and installed copy from `git archive v2.15.4 skills`; one line appended to
 `nobrainer-build/SKILL.md` and a `team-notes.md` added under `nobrainer-review/`.
 
 - Old preview: 5 of 19 skill folders `conflict`.
-- Plan (files and folders): 112 current, 18 `TAKE_UPSTREAM`, 1 `KEEP_LOCAL`,
+- Plan (files and folders, this branch after merging `main` at 43c4445): 129 current,
+  21 `TAKE_UPSTREAM`, 1 `KEEP_LOCAL`,
   1 `UNMANAGED`, 0 `CONFLICT`.
 - After one more line appended to `nobrainer-review/SKILL.md` (changed upstream too):
-  17 `TAKE_UPSTREAM`, 1 `CONFLICT`. The real conflict stays.
+  20 `TAKE_UPSTREAM`, 1 `CONFLICT`. The real conflict stays.
 
 ## Not measured
 
