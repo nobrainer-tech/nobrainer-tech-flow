@@ -41,10 +41,10 @@ TASK_FILE = re.compile(r"\.nobrainer/tasks/([^`'\"\n/]+?)\.md")  # spaces allowe
 TASK_CODE = re.compile(r"`\.nobrainer/tasks/([^`\n/]+?)\.md`")  # in backticks, as the runner writes it: ' allowed
 TASK_LOOSE = re.compile(r"\.nobrainer/tasks/([^`\"\n/]+?)\.md")  # ' allowed: finds bare paths TASK_FILE cannot read
 CLOSES = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b")  # own issues only: no owner/repo
-QUOTED = re.compile(  # code and comments quote a keyword, they claim nothing
+QUOTED = re.compile(  # code and comments quote a keyword; anything unclear stays a claim (fails safe)
     r"^[ \t]{0,3}(?:(?P<bt>`{3,})[^`\n]*|(?P<tl>~{3,})[^\n]*)\n"  # a fence opener: no ` after ``` (CommonMark)
     r".*?(?:^[ \t]{0,3}(?:(?P=bt)`*|(?P=tl)~*)[ \t]*$|\Z)"  # to its closing fence or the end
-    r"|(?<!`)(?P<span>`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)(?P=span)(?!`)"  # a code span: whole runs, one paragraph
+    r"|(?<![`\\])(?P<span>`+)(?!`)[^\n]+?(?<!`)(?P=span)(?!`)"  # a code span: whole runs, unescaped, one line
     r"|<!--.*?-->", re.S | re.M)
 MERGEABLE = ("CLEAN", "HAS_HOOKS", "UNSTABLE")  # UNSTABLE: only checks that are not required fail
 PR_URL = re.compile(r"https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)")

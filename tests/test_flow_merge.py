@@ -152,6 +152,9 @@ class ReadinessTests(MergeCase):
         crlf = facts(baseRefName="release", closingIssuesReferences=[],
                      body="Fixes #5\r\n\r\n```text\r\nFixes #7\r\n```\r\n\r\nFixes #6")
         self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(crlf))  # CRLF fence still closes
+        escaped = facts(baseRefName="release", closingIssuesReferences=[],
+                        body="Fixes #5\n\nUse \\` as a delimiter.\nFixes #6\nTests: `pytest`.")
+        self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(escaped))  # \\` opens nothing
 
     def test_a_bare_task_path_with_an_apostrophe_is_reported_not_skipped(self) -> None:
         self.dod("PASS")
