@@ -44,6 +44,7 @@ Changed skill: `nobrainer-spec-driven-development` (`scripts/spec_lint.py`,
 | A row written without outer pipes (`AC02 \| \| \|`) | still checked, three findings | pass |
 | A cell holding an escaped pipe `a\|b` | stays one cell; a missing evidence cell is still found | pass |
 | `**<stimulus>**`, `**TBD**`, `_TODO_` | three findings: emphasis is not content | pass |
+| Evidence given as an autolink `<https://...>`; evidence `<evidence>` | OK; MISSING_EVIDENCE | pass |
 | Polish criterion text | OK | pass |
 | Every spec in `docs/specs/` | SKIPPED (no migration) | pass |
 | `--strict`, clean spec, missing file | exit 1, 0, 2 | pass |

@@ -23,6 +23,8 @@ from pathlib import Path
 PROFILE = re.compile(r"^\s*ACCEPTANCE_PROFILE:\s*(\S+)\s*$", re.IGNORECASE)
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 PIPE = re.compile(r"(?<!\\)\|")
+# `<stimulus>` is a placeholder; an autolink such as `<https://...>` or `<a@b.c>` is content.
+PLACEHOLDER = re.compile(r"<(?![A-Za-z][A-Za-z0-9+.-]*:|[^>\s]+@)[^>]*>")
 COLUMNS = {
     "id": ("acceptance_id",),
     "stimulus": ("stimulus",),
@@ -60,7 +62,7 @@ def cells(line: str) -> list[str]:
 
 
 def empty(cell: str) -> bool:
-    words = re.sub(r"<[^>]*>", " ", cell).replace("`", " ").lower().split()
+    words = PLACEHOLDER.sub(" ", cell).replace("`", " ").lower().split()
     # Emphasis markers (`**TBD**`, `_and_`) are formatting, not content.
     bare = [word.strip(".,;:*_~") for word in words]
     return all(word in FILLER or not word for word in bare)

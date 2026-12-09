@@ -65,6 +65,11 @@ class SpecLintTests(unittest.TestCase):
         text = spec(GOOD) + "\n" + example + HEADER + "| AC03 |  | x | y |\n"
         self.assertEqual(["AC03: MISSING_STIMULUS"], spec_lint.lint(text)[1])
 
+    def test_an_autolink_counts_as_evidence(self) -> None:
+        row = "| AC01 | user opens the report | it lists AC01 | <https://ci.example.com/runs/1> |\n"
+        self.assertEqual(("OK", []), spec_lint.lint(spec(row)))
+        self.assertEqual(["AC01: MISSING_EVIDENCE"], spec_lint.lint(spec("| AC01 | a | b | <evidence> |\n"))[1])
+
     def test_a_fully_empty_row_is_reported_not_skipped(self) -> None:
         findings = spec_lint.lint(spec(GOOD + "|  |  |  |  |\n"))[1]
         self.assertEqual(["row 2: MISSING_STIMULUS", "row 2: MISSING_RESULT", "row 2: MISSING_EVIDENCE"], findings)
