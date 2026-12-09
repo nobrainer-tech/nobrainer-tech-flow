@@ -134,6 +134,25 @@ class ReviewPackageTests(unittest.TestCase):
         self.assertNotIn("REDACTED", result.stdout)
         self.assertFalse(marker.exists())
 
+    def test_a_submodule_pointer_change_is_shown_even_when_config_ignores_submodules(self):
+        self.task_branch()
+        old, new = "1" * 40, "2" * 40
+        for sha, message in ((old, "add gitlink"), (new, "bump gitlink")):
+            self.git("update-index", "--add", "--cacheinfo", f"160000,{sha},vendor/lib")
+            self.git("commit", "-q", "-m", message)
+        self.git("config", "diff.ignoreSubmodules", "all")
+        result = self.package()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("vendor/lib", result.stdout)
+        self.assertIn(f"+Subproject commit {new}", result.stdout)
+
+    def test_untracked_files_count_as_dirty_even_when_status_hides_them(self):
+        self.task_branch()
+        self.commit("app.py", "print('x')\n", "change")
+        self.git("config", "status.showUntrackedFiles", "no")
+        (self.repo / "loose.txt").write_text("x\n")
+        self.assertIn("DIRTY: 1 uncommitted path(s)", self.package().stdout)
+
     def test_it_writes_nothing(self):
         self.task_branch()
         self.commit("app.py", "print('x')\n", "change")

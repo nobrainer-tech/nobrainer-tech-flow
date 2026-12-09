@@ -25,9 +25,10 @@ class Blocked(Exception):
     pass
 
 
-# The whole range from any subdirectory (diff.relative), and no external command or
-# converted text (diff drivers, textconv): the committed bytes, read-only.
-RAW = ("--no-ext-diff", "--no-textconv", "--no-relative")
+# Repository config must not shrink or alter the package: the whole range from any
+# subdirectory (diff.relative), submodule pointers too (diff.ignoreSubmodules), and no
+# external command or converted text (diff drivers, textconv).
+RAW = ("--no-ext-diff", "--no-textconv", "--no-relative", "--ignore-submodules=none")
 
 
 def git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -59,7 +60,8 @@ def package(cwd: Path, base_ref: str, head_ref: str, max_bytes: int) -> str:
     numstat = git(cwd, "diff", *RAW, "--numstat", base, head).stdout.splitlines()
     diff = git(cwd, "diff", *RAW, "--no-color", base, head).stdout
     warnings = []
-    dirty = [line for line in git(cwd, "status", "--porcelain").stdout.splitlines() if line]
+    dirty = [line for line in git(cwd, "status", "--porcelain", "--untracked-files=all",
+                                       "--ignore-submodules=none").stdout.splitlines() if line]
     if dirty:
         warnings.append(f"DIRTY: {len(dirty)} uncommitted path(s) are not in this package")
     binary = [line.split("\t", 2)[2] for line in numstat if line.startswith("-\t-\t")]
