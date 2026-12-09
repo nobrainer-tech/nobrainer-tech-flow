@@ -1,6 +1,6 @@
 # nobrainer-tech-flow release notes
 
-## Unreleased
+## v2.15.5 - 2026-12-09
 
 - **Claude directory edition names no MCP server.** The directory refused v2.15.4 with
   "Plugin text adds a server the plugin does not declare": the copy's `docs/CHAT_PLUGINS.md`
@@ -9,6 +9,20 @@
   from `docs/PRIVACY.md`; a new edition rule refuses the server's address, a custom-connector
   step or an MCP configuration anywhere in the copy. GitHub, npm, the plugin ZIP and the MCP
   server are unchanged.
+- **Merge gate checks every claimed item.** `flow_merge.py check` no longer prints
+  `MERGE_READY` while an issue the pull request closes by keyword off the default branch, or a
+  bare task path with an apostrophe, has no DoD `PASS` (nobrainer-tech-flow#240).
+- **A model readback that names another model is a `MISMATCH`.** `MODEL_READBACK` gains
+  `MISMATCH` for a host that accepts one model and runs another, so such a run is never
+  reported as verified (nobrainer-tech-flow#228).
+- **npm readback waits out registry lag.** The `Publish npm` workflow reads the version back
+  for up to 20 minutes, reports `PUBLISHED_NOT_YET_READABLE` instead of a plain failure, and a
+  rerun from the same tag skips the publish (nobrainer-tech-flow#247).
+- **`decision_config.py show --strict`** exits non-zero on a broken decisions configuration,
+  so a doctor or CI step can notice it; ordinary work still falls back to core
+  (nobrainer-tech-flow#223).
+- **Bounded-runner tests pass as a background job.** The SIGINT test no longer fails when the
+  suite runs with SIGINT ignored, as in `nohup ... &` or an autopilot (nobrainer-tech-flow#238).
 
 ## v2.15.4 - 2026-12-08
 
