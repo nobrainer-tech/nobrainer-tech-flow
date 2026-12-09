@@ -434,6 +434,8 @@ class Runner:
                 picked = {"next": item_id, "title": entry.get("title", ""), "source": entry.get("source"),
                           "area": entry.get("area"), "bundle": entry.get("bundle", [])}
                 if entry["state"] == "NEEDS_SYNC":  # one more agent round resolves the conflict
+                    # even when the item passed on its last round: the conflict is new work
+                    entry["rounds"] = min(entry.get("rounds", 0), self.args.max_rounds - 1)
                     try:
                         self.work(picked)
                     except (OSError, RuntimeError) as exc:

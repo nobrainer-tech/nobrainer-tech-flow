@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
+import sys
 import unittest
+from pathlib import Path
 
-from test_flow_autopilot import DOD, AutopilotCase, git
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # also as `python3 -m unittest tests.<module>`
+
+from test_flow_autopilot import DOD, AutopilotCase, git  # noqa: E402
 
 
 class DuelFixes(AutopilotCase):
@@ -61,6 +65,17 @@ class DuelFixes(AutopilotCase):
         agents = sum("args" in c for c in self.calls())
         self.autopilot("--execute", plan={"5": "nothing"})
         self.assertEqual(agents + 1, sum("args" in c for c in self.calls()))  # one round on the conflict
+
+    def test_a_conflict_gets_its_round_after_the_last_round_was_used(self) -> None:
+        self.grant("open_pr")
+        self.env["FAKE_CHECKS"] = "1"
+        self.autopilot("--execute", "--max-rounds", "1", plan={"5": "commit"})  # passed on its only round
+        self.move_base("feature.txt", "someone else's line\n")
+        self.env["FAKE_CHECKS"] = "0"
+        self.autopilot("--execute", "--max-rounds", "1", plan={"5": "commit"})
+        agents = sum("args" in c for c in self.calls())
+        self.autopilot("--execute", "--max-rounds", "1", plan={"5": "nothing"})
+        self.assertEqual(agents + 1, sum("args" in c for c in self.calls()))
 
     def held_issue(self) -> list:
         return [{"number": 5, "title": "Add feature", "labels": [{"name": "P1"}], "createdAt": "2026-12-01",
