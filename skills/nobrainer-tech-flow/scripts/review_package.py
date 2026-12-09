@@ -34,8 +34,10 @@ def git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProces
 
 
 def commit(cwd: Path, ref: str) -> str:
-    result = git(cwd, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False)
-    if result.returncode:
+    # A ref that starts with "-" would reach git as an option.
+    result = None if ref.startswith("-") else git(
+        cwd, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False)
+    if result is None or result.returncode:
         raise Blocked(f"unknown ref: {ref}")
     return result.stdout.strip()
 

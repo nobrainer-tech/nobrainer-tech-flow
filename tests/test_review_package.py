@@ -71,6 +71,9 @@ class ReviewPackageTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("is not an ancestor", result.stderr)
         self.assertIn("unknown ref", self.package(base="no-such-ref").stderr)
+        dash = subprocess.run([sys.executable, str(SCRIPT), "--cwd", str(self.repo), "--base=--output=x"],
+                              env=ENV, capture_output=True, text=True, timeout=60)
+        self.assertEqual((dash.returncode, dash.stderr.strip()), (2, "PACKAGE_BLOCKED: unknown ref: --output=x"))
 
     def test_uncommitted_changes_are_named_not_packaged(self):
         self.task_branch()
