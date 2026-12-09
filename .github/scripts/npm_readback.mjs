@@ -18,7 +18,7 @@ const deadline = Date.now() + windowMs;
 async function getJson(url) {
   const remaining = Math.max(1, deadline - Date.now());
   const response = await fetch(url, { signal: AbortSignal.timeout(Math.min(10000, remaining)) });
-  if (!response.ok) return { status: 'registry HTTP ' + response.status };
+  if (!response.ok) return { answer: 'registry HTTP ' + response.status };
   return { doc: await response.json() };
 }
 
@@ -29,16 +29,18 @@ async function lookup() {
   if (direct.doc) return direct;
   const pkg = await getJson(registry + '/' + local.name);
   const doc = pkg.doc?.versions?.[local.version];
-  return doc ? { doc } : { status: direct.status };
+  return doc ? { doc } : { answer: direct.answer };
 }
 
-let last = 'version not yet visible';
+// A request cut off at the deadline must not hide what the registry last answered.
+let lastAnswer = 'none';
+let lastError = 'none';
 while (Date.now() < deadline) {
   let found;
   try {
     found = await lookup();
   } catch (error) {
-    found = { status: error.message };
+    found = { error: error.message };
   }
   if (found.doc) {
     const remote = found.doc;
@@ -50,13 +52,15 @@ while (Date.now() < deadline) {
     console.log('REGISTRY_VERIFIED: ' + id + '; tarball integrity matches.');
     process.exit(0);
   }
-  last = found.status;
+  if (found.answer) lastAnswer = found.answer;
+  if (found.error) lastError = found.error;
   const remaining = deadline - Date.now();
   if (remaining > 0) await new Promise(resolve => setTimeout(resolve, Math.min(delayMs, remaining)));
   delayMs = Math.min(delayMs * 2, maxDelayMs);
 }
 console.error('PUBLISHED_NOT_YET_READABLE: the publish step for ' + id + ' succeeded, but the registry '
-  + 'did not serve it within ' + Math.round(windowMs / 60000) + ' minutes (last: ' + last + '). '
+  + 'did not serve it within ' + Math.round(windowMs / 1000) + ' seconds (last answer: ' + lastAnswer
+  + '; last error: ' + lastError + '). '
   + 'Do not publish again: npm never accepts the same version twice. Inspect it with '
   + '`npm view ' + id + ' dist.integrity`; running this workflow again from the same tag '
   + 'skips the publish and repeats only this readback.');

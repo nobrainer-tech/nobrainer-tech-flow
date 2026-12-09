@@ -76,7 +76,7 @@ class ReadbackTests(unittest.TestCase):
         self.assertIn("REGISTRY_VERIFIED", result.stdout)
 
     def test_a_version_never_served_fails_saying_the_publish_must_not_be_repeated(self):
-        result = self.run_readback(Registry(lag=10**6, doc=version_doc()), window_ms=500)
+        result = self.run_readback(Registry(lag=10**6, doc=version_doc()), window_ms=2000)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("PUBLISHED_NOT_YET_READABLE", result.stderr)
         self.assertIn("Do not publish again", result.stderr)
