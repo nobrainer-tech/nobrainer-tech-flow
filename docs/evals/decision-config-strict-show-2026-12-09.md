@@ -12,7 +12,7 @@ Baseline on `main` at ef60f49:
   document, though, while `optional-decisions.md` names `decision_config.py show` as the
   decisions check, and that command had no machine-readable failure.
 
-What changed:
+What changed (skill `nobrainer-tech-flow`):
 
 - `decision_config.py show --strict` prints the same JSON as `show` and exits 2 only for
   `INVALID_CONFIG_CORE_FALLBACK`. A missing file (`DEFAULT_CORE`) and a valid file
