@@ -40,6 +40,7 @@ What changed (`skills/nobrainer-tech-flow/scripts/flow_merge.py`; `references/to
    and #6 are required.
    `Fixes #5`, ```` ```example``` ````, `Fixes #6`: both required (the old pattern required only #5).
    `Fixes #5` and an indented `    Fixes #6`: both required.
+   The fenced example with CRLF line endings: #5 and #6 required, #7 in the fence not (the old pattern required only #5).
 2. Body names `.nobrainer/tasks/don't-break.md` bare, PASS for #5 and for the task. Expected:
    not ready, the path is named with "outside backticks". The same path in backticks: ready.
 3. Holdout: `tests/test_bundle_runner_safety.py` (a keyword alone is not covered for the

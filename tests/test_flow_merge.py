@@ -149,6 +149,9 @@ class ReadinessTests(MergeCase):
         self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(inline))  # ``` with ` after it: no fence
         indented = facts(baseRefName="release", closingIssuesReferences=[], body="Fixes #5\n\n    Fixes #6")
         self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(indented))  # indented: kept, fails safe
+        crlf = facts(baseRefName="release", closingIssuesReferences=[],
+                     body="Fixes #5\r\n\r\n```text\r\nFixes #7\r\n```\r\n\r\nFixes #6")
+        self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(crlf))  # CRLF fence still closes
 
     def test_a_bare_task_path_with_an_apostrophe_is_reported_not_skipped(self) -> None:
         self.dod("PASS")

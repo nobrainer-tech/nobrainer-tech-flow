@@ -179,7 +179,8 @@ def required_keys(facts: dict) -> set[str]:
     keyword. Off the default branch GitHub links none of them, so the keyword is the only sign that
     the PR claims the issue; the gate must not pass it without that issue's DoD. A keyword in code
     or an HTML comment is a quote, not a claim."""
-    prose = QUOTED.sub(" ", facts.get("body") or "")
+    body = re.sub(r"\r\n?", "\n", facts.get("body") or "")  # CRLF: a fence must still find its end
+    prose = QUOTED.sub(" ", body)
     return covered_keys(facts) | {f"issue-{number}" for number in CLOSES.findall(prose)}
 
 
