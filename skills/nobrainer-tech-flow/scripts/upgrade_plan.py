@@ -39,15 +39,21 @@ def digest(path: Path) -> str:
     return sha.hexdigest()
 
 
+def raise_error(error: OSError) -> None:
+    raise error
+
+
 def skill_entries(skill: Path) -> dict[str, Entry]:
-    """Files and links of one skill directory, never following a link.
+    """Folders, files and links of one skill directory, never following a link.
 
     A file is its content and executable bit: a release unpacked from an archive may
     carry other permission bits than the copy, and those do not change what runs.
+    Folders count too, so a local folder where a release puts a file is a conflict.
+    A folder that cannot be read stops the plan instead of looking deleted.
     """
 
     entries: dict[str, Entry] = {}
-    for current, directories, files in os.walk(skill, followlinks=False):
+    for current, directories, files in os.walk(skill, onerror=raise_error, followlinks=False):
         here = Path(current)
         kept = []
         for name in sorted(directories):
@@ -55,6 +61,7 @@ def skill_entries(skill: Path) -> dict[str, Entry]:
             if os.path.islink(path):
                 entries[path.relative_to(skill).as_posix()] = ("link", False, os.readlink(path))
             elif name not in JUNK_DIRECTORIES:
+                entries[path.relative_to(skill).as_posix()] = ("folder", False, "")
                 kept.append(name)
         directories[:] = kept
         for name in sorted(files):

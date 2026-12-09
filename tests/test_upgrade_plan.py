@@ -112,6 +112,23 @@ class UpgradePlanTests(unittest.TestCase):
         write(self.new, {"demo/references/a.md": "a v2\n"})
         self.assertNotEqual(self.plan(other).get("demo/references/a.md"), "TAKE_UPSTREAM")
 
+    def test_a_local_folder_where_upstream_adds_a_file_is_a_conflict(self) -> None:
+        write(self.installed, {"demo/notes/mine.md": "mine\n"})
+        write(self.new, {"demo/notes": "upstream file\n"})
+        plan = self.plan(self.base)
+        self.assertEqual(plan["demo/notes"], "CONFLICT")
+        self.assertEqual(plan["demo/notes/mine.md"], "UNMANAGED")
+        self.assertEqual(self.run_plan(self.base)[0], 1)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads any folder")
+    def test_an_unreadable_folder_stops_the_plan(self) -> None:
+        hidden = self.new / "demo/references"
+        os.chmod(hidden, 0)
+        self.addCleanup(os.chmod, hidden, 0o755)
+        code, output = self.run_plan(self.base)
+        self.assertEqual(code, 2)
+        self.assertIn("PLAN_ERROR", output)
+
     def test_plan_writes_nothing(self) -> None:
         write(self.installed, {"demo/references/a.md": "a v1 with my rule\n"})
         write(self.new, {"demo/references/a.md": "a v2\n"})
