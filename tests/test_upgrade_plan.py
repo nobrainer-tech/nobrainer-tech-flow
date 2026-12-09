@@ -129,6 +129,15 @@ class UpgradePlanTests(unittest.TestCase):
         self.assertEqual(plan["demo/references/a.md"], "TAKE_UPSTREAM")
         self.assertEqual(self.run_plan(self.base)[0], 1)
 
+    def test_an_upstream_addition_under_a_folder_the_copy_made_a_file_is_a_conflict(self) -> None:
+        shutil.rmtree(self.installed / "demo/references")
+        write(self.installed, {"demo/references": "my file\n"})
+        write(self.new, {"demo/references/c.md": "new file\n"})
+        plan = self.plan(self.base)
+        self.assertEqual(plan["demo/references"], "KEEP_LOCAL")
+        self.assertEqual(plan["demo/references/c.md"], "CONFLICT")
+        self.assertEqual(self.run_plan(self.base)[0], 1)
+
     def test_a_folder_removed_upstream_without_local_files_is_taken(self) -> None:
         shutil.rmtree(self.new / "demo/references")
         self.assertEqual(set(self.plan(self.base).values()), {"TAKE_UPSTREAM"})

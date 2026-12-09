@@ -46,7 +46,8 @@ Also covered: a local deletion of an upstream-changed file is a `CONFLICT`; a ba
 another release never marks a local edit `TAKE_UPSTREAM`; the three trees are
 byte-identical after a run; foreign skills, junk and permission bits are ignored; the
 executable bit counts; a local folder where upstream adds a file, and a folder upstream
-replaces while a local file lies under it, are a `CONFLICT` (Codex review of PR #263), while
+replaces while a local file lies under it, and a new upstream file under a folder the copy
+turned into a file, are a `CONFLICT` (Codex review of PR #263), while
 a folder removed upstream with nothing local under it is taken; a linked install, an unreadable folder and a missing directory exit 2.
 
 ## Real upgrade, v2.15.4 copy to this branch

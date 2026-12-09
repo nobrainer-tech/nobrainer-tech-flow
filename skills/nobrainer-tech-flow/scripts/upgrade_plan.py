@@ -132,6 +132,14 @@ def plan(base: Path | None, installed: Path, new: Path) -> dict[str, str]:
         if decisions[path] == "TAKE_UPSTREAM" and removes_folder and any(
                 other.startswith(path + "/") and decisions[other] in HELD for other in paths):
             decisions[path] = "CONFLICT"
+    # Taking a path below a folder the copy keeps as a file or link would remove that
+    # kept entry, so such a path is held too.
+    for path in paths:
+        parts = path.split("/")
+        ancestors = ("/".join(parts[:depth]) for depth in range(1, len(parts)))
+        if decisions[path] == "TAKE_UPSTREAM" and any(
+                decisions.get(a) in HELD and trees[1].get(a, ("folder",))[0] != "folder" for a in ancestors):
+            decisions[path] = "CONFLICT"
     return decisions
 
 
