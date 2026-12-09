@@ -42,17 +42,21 @@ minutes on merges and conflicts:
 | Base moved, no conflict | merge left to a person | base taken in, pushed, merged |
 | Base moved, conflict | merge left to a person | `NEEDS_SYNC`, one agent round, no merge call |
 | Conflict after the item used its last round | not covered | still one agent round, not `BLOCKED` |
+| The same base still conflicts after that round | - | `BLOCKED`, no further agent round |
+| A conflict waits while `--max-items` is used up | - | no agent round this run |
 | Agent opened an issue during the round | queued as work | labelled `needs-decision`, not queued |
 | A person removes `needs-decision` from it | - | offered by the queue on the next run |
 | The push of a clean base update fails once | - | pushed on the next run |
 | A conflict round holds a new issue | - | the run finishes and saves its state |
 
 The first five behaviour tests fail on `main` and pass on the branch (recorded in the pull
-request). The last four cases came from reviews of the first branch head and each failed
+request). The other cases came from reviews of earlier branch heads and each failed
 there: the round-budget case went to `BLOCKED` with no agent round (`--max-rounds 1`),
 the released issue stayed out of the queue (`QUEUE_EMPTY`), the failed update push was never
 retried (`NEEDS_REVIEW`), and the conflict round stopped with
-`AUTOPILOT_ERROR: dictionary changed size during iteration`.
+`AUTOPILOT_ERROR: dictionary changed size during iteration`. On the head that first granted
+the extra round, an unresolved conflict got a new agent round on every run and
+`--max-items 0` still launched one; each base conflict now gets one round, within the cap.
 
 ## Not measured
 
