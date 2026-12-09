@@ -46,6 +46,16 @@ class SpecLintTests(unittest.TestCase):
         only_fenced_profile = "```\nACCEPTANCE_PROFILE: scenario\n```\n" + HEADER + "| AC01 |  |  |  |\n"
         self.assertEqual("SKIPPED", spec_lint.lint(only_fenced_profile)[0])
 
+    def test_an_escaped_pipe_stays_inside_its_cell(self) -> None:
+        self.assertEqual(["AC01: MISSING_EVIDENCE"], spec_lint.lint(spec("| AC01 | user enters a\\|b | error shown | |\n"))[1])
+        self.assertEqual(("OK", []), spec_lint.lint(spec("| AC01 | user enters a\\|b | error shown | `npm test` |\n")))
+
+    def test_emphasis_does_not_hide_a_placeholder(self) -> None:
+        self.assertEqual(
+            ["AC01: MISSING_STIMULUS", "AC01: MISSING_RESULT", "AC01: MISSING_EVIDENCE"],
+            spec_lint.lint(spec("| AC01 | **<stimulus>** | **TBD** | _TODO_ |\n"))[1],
+        )
+
     def test_a_fully_empty_row_is_reported_not_skipped(self) -> None:
         findings = spec_lint.lint(spec(GOOD + "|  |  |  |  |\n"))[1]
         self.assertEqual(["row 2: MISSING_STIMULUS", "row 2: MISSING_RESULT", "row 2: MISSING_EVIDENCE"], findings)

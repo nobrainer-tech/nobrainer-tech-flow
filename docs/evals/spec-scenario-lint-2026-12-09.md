@@ -41,6 +41,8 @@ Changed skill: `nobrainer-spec-driven-development` (`scripts/spec_lint.py`,
 | Another profile; no profile with empty cells | SKIPPED | pass |
 | A fully empty row | three findings for `row N`, not skipped as a separator | pass |
 | A ``` block holding a ~~~ line | the block closes only on its own marker | pass |
+| A cell holding an escaped pipe `a\|b` | stays one cell; a missing evidence cell is still found | pass |
+| `**<stimulus>**`, `**TBD**`, `_TODO_` | three findings: emphasis is not content | pass |
 | Polish criterion text | OK | pass |
 | Every spec in `docs/specs/` | SKIPPED (no migration) | pass |
 | `--strict`, clean spec, missing file | exit 1, 0, 2 | pass |

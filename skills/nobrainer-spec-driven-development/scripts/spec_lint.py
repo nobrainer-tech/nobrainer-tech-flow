@@ -46,12 +46,20 @@ def unfenced(text: str) -> list[str]:
 
 
 def cells(line: str) -> list[str]:
-    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+    """Split a table row on unescaped pipes only; `a\\|b` stays one cell."""
+    parts = [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip())]
+    if parts and not parts[0]:
+        parts = parts[1:]
+    if parts and not parts[-1]:
+        parts = parts[:-1]
+    return parts
 
 
 def empty(cell: str) -> bool:
     words = re.sub(r"<[^>]*>", " ", cell).replace("`", " ").lower().split()
-    return all(word.strip(".,;:") in FILLER or not word.strip(".,;:") for word in words)
+    # Emphasis markers (`**TBD**`, `_and_`) are formatting, not content.
+    bare = [word.strip(".,;:*_~") for word in words]
+    return all(word in FILLER or not word for word in bare)
 
 
 def header_map(row: list[str]) -> dict[str, int] | None:
