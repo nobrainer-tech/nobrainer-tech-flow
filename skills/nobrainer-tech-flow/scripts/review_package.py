@@ -25,6 +25,11 @@ class Blocked(Exception):
     pass
 
 
+# The whole range from any subdirectory (diff.relative), and no external command or
+# converted text (diff drivers, textconv): the committed bytes, read-only.
+RAW = ("--no-ext-diff", "--no-textconv", "--no-relative")
+
+
 def git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
     command = ["git", "-C", str(cwd), "-c", "core.quotepath=off", *args]
     result = subprocess.run(command, capture_output=True, text=True, errors="replace")
@@ -50,9 +55,9 @@ def package(cwd: Path, base_ref: str, head_ref: str, max_bytes: int) -> str:
     if not count:
         raise Blocked(f"empty range: {head_ref} adds no commit to {base_ref}")
     log = git(cwd, "log", "--no-color", "--format=%h %s", f"{base}..{head}").stdout
-    stat = git(cwd, "diff", "--no-color", "--no-ext-diff", "--stat", base, head).stdout
-    numstat = git(cwd, "diff", "--no-ext-diff", "--numstat", base, head).stdout.splitlines()
-    diff = git(cwd, "diff", "--no-color", "--no-ext-diff", base, head).stdout
+    stat = git(cwd, "diff", *RAW, "--no-color", "--stat", base, head).stdout
+    numstat = git(cwd, "diff", *RAW, "--numstat", base, head).stdout.splitlines()
+    diff = git(cwd, "diff", *RAW, "--no-color", base, head).stdout
     warnings = []
     dirty = [line for line in git(cwd, "status", "--porcelain").stdout.splitlines() if line]
     if dirty:

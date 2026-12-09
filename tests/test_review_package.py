@@ -111,6 +111,29 @@ class ReviewPackageTests(unittest.TestCase):
         self.assertIn("BINARY: 1 binary file(s) shown without content: logo.bin", result.stdout)
         self.assertIn("TRUNCATED: the diff shows 300 of", result.stdout)
 
+    def test_a_subdirectory_with_relative_diffs_still_gets_the_whole_range(self):
+        self.task_branch()
+        (self.repo / "subdir").mkdir()
+        self.commit("subdir/in.py", "IN = 1\n", "inside")
+        self.commit("outside.py", "OUT = 1\n", "outside")
+        self.git("config", "diff.relative", "true")
+        result = self.package("main", "HEAD", "--cwd", str(self.repo / "subdir"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("+OUT = 1", result.stdout)
+        self.assertIn("outside.py", result.stdout)
+
+    def test_a_textconv_driver_neither_runs_nor_replaces_the_committed_text(self):
+        self.task_branch()
+        marker = self.repo / "textconv-ran"
+        self.git("config", "diff.redact.textconv", f"touch {marker}; echo REDACTED #")
+        self.commit(".gitattributes", "*.py diff=redact\n", "attributes")
+        self.commit("app.py", "SECRET_LOGIC = 1\n", "change")
+        result = self.package()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("+SECRET_LOGIC = 1", result.stdout)
+        self.assertNotIn("REDACTED", result.stdout)
+        self.assertFalse(marker.exists())
+
     def test_it_writes_nothing(self):
         self.task_branch()
         self.commit("app.py", "print('x')\n", "change")

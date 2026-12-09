@@ -26,6 +26,8 @@ What changed:
   - uncommitted paths (`DIRTY`);
   - binary files (`BINARY`);
   - a diff cut at `--max-diff-bytes` (`TRUNCATED`).
+- Every diff runs with `--no-ext-diff --no-textconv --no-relative`, so neither config nor
+  attributes can drop files, swap content or start an outside command.
 - Every package says it is review input, not a passed review, and that a new HEAD needs
   a new package.
 - Skill `nobrainer-review`, step 2, points to the script for multi-commit tasks.
@@ -42,6 +44,8 @@ What changed:
 | Fixes after the first review | the new package has the new HEAD and the fix; the old head's package is unchanged |
 | A binary file and a long diff | `BINARY: … logo.bin`, `TRUNCATED: the diff shows 300 of …` |
 | Read-only | `git status --ignored` and HEAD identical before and after |
+| `diff.relative=true`, run from a subdirectory | files outside it still in the package (review finding) |
+| A `textconv` diff driver on `*.py` | committed text shown, the driver never runs (review finding) |
 
 Holdout: `python3 scripts/validate_skills.py --suite` passes with the one added sentence in
 `nobrainer-review`.
