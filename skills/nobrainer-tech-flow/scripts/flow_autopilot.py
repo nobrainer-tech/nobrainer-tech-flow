@@ -291,6 +291,13 @@ class Runner:
                 self.notify(picked["next"], f"DoD {entry['dod']} after taking in {base}: {entry.get('pr')}")
             return False
         if result == "CONFLICT":
+            moved_to = git(path, "rev-parse", f"origin/{base}").stdout.strip()
+            if entry.get("conflict_base") == moved_to:  # the agent had its round on this very base
+                entry["state"] = "BLOCKED"
+                self.mark(picked, "BLOCKED")
+                self.notify(picked["next"], f"still conflicts with {base} after the agent's round: {entry.get('pr')}")
+                return False
+            entry["conflict_base"] = moved_to  # one agent round per new base conflict
             entry["state"] = "NEEDS_SYNC"
             entry["feedback"] = (f"origin/{base} moved and conflicts with this branch. Merge origin/{base} into it, "
                                  "keep the changes of both sides (append-only files such as a changelog or a "
@@ -425,7 +432,7 @@ class Runner:
             if entry.get("state") == "WORKING" and hub.alive(entry.get("agent_pid"), group=True):
                 print(f"AUTOPILOT_BUSY: item {item_id} still has a running process")
                 return 0
-        reported = False
+        reported, handled, seen = False, 0, set()
         # A snapshot: a conflict round can hold a new issue, which adds an entry.
         for item_id, entry in list(self.state["items"].items()):  # checks still running; cut-off runs
             if entry.get("lead") or entry.get("state") == "AGENT_OPENED":  # a lead's member; a person's call
@@ -433,7 +440,10 @@ class Runner:
             if entry.get("state") in RECHECK:
                 picked = {"next": item_id, "title": entry.get("title", ""), "source": entry.get("source"),
                           "area": entry.get("area"), "bundle": entry.get("bundle", [])}
-                if entry["state"] == "NEEDS_SYNC":  # one more agent round resolves the conflict
+                if entry["state"] == "NEEDS_SYNC" and handled >= self.args.max_items:
+                    print(f"ITEM {item_id}: NEEDS_SYNC (waits for a run with room under --max-items)")
+                elif entry["state"] == "NEEDS_SYNC":  # one more agent round resolves the conflict
+                    handled += 1  # agent work counts against the per-run item limit
                     # even when the item passed on its last round: the conflict is new work
                     entry["rounds"] = min(entry.get("rounds", 0), self.args.max_rounds - 1)
                     try:
@@ -450,7 +460,6 @@ class Runner:
             elif entry.get("state") == "NEEDS_DECISION":
                 print(f"ITEM {item_id}: still NEEDS_DECISION")
                 reported = True
-        handled, seen = 0, set()
         while handled < self.args.max_items:
             picked = self.pick(claim=True, seen=seen)
             if picked is None:

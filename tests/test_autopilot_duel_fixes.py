@@ -76,6 +76,21 @@ class DuelFixes(AutopilotCase):
         agents = sum("args" in c for c in self.calls())
         self.autopilot("--execute", "--max-rounds", "1", plan={"5": "nothing"})
         self.assertEqual(agents + 1, sum("args" in c for c in self.calls()))
+        self.assertEqual("BLOCKED", self.state()["items"]["5"]["state"])  # unresolved: no endless rounds
+        self.autopilot("--execute", "--max-rounds", "1", plan={"5": "nothing"})
+        self.assertEqual(agents + 1, sum("args" in c for c in self.calls()))
+
+    def test_a_conflict_round_counts_against_max_items(self) -> None:
+        self.grant("open_pr")
+        self.env["FAKE_CHECKS"] = "1"
+        self.autopilot("--execute", plan={"5": "commit"})
+        self.move_base("feature.txt", "someone else's line\n")
+        self.env["FAKE_CHECKS"] = "0"
+        self.autopilot("--execute", plan={"5": "commit"})
+        agents = sum("args" in c for c in self.calls())
+        capped = self.autopilot("--execute", "--max-items", "0", plan={"5": "nothing"})
+        self.assertIn("ITEM 5: NEEDS_SYNC (waits for a run with room under --max-items)", capped.stdout)
+        self.assertEqual(agents, sum("args" in c for c in self.calls()))
 
     def held_issue(self) -> list:
         return [{"number": 5, "title": "Add feature", "labels": [{"name": "P1"}], "createdAt": "2026-12-01",
