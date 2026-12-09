@@ -121,7 +121,9 @@ def main():
     parser.add_argument("--config", type=Path, default=None,
                         help="default: <main checkout>/.nobrainer/flow.json, shared by every worktree")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("show")
+    show = sub.add_parser("show")
+    show.add_argument("--strict", action="store_true",
+                      help="exit 2 when a configuration exists but is invalid or unreadable")
     setup = sub.add_parser("setup")
     setup.add_argument("--non-interactive", action="store_true")
     setter = sub.add_parser("set")
@@ -151,7 +153,9 @@ def main():
         print(json.dumps({"status": "CONFIG_NOT_SAVED"}))
         return 2
     print(json.dumps(result, indent=2))
-    return 0
+    # Default show stays exit 0 on the core fallback; --strict lets doctor and CI notice it.
+    strict = args.command == "show" and args.strict
+    return 2 if strict and result["status"] == "INVALID_CONFIG_CORE_FALLBACK" else 0
 
 
 if __name__ == "__main__":

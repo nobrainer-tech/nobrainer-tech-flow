@@ -30,7 +30,9 @@ defaults to core/off without a terminal or with `--non-interactive`. Choosing
 Jev/Laya records that preference in off mode until data/cost authority is known.
 `set` is an explicit configuration change. `show` never writes or uses a provider.
 Malformed config leaves its bytes intact, reports core fallback and does not
-re-open consent. `off` disables calls even with provider settings present.
+re-open consent. `show --strict` prints the same and exits 2 for that fallback, so a
+doctor or CI check notices a broken file; a missing file or a valid one exits 0.
+`off` disables calls even with provider settings present.
 The configuration schema accepts no credential fields, and the helper reads no
 credential from the machine: not from the environment, files or a keychain. For
 Jev, the user pipes the TypeSafe key on stdin with `--key-stdin` (first line
