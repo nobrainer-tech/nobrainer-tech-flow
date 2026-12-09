@@ -119,6 +119,13 @@ NON_GOALS:
 - IMPLEMENTATION_MAY_START: NO
 ```
 
+Optional scenario profile: a spec that wants each criterion to name what triggers it
+and what is seen adds the line `ACCEPTANCE_PROFILE: scenario` and a table with the
+columns `ACCEPTANCE_ID | Stimulus | Expected result | Evidence`, then runs
+`python3 <sdd-skill-dir>/scripts/spec_lint.py <spec> [--strict]`. It flags each
+empty, placeholder or filler-only cell and skips every spec without the profile.
+A clean report is not `ACCEPTED`.
+
 Before setting `IMPLEMENTATION_MAY_START: YES`, ensure all acceptance-critical
 unknowns are resolved or owner-gated, every requirement is covered, and the
 stored hash matches the reviewed content.

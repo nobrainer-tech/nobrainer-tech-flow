@@ -66,7 +66,8 @@ Do not prescribe an implementation detail unless it is genuinely a constraint.
 Run a contradiction and completeness review against repository evidence. Every
 requirement must map to at least one `ACCEPTANCE` criterion, and every criterion
 must name reproducible evidence. Resolve or explicitly gate unknowns that can
-change design, scope, safety, or acceptance.
+change design, scope, safety, or acceptance. A spec with the optional scenario
+profile also runs `scripts/spec_lint.py` ([template](references/spec-template.md)).
 
 Before a large or risky multi-writer fan-out, run the [builder-readiness check](../nobrainer-tech-flow/references/idea-to-delivery.md).
 
