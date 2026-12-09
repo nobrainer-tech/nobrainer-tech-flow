@@ -53,8 +53,9 @@ class McpIsolationTests(unittest.TestCase):
         self.assertEqual([], [name for name in names if name.startswith("mcp/") or "/mcp/" in name])
 
     def test_plugin_zip_declares_one_remote_server(self):
-        # OpenAI's plugin directory rejects skills-only submissions; its Codex package format
-        # is exactly {"mcpServers": {name: {"url": ...}}} with no type, $schema or headers.
+        # OpenAI's plugin directory rejects skills-only submissions. A new public submission
+        # declares the server's authentication as extensions["com.openai"].auth.type in both
+        # MCP files ("none" here); no headers.
         with tempfile.TemporaryDirectory(prefix="flow-mcp-declared-") as folder:
             output = Path(folder) / "plugin.zip"
             subprocess.run([sys.executable, str(ROOT / "scripts" / "build_plugin.py"), "--output", str(output)],
@@ -73,7 +74,8 @@ class McpIsolationTests(unittest.TestCase):
         self.assertEqual(1, names.count("mcp.json"))
         self.assertEqual({
             "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
-            "mcpServers": {"nobrainer-tech-flow": {"type": "streamable-http", "url": "https://mcp.nobrainer.tech/mcp"}},
+            "mcpServers": {"nobrainer-tech-flow": {"type": "streamable-http", "url": "https://mcp.nobrainer.tech/mcp",
+                                                   "extensions": {"com.openai": {"auth": {"type": "none"}}}}},
         }, portable_mcp)
         self.assertFalse((ROOT / "mcp.json").exists())
         review = portable["extensions"]["com.openai"]["review"]
@@ -88,7 +90,8 @@ class McpIsolationTests(unittest.TestCase):
         self.assertTrue(review["demo_recording_url"].startswith("https://"))
         self.assertNotIn("test_credentials", review)
         self.assertNotIn("reviewer_instructions", review)
-        self.assertEqual({"mcpServers": {"nobrainer-tech-flow": {"url": "https://mcp.nobrainer.tech/mcp"}}}, config)
+        self.assertEqual({"mcpServers": {"nobrainer-tech-flow": {"url": "https://mcp.nobrainer.tech/mcp",
+                                                               "extensions": {"com.openai": {"auth": {"type": "none"}}}}}}, config)
         self.assertEqual("./.mcp.json", codex["mcpServers"])
         self.assertNotIn("mcpServers", claude)
         self.assertNotIn("mcpServers", portable)

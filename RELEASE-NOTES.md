@@ -1,6 +1,16 @@
 # nobrainer-tech-flow release notes
 
-## Unreleased
+## v2.15.4 - 2026-12-08
+
+- **OpenAI plugin directory.** The plugin ZIP's `mcp.json` and `.mcp.json` declare the
+  server's authentication as `extensions["com.openai"].auth.type: "none"`, as OpenAI's
+  submission guide asks of a new public submission. Review cases P3 and P5 now state what
+  the reviewer sees in every case: P3 records the failing run even when the agent sends no
+  contradictory claim, and P5 names the result after the benchmark snapshot expires.
+- **Model advisor reads app names as people write them.** `recommend_flow_model` folds
+  spaces and underscores in provider and app names ("Claude Code", "claude_code"), and an
+  unknown name beside a known provider, app or model is only noted instead of emptying the
+  shortlist (nobrainer-tech-flow#249, live since 2026-12-08).
 
 - **Fallback review when no bot reviews a PR.** A new Review reference,
   `fallback-review.md`, describes how a separate local model can stand in for a review bot
