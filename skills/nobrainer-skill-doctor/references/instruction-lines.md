@@ -14,6 +14,7 @@ adapters (for Claude Code: `adapters/claude-code/instruction-files.md`).
 | A broad approval category ("ask before anything external") | The agent holds back routine work | Name the exact risky or irreversible actions. |
 | A standing "always delegate" or "use subagents" line | Over-delegation and cost | State when delegation pays and what it costs, or remove it. |
 | A hard style limit ("at most 20 words per sentence") | Followed literally; reports become choppy | Remove it; describe the reader and the report shape instead. |
+| Structure written for older models: verification rituals, per-step review, scripted reasoning, booster words, fixed steps, forced delegation, too-small or hidden budgets | Costs tokens with no accuracy gain on current models | Apply Anthropic's [unhobbling criteria](unhobbling.md) and measure before and after. |
 | Two files that disagree, or a file that disagrees with the code | A stale instruction often wins over the actual code | Treat it as a defect: fix the source of truth and point the other file to it. |
 
 Report each finding as `file:line`, the quoted text, the pattern, the proposed change
