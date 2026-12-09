@@ -64,7 +64,8 @@ the portfolio.
 
 ## Review
 
-Read [Astra guidance](references/astra.md) and the [instruction-line checks](references/instruction-lines.md). When script execution is permitted,
+Read [Astra guidance](references/astra.md), Anthropic's [unhobbling criteria](references/unhobbling.md)
+and the [instruction-line checks](references/instruction-lines.md). When script execution is permitted,
 run the reviewed bundled read-only inventory helper from the directory containing
 this SKILL.md: `python3 scripts/audit.py /absolute/target /absolute/prompt.txt`.
 Alternatively resolve that script against the loaded skill directory; never
@@ -87,9 +88,13 @@ requirement.
 Run after a model or client upgrade, or on owner request. Inputs: the loaded
 instruction files through `scripts/audit.py`, plus an optional owner-supplied
 redacted history JSON through the reviewed read-only
-`python3 scripts/context_candidates.py /absolute/history.json`. Report stale,
-repeated or conflicting rules as candidates with exact file:line. This audit is
-`REPORT_ONLY`: the owner approves each change before any repair.
+`python3 scripts/context_candidates.py /absolute/history.json`. Where the host
+has a native audit (Claude Code `/doctor prompt-audit`; `claude-api` prompt and
+harness audits for custom harnesses), run it too and record its findings as
+candidates. Report stale, structure-heavy, repeated or conflicting rules as
+candidates with exact file:line. This audit is `REPORT_ONLY`: the owner approves
+each change before any repair, and each applied change needs a before/after
+measurement on a frozen scenario.
 
 Accept a finding only with an exact file and line, a reachable trigger/state,
 observable consequence, current guard or test gap, smallest replacement and a

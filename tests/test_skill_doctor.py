@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills" / "nobrainer-skill-doctor" / "SKILL.md"
 ASTRA = ROOT / "skills" / "nobrainer-skill-doctor" / "references" / "astra.md"
+UNHOBBLING = ROOT / "skills" / "nobrainer-skill-doctor" / "references" / "unhobbling.md"
 
 
 def frontmatter(path: Path) -> dict[str, str]:
@@ -84,6 +85,16 @@ class SkillDoctorContractTests(unittest.TestCase):
             "nobrainer-" + "tech@",
             "--dangerously-" + "skip-permissions",
         ):
+            self.assertNotIn(forbidden, text)
+
+
+    def test_anthropic_unhobbling_reference_is_attributed_and_loaded(self) -> None:
+        text = UNHOBBLING.read_text(encoding="utf-8")
+        self.assertIn("https://claude.dev/blog/unhobbling-agent-harnesses/", text)
+        for term in ("/doctor prompt-audit", "harness-audit", "before/after"):
+            self.assertIn(term, text)
+        self.assertIn("references/unhobbling.md", SKILL.read_text(encoding="utf-8"))
+        for forbidden in ("/" + "Users/", "nobrainer-" + "tech@"):
             self.assertNotIn(forbidden, text)
 
 
