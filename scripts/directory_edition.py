@@ -284,7 +284,7 @@ REWRITES["docs/PRIVACY.md"] = [(_PRIVACY_OLD, _PRIVACY_NEW)]
 # A canonical change to such a file changes its hash and fails the export until reviewed here.
 REPLACE_FILES: dict[str, tuple[str, str]] = {
     "skills/nobrainer-tech-flow/references/daily-update.md":
-        ("d39fc33a3fe1085436c5bdb5a332903bb5789d548a8738980a37f5bcdb6afade", _DAILY_UPDATE_NEW),
+        ("8f8ba0ec32a0f29c7c9d1d0b9aef91e68b5b28aa1d0416cdb440768ab49d37be", _DAILY_UPDATE_NEW),
     "docs/CHAT_PLUGINS.md":
         ("34cc957af2ca8ce1ff33d8e4358da15ed3856be48d3436ed85ca344a45740ad4", _CHAT_PLUGINS_NEW),
 }

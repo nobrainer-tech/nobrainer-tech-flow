@@ -18,7 +18,13 @@ change.
 Before applying, obtain the new release source at a verified immutable ref,
 compare installation targets, run `validate_skills.py --suite`, then dry-run
 `install_skills.py` and `install_personalization.py`. Preserve foreign
-targets and dirty instructions. Apply the scoped update and read back
+targets and dirty instructions. A copied install that differs from the new source
+is one conflict per skill there; to see which files changed upstream and which
+locally, run `<flow-skill-dir>/scripts/upgrade_plan.py --base <skills of the
+installed release> --installed <copied skills> --new <new skills>` (read-only).
+Take `TAKE_UPSTREAM` files, keep `KEEP_LOCAL` and `UNMANAGED` ones, and decide each
+`CONFLICT` with the user. Use a release as `--base` only when this install came from
+it; without one every changed file is `UNKNOWN`. Apply the scoped update and read back
 the installed source, selected MAIN model/effort, personal rules and a
 clean-session Flow invocation. Source install, client loading and runtime
 behavior are separate proof levels. If a migration needs a target overwrite,
