@@ -83,6 +83,7 @@ class Runner:
         self.project = consent_store.project_identity(repo)
         self.destination = hub.origin_repo(repo)
         self.unbundled: set[str] = set()  # items the agent left out in this run wait for a later one
+        self.held: set[str] = set()  # issues held this run; the label keeps them out of later runs
         self.state_path = flow_config.state_dir(repo) / "autopilot" / "state.json"
         self.state = json.loads(self.state_path.read_text(encoding="utf-8")) if self.state_path.exists() else {
             "items": {}, "notifications": []}
@@ -111,7 +112,7 @@ class Runner:
             args += ["--claim-label", "in-progress"]
         output = io.StringIO()
         items = self.state["items"]
-        excluded = (seen or set()) | self.unbundled | {
+        excluded = (seen or set()) | self.unbundled | self.held | {
             item_id for item_id, entry in items.items()
             if entry["state"] in WAITING + ("CLAIM_RELEASE_PENDING", "BUNDLED")
             # a bundled item shares its lead's rounds
@@ -134,12 +135,18 @@ class Runner:
         """Issues opened while the agent worked came from it, not from a person: they wait
         for a person (label needs-decision, which the queue skips) instead of joining it."""
         for number in hub.issues_opened_since(self.repo, since):
-            if number in self.state["items"]:
+            if number in self.state["items"] or number in self.held:
                 continue
-            labelled = self.allowed("issues") and hub.hold_issue(self.repo, number)
+            self.held.add(number)
+            if self.allowed("issues") and hub.hold_issue(self.repo, number):
+                # The label holds it; removing the label queues it, so nothing is kept here.
+                self.notify(number, f"opened while item {item_id} was worked on; labelled needs-decision "
+                            "(remove the label to queue it)")
+                continue
             self.item(number).update(state="AGENT_OPENED", title="", source="issues", by=item_id)
-            self.notify(number, f"opened while item {item_id} was worked on; kept out of the queue"
-                        + (" (remove needs-decision to queue it)" if labelled else ""))
+            self.notify(number, f"opened while item {item_id} was worked on; kept out of the queue (without "
+                        "the issues consent it cannot be labelled: delete its entry in .nobrainer/autopilot/"
+                        "state.json to queue it)")
 
     def checkpoint_claim(self, picked: dict, shared: bool) -> None:
         entry = self.item(picked["next"])
@@ -271,6 +278,8 @@ class Runner:
         pushed (its checks start again) or a conflict goes back to the agent."""
         path, _ = self.worktree(picked["next"])
         result = hub.sync_base(path, base)
+        if result == "CURRENT" and git(path, "rev-parse", "HEAD").stdout.strip() != entry["head"]:
+            result = "UPDATED"  # an earlier update was merged here but its push failed: push it now
         if result == "CURRENT":
             return True
         if result == "UPDATED" and hub.push_own_branch(path, base, entry["branch"]):
@@ -417,7 +426,8 @@ class Runner:
                 print(f"AUTOPILOT_BUSY: item {item_id} still has a running process")
                 return 0
         reported = False
-        for item_id, entry in self.state["items"].items():  # checks still running; cut-off runs
+        # A snapshot: a conflict round can hold a new issue, which adds an entry.
+        for item_id, entry in list(self.state["items"].items()):  # checks still running; cut-off runs
             if entry.get("lead") or entry.get("state") == "AGENT_OPENED":  # a lead's member; a person's call
                 continue
             if entry.get("state") in RECHECK:

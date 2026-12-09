@@ -157,9 +157,11 @@ def sync_base(path: Path, base: str) -> str:
 
 
 def issues_opened_since(repo: Path, since: str) -> list[str]:
-    """Open issues created at or after SINCE (ISO UTC); empty when GitHub cannot be read."""
-    done = gh(repo, "issue", "list", "--state", "open", "--limit", "50", "--search", f"created:>={since[:19]}Z",
-              "--json", "number,createdAt")
+    """Open issues the runner's own GitHub account created at or after SINCE (ISO UTC): the agent
+    can only write as that account, so issues by anyone else are never taken for its own.
+    Empty when GitHub cannot be read."""
+    done = gh(repo, "issue", "list", "--state", "open", "--limit", "50", "--author", "@me",
+              "--search", f"created:>={since[:19]}Z", "--json", "number,createdAt")
     try:
         found = json.loads(done.stdout) if done.returncode == 0 else []
     except ValueError:
