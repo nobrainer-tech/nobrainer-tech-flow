@@ -57,8 +57,10 @@ from autopilot_github import git  # noqa: E402
 
 # Every run settles these first. AWAITING_REVIEW: the DoD passed and only GitHub still
 # waits (a review, a thread, the merge state), so no agent runs again.
-RECHECK = ("CHECKS_PENDING", "MERGE_QUEUED", "PR_FAILED", "AWAITING_REVIEW")
-WAITING = ("NEEDS_DECISION", "READY_TO_MERGE", "NEEDS_REVIEW", "MERGED", *RECHECK)
+# CHECKS_FAILED: red checks are read again (a re-run or a fix can turn them green).
+# NEEDS_SYNC: the base moved and git could not merge it: the agent resolves the conflict.
+RECHECK = ("CHECKS_PENDING", "MERGE_QUEUED", "PR_FAILED", "AWAITING_REVIEW", "CHECKS_FAILED", "NEEDS_SYNC")
+WAITING = ("NEEDS_DECISION", "AGENT_OPENED", "READY_TO_MERGE", "NEEDS_REVIEW", "MERGED", *RECHECK)
 FOR_A_PERSON = ("NEEDS_MANUAL", "UNTRUSTED")  # verdicts another round cannot change
 DECISION = re.compile(r"^\s*NEEDS_DECISION:\s*(.+)$", re.M)
 
@@ -128,6 +130,17 @@ class Runner:
             raise RuntimeError("could not read the queue; see the queue error above")
         return json.loads(lines[-1])
 
+    def hold_opened(self, item_id: str, since: str) -> None:
+        """Issues opened while the agent worked came from it, not from a person: they wait
+        for a person (label needs-decision, which the queue skips) instead of joining it."""
+        for number in hub.issues_opened_since(self.repo, since):
+            if number in self.state["items"]:
+                continue
+            labelled = self.allowed("issues") and hub.hold_issue(self.repo, number)
+            self.item(number).update(state="AGENT_OPENED", title="", source="issues", by=item_id)
+            self.notify(number, f"opened while item {item_id} was worked on; kept out of the queue"
+                        + (" (remove needs-decision to queue it)" if labelled else ""))
+
     def checkpoint_claim(self, picked: dict, shared: bool) -> None:
         entry = self.item(picked["next"])
         entry.pop("lead", None)
@@ -177,7 +190,9 @@ class Runner:
                 f"Implement it in this worktree (branch {branch}), run the checks, and commit. Do not push, "
                 "do not merge, do not change other branches. If a human decision is needed (money, a secret, "
                 "publishing, a message to people, a legal or production call), stop and print one line "
-                "'NEEDS_DECISION: <question with your recommendation>'.") + bundle.brief(picked)
+                "'NEEDS_DECISION: <question with your recommendation>'. Do not open issues or pull requests: "
+                "the queue holds only what a person put there; name follow-up work in one line "
+                "'FOLLOW_UP: <what and why>' instead.") + bundle.brief(picked)
         return text + (f"\nThe previous round did not pass: {feedback}" if feedback else "")
 
     def command(self, prompt: str) -> tuple[list[str], dict]:
@@ -250,6 +265,31 @@ class Runner:
         if lost:
             self.notify(picked["next"], f"merged without closing {', '.join(lost)}: {entry.get('pr')}")
 
+    def synced(self, picked: dict, entry: dict, base: str) -> bool:
+        """Before the merge, take in what other merges put on the base, so parallel items do
+        not each leave a person a conflict. False when the item waits: a clean update was
+        pushed (its checks start again) or a conflict goes back to the agent."""
+        path, _ = self.worktree(picked["next"])
+        result = hub.sync_base(path, base)
+        if result == "CURRENT":
+            return True
+        if result == "UPDATED" and hub.push_own_branch(path, base, entry["branch"]):
+            entry["head"] = git(path, "rev-parse", "HEAD").stdout.strip()
+            entry["dod"] = self.dod(path, picked)
+            entry["state"] = "CHECKS_PENDING" if entry["dod"] == "PASS" else "NEEDS_REVIEW"
+            if entry["state"] == "NEEDS_REVIEW":
+                self.mark(picked, entry["state"])
+                self.notify(picked["next"], f"DoD {entry['dod']} after taking in {base}: {entry.get('pr')}")
+            return False
+        if result == "CONFLICT":
+            entry["state"] = "NEEDS_SYNC"
+            entry["feedback"] = (f"origin/{base} moved and conflicts with this branch. Merge origin/{base} into it, "
+                                 "keep the changes of both sides (append-only files such as a changelog or a "
+                                 "list keep both lines), run the checks and commit the merge.")
+            return False
+        entry["state"] = "CHECKS_PENDING"  # could not fetch, merge or push: the next run tries again
+        return False
+
     def finish(self, picked: dict, entry: dict) -> None:
         """Open the PR; merge unattended once the DoD is met on the head, unless auto-merge is off."""
         item_id, branch = picked["next"], entry["branch"]
@@ -264,10 +304,14 @@ class Runner:
         if pr.get("state") == "MERGED":  # a task file becomes DONE; an issue closes by its PR
             return self.merged(picked, entry)
         if entry["dod"] == "PASS" and pr.get("state") == "OPEN" and self.merge_on(pr.get("baseRefName")):
+            if not self.synced(picked, entry, pr.get("baseRefName") or self.base):
+                return None
             checks = hub.checks(self.repo, branch, self.args.checks_wait_minutes)
             if checks == "PENDING":
                 entry["state"] = "CHECKS_PENDING"  # the next run checks again
                 return
+            if checks == "FAIL":
+                entry["state"] = "CHECKS_FAILED"  # read again on the next run, never left behind
             if checks == "PASS":
                 path, _ = self.worktree(item_id)
                 # The issue or task file may have changed while checks were running.
@@ -314,9 +358,12 @@ class Runner:
             entry["rounds"] += 1
             self.save()
             command, env = self.command(self.brief(picked, feedback))
+            started = now()
             code, output = routine_run.run_capped(command, path, env, self.args.timeout_minutes,
                                                   on_start=record_agent)
             entry.pop("agent_pid", None)
+            if picked["source"] == "issues":
+                self.hold_opened(item_id, started)
             if code is None:  # the whole process group was stopped at the cap
                 output, feedback = "", f"stopped at the {self.args.timeout_minutes}-minute cap"
                 continue
@@ -371,12 +418,20 @@ class Runner:
                 return 0
         reported = False
         for item_id, entry in self.state["items"].items():  # checks still running; cut-off runs
-            if entry.get("lead"):  # a bundled item follows its lead's entry
+            if entry.get("lead") or entry.get("state") == "AGENT_OPENED":  # a lead's member; a person's call
                 continue
             if entry.get("state") in RECHECK:
-                self.finish({"next": item_id, "title": entry.get("title", ""), "source": entry.get("source"),
-                             "area": entry.get("area"), "bundle": entry.get("bundle", [])}, entry)
-                print(f"ITEM {item_id}: {entry['state']} (checks rechecked)")
+                picked = {"next": item_id, "title": entry.get("title", ""), "source": entry.get("source"),
+                          "area": entry.get("area"), "bundle": entry.get("bundle", [])}
+                if entry["state"] == "NEEDS_SYNC":  # one more agent round resolves the conflict
+                    try:
+                        self.work(picked)
+                    except (OSError, RuntimeError) as exc:
+                        self.notify(item_id, f"could not resolve the conflict: {exc}")
+                    print(f"ITEM {item_id}: {entry['state']} (conflict with the base worked)")
+                else:
+                    self.finish(picked, entry)
+                    print(f"ITEM {item_id}: {entry['state']} (checks rechecked)")
                 reported = True
             elif entry.get("state") in ("WORKING", "CLAIM_RELEASE_PENDING"):
                 entry["state"] = "INTERRUPTED" if self.release(item_id) else "CLAIM_RELEASE_PENDING"

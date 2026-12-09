@@ -22,10 +22,12 @@ import flow_config  # noqa: E402
 PR_LINK = re.compile(r"https://\S+/pull/\d+")
 VERDICT = re.compile(r"^DOD_([A-Z_]+): .+ at \S+$")  # a task key may hold spaces
 CHECKS_PENDING = 8  # `gh pr checks` exit code for checks still running
+NO_CHECKS = "no checks reported"  # `gh pr checks` before any check has started
 LABELS = {"BLOCKED": "blocked", "NEEDS_DECISION": "needs-decision", "READY_TO_MERGE": "ready-to-merge",
-          "NEEDS_REVIEW": "needs-review", "AWAITING_REVIEW": "needs-review"}
+          "NEEDS_REVIEW": "needs-review", "AWAITING_REVIEW": "needs-review", "CHECKS_FAILED": "needs-review"}
 FILE_STATUS = {"BLOCKED": "BLOCKED", "NEEDS_DECISION": "OWNER_DECISION_REQUIRED", "READY_TO_MERGE": "IN_REVIEW",
-               "NEEDS_REVIEW": "IN_REVIEW", "AWAITING_REVIEW": "IN_REVIEW", "MERGED": "DONE"}
+               "NEEDS_REVIEW": "IN_REVIEW", "AWAITING_REVIEW": "IN_REVIEW", "CHECKS_FAILED": "IN_REVIEW",
+               "MERGED": "DONE"}
 
 
 def gh(repo: Path, *args: str) -> subprocess.CompletedProcess:
@@ -121,15 +123,52 @@ def open_pr(repo: Path, branch: str, base: str, title: str, body: str, head: str
 
 
 def checks(repo: Path, branch: str, wait_minutes: float) -> str:
-    """PASS, FAIL or PENDING, waiting up to WAIT_MINUTES for running checks."""
+    """PASS, FAIL or PENDING, waiting up to WAIT_MINUTES for running checks. Right after a push
+    GitHub may report no checks yet: that waits too, and is PENDING at the deadline, so a run
+    that asks too early never reads a missing check as a failed one."""
     deadline = time.monotonic() + wait_minutes * 60
     while True:
         done = gh(repo, "pr", "checks", branch)
-        if done.returncode != CHECKS_PENDING:
+        not_started = done.returncode != 0 and NO_CHECKS in (done.stdout + done.stderr).lower()
+        if done.returncode != CHECKS_PENDING and not not_started:
             return "PASS" if done.returncode == 0 else "FAIL"
         if time.monotonic() >= deadline:
             return "PENDING"
         time.sleep(min(30.0, max(1.0, deadline - time.monotonic())))
+
+
+def sync_base(path: Path, base: str) -> str:
+    """Bring the item's branch up to date with the just-fetched origin/BASE before a merge:
+    CURRENT when it already contains it, UPDATED after a clean merge commit, CONFLICT when
+    git cannot merge it (the merge is aborted, the worktree is left clean), FAILED otherwise."""
+    if git(path, "fetch", "-q", "origin", base).returncode != 0:
+        return "FAILED"
+    if git(path, "merge-base", "--is-ancestor", f"origin/{base}", "HEAD").returncode == 0:
+        return "CURRENT"
+    # The checkout's own identity; a placeholder only where none is configured.
+    identity = [] if git(path, "config", "user.email").stdout.strip() else [
+        "-c", "user.name=Flow autopilot", "-c", "user.email=autopilot@example.invalid"]
+    merged = git(path, *identity, "merge", "--no-edit", "-q", f"origin/{base}")
+    if merged.returncode == 0:
+        return "UPDATED"
+    conflicted = git(path, "diff", "--name-only", "--diff-filter=U").stdout.strip()
+    git(path, "merge", "--abort")
+    return "CONFLICT" if conflicted else "FAILED"
+
+
+def issues_opened_since(repo: Path, since: str) -> list[str]:
+    """Open issues created at or after SINCE (ISO UTC); empty when GitHub cannot be read."""
+    done = gh(repo, "issue", "list", "--state", "open", "--limit", "50", "--search", f"created:>={since[:19]}Z",
+              "--json", "number,createdAt")
+    try:
+        found = json.loads(done.stdout) if done.returncode == 0 else []
+    except ValueError:
+        return []
+    return [str(issue["number"]) for issue in found if issue.get("createdAt", "") >= since[:19]]
+
+
+def hold_issue(repo: Path, number: str) -> bool:
+    return gh(repo, "issue", "edit", number, "--add-label", LABELS["NEEDS_DECISION"]).returncode == 0
 
 
 def pr_state(repo: Path, branch: str) -> dict:
