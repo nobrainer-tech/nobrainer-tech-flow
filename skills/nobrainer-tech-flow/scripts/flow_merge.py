@@ -38,7 +38,14 @@ from flow_config import state_dir  # noqa: E402
 FIELDS = ("number,url,state,isDraft,baseRefName,headRefOid,mergeStateStatus,reviewDecision,reviewRequests,"
           "body,closingIssuesReferences")  # closingIssuesReferences carries each issue's repository
 TASK_FILE = re.compile(r"\.nobrainer/tasks/([^`'\"\n/]+?)\.md")  # spaces allowed, as task files allow them
-TASK_CODE = re.compile(r"`\.nobrainer/tasks/([^`\n/]+?)\.md`")  # in backticks, as the runner writes it: ' allowed  # spaces allowed, as task files allow them
+TASK_CODE = re.compile(r"`\.nobrainer/tasks/([^`\n/]+?)\.md`")  # in backticks, as the runner writes it: ' allowed
+TASK_LOOSE = re.compile(r"\.nobrainer/tasks/([^`\"\n/]+?)\.md")  # ' allowed: finds bare paths TASK_FILE cannot read
+CLOSES = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b")  # own issues only: no owner/repo
+QUOTED = re.compile(  # code and comments quote a keyword; anything unclear stays a claim (fails safe)
+    r"^[ \t]{0,3}(?:(?P<bt>`{3,})[^`\n]*|(?P<tl>~{3,})[^\n]*)\n"  # a fence opener: no ` after ``` (CommonMark)
+    r".*?(?:^[ \t]{0,3}(?:(?P=bt)`*|(?P=tl)~*)[ \t]*$|\Z)"  # to its closing fence or the end
+    r"|(?<![`\\])(?P<span>`+)(?!`)[^\n]+?(?<!`)(?P=span)(?!`)"  # a code span: whole runs, unescaped, one line
+    r"|<!--.*?-->", re.S | re.M)
 MERGEABLE = ("CLEAN", "HAS_HOOKS", "UNSTABLE")  # UNSTABLE: only checks that are not required fail
 PR_URL = re.compile(r"https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)")
 THREADS = ("query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name)"
@@ -167,6 +174,24 @@ def covered_keys(facts: dict) -> set[str]:
     return keys | {f"file-{stem}" for stem in {*TASK_FILE.findall(body), *TASK_CODE.findall(body)}}
 
 
+def required_keys(facts: dict) -> set[str]:
+    """The DoD keys the merge gate requires: every covered key and each issue the body closes by
+    keyword. Off the default branch GitHub links none of them, so the keyword is the only sign that
+    the PR claims the issue; the gate must not pass it without that issue's DoD. A keyword in code
+    or an HTML comment is a quote, not a claim."""
+    body = re.sub(r"\r\n?", "\n", facts.get("body") or "")  # CRLF: a fence must still find its end
+    prose = QUOTED.sub(" ", body)
+    return covered_keys(facts) | {f"issue-{number}" for number in CLOSES.findall(prose)}
+
+
+def unread_task_paths(facts: dict) -> list[str]:
+    """Bare task paths with an apostrophe: TASK_FILE stops at ' (a quote may close the path), so
+    such a name is reported rather than silently left out of the DoD."""
+    body = facts.get("body") or ""
+    quoted = set(TASK_CODE.findall(body))
+    return sorted({stem for stem in TASK_LOOSE.findall(body) if "'" in stem and stem not in quoted})
+
+
 def foreign_issues(facts: dict) -> list[str]:
     """Issues the PR closes in another repository: their DoD cannot be checked in this one."""
     own, found = (pr_repo(facts) or "").split("/", 1)[-1], []
@@ -179,7 +204,11 @@ def foreign_issues(facts: dict) -> list[str]:
 
 
 def dod_blocker(cwd: Path | str, facts: dict) -> str | None:
-    head, covered, repo = facts.get("headRefOid", ""), covered_keys(facts), pr_repo(facts)
+    head, covered, repo = facts.get("headRefOid", ""), required_keys(facts), pr_repo(facts)
+    unread = unread_task_paths(facts)
+    if unread:
+        names = ", ".join(f".nobrainer/tasks/{stem}.md" for stem in unread)
+        return f"the PR names {names} outside backticks, so its DoD cannot be read: put each such path in backticks"
     records = dod_records(cwd, head)
     if covered:  # an item dropped from the PR keeps its old record: only the items it covers count
         records = [record for record in records if record.get("key") in covered]

@@ -130,6 +130,40 @@ class ReadinessTests(MergeCase):
         self.dod("PASS", key="file-7")
         self.assertEqual([], flow_merge.readiness(self.repo, bundle))
 
+    def test_an_issue_closed_by_keyword_off_the_default_branch_needs_its_own_pass(self) -> None:
+        # GitHub links no closing references into a non-default base (#240).
+        pr = facts(baseRefName="release", closingIssuesReferences=[], body="Fixes #5\nfixes: #6\nCloses other/repo#9")
+        self.dod("PASS")
+        self.assertIn("no DoD verdict recorded for issue-6", " ".join(flow_merge.readiness(self.repo, pr)))
+        self.dod("PASS", key="issue-6")
+        self.assertEqual([], flow_merge.readiness(self.repo, pr))
+        self.assertEqual(set(), flow_merge.covered_keys(pr))  # what GitHub closes after the merge: none
+        quoting = facts(baseRefName="release", closingIssuesReferences=[],
+                        body="Fixes #5\nWith `Fixes #7`, ``Fixes #10`` and\n```\nCloses #8\n```\n"
+                        "~~~text\nFixes #11\n~~~\n<!-- resolves #9 -->\n````\nFixes #12")
+        self.assertEqual([], flow_merge.readiness(self.repo, quoting))  # a quoted keyword claims nothing
+        stray = facts(baseRefName="release", closingIssuesReferences=[],
+                      body="Fixes #5\n\nUse `` for empty code.\n\nFixes #6\n\nTests: `pytest`.")
+        self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(stray))  # no span across paragraphs
+        inline = facts(baseRefName="release", closingIssuesReferences=[], body="Fixes #5\n\n```example```\n\nFixes #6")
+        self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(inline))  # ``` with ` after it: no fence
+        indented = facts(baseRefName="release", closingIssuesReferences=[], body="Fixes #5\n\n    Fixes #6")
+        self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(indented))  # indented: kept, fails safe
+        crlf = facts(baseRefName="release", closingIssuesReferences=[],
+                     body="Fixes #5\r\n\r\n```text\r\nFixes #7\r\n```\r\n\r\nFixes #6")
+        self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(crlf))  # CRLF fence still closes
+        escaped = facts(baseRefName="release", closingIssuesReferences=[],
+                        body="Fixes #5\n\nUse \\` as a delimiter.\nFixes #6\nTests: `pytest`.")
+        self.assertEqual({"issue-5", "issue-6"}, flow_merge.required_keys(escaped))  # \\` opens nothing
+
+    def test_a_bare_task_path_with_an_apostrophe_is_reported_not_skipped(self) -> None:
+        self.dod("PASS")
+        self.dod("PASS", key="file-don't-break")
+        bare = facts(closingIssuesReferences=[{"number": 5}], body="Fixes #5\nTask .nobrainer/tasks/don't-break.md")
+        self.assertIn(".nobrainer/tasks/don't-break.md outside backticks", " ".join(flow_merge.readiness(self.repo, bare)))
+        quoted = facts(closingIssuesReferences=[{"number": 5}], body="Fixes #5\nTask `.nobrainer/tasks/don't-break.md`")
+        self.assertEqual([], flow_merge.readiness(self.repo, quoted))
+
     def test_a_covered_task_must_be_the_file_that_was_checked(self) -> None:
         pr = facts(body="Task file `.nobrainer/tasks/7.md`")
         self.dod("PASS", key="file-7")
