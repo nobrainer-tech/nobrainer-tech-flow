@@ -1,5 +1,16 @@
 # nobrainer-tech-flow release notes
 
+## Unreleased
+
+- **Skill doctor checks for structure written for older models.** A new reference,
+  `nobrainer-skill-doctor/references/unhobbling.md`, carries Anthropic's latest harness
+  guidance ("Unhobbling agent harnesses", 2026-12-08): verification rituals, per-step
+  review, scripted reasoning, booster words, fixed steps, forced delegation, narrow tools,
+  too-small or hidden budgets, missing time signals and missing problem reports. The
+  doctor also runs the host's native audit where one exists (Claude Code
+  `/doctor prompt-audit`, the `claude-api` prompt and harness audits), and each applied
+  change needs a before/after measurement.
+
 ## v2.15.5 - 2026-12-09
 
 - **Claude directory edition names no MCP server.** The directory refused v2.15.4 with
