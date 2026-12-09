@@ -184,6 +184,26 @@ class TaskCloseTests(unittest.TestCase):
         self.assertIn("KEEP: " + str(hidden), done.stdout)
         self.assertIn("KEEP: " + str(stashed), done.stdout)
 
+    def test_a_taken_archive_slot_stops_close_before_anything_changes(self) -> None:
+        folder = self.repo / ".nobrainer" / "tasks"
+        for name in ("md", "temp.json"):
+            task_id = flow_tasks.new(self.repo, f"Task {name}", "P2", [], [str(self.scratch)])
+            (folder / "archive").mkdir(exist_ok=True)
+            earlier = folder / "archive" / f"{task_id}.{name}"
+            earlier.write_text("GOAL_ID: earlier\nNEXT_SAFE_ACTION: keep me\n", encoding="utf-8")
+            watched = [earlier, folder / f"{task_id}.md", folder / f"{task_id}.temp.json"]
+            before = [path.read_bytes() for path in watched]
+            for extra in ((), ("--dry-run",)):
+                done = self.run_tasks("close", task_id, *extra)
+                self.assertEqual(2, done.returncode, done.stdout)
+                self.assertIn("archive slot taken", done.stderr)
+                self.assertEqual(before, [path.read_bytes() for path in watched])
+                self.assertTrue((self.scratch / "db" / "data.bin").exists())
+            earlier.unlink()
+            self.assertEqual(0, self.run_tasks("close", task_id).returncode)
+            (self.scratch / "db").mkdir(parents=True)
+            (self.scratch / "db" / "data.bin").write_text("x", encoding="utf-8")
+
     def test_unknown_task_and_bad_ids_change_nothing(self) -> None:
         self.assertEqual(4, self.run_tasks("close", "missing").returncode)
         self.assertEqual(2, self.run_tasks("close", "../escape").returncode)

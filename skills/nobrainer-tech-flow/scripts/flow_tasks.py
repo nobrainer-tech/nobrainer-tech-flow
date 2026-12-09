@@ -8,7 +8,8 @@ recorded paths, for good (no Trash), moves the task file to `.nobrainer/tasks/ar
 with `STATUS: DONE`, and reads both back. Nothing unregistered is ever deleted, and a
 registered path is kept, with the reason, when it is the repository, a folder above it,
 the home folder, Git metadata, Flow's own state, holds tracked files, or is a worktree
-with uncommitted work. `close --dry-run` shows the plan and changes nothing.
+with uncommitted work. When the archive already holds a record of the same id, `close`
+stops before deleting anything. `close --dry-run` shows the plan and changes nothing.
 Exit codes: 0 done, 2 error, 4 no such task.
 """
 
@@ -181,6 +182,11 @@ def close(cwd: Path, task_id: str, dry_run: bool) -> dict:
     if not task.exists():
         raise FileNotFoundError(task_id)
     registry = read_registry(registry_path)
+    # An earlier record in the archive slot is never overwritten, and nothing is deleted first.
+    archive = tasks_dir(cwd) / "archive"
+    for slot in (archive / task.name, archive / registry_path.name):
+        if os.path.lexists(slot):
+            raise TaskError(f"archive slot taken by an earlier record: {slot}; nothing deleted or moved")
     plan = []
     for raw in registry["paths"]:
         target = Path(raw)
@@ -201,7 +207,6 @@ def close(cwd: Path, task_id: str, dry_run: bool) -> dict:
                 entry["action"] = "DELETED"
             except OSError as exc:
                 entry.update(action="KEEP", reason=f"could not delete: {exc.strerror or exc}")
-    archive = tasks_dir(cwd) / "archive"
     archive.mkdir(parents=True, exist_ok=True)
     text = task.read_text(encoding="utf-8")
     text = STATUS_LINE.sub("STATUS: DONE", text, count=1) if STATUS_LINE.search(text) else text + "\nSTATUS: DONE\n"
