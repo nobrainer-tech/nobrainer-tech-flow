@@ -31,7 +31,9 @@ Before reviewing:
 1. Resolve repository root, current checkout/commit, dirty state and nearest
    instructions.
 2. Freeze the scope as exact files, diff, commit, branch/PR base or component.
-   Do not review unrelated existing changes.
+   Do not review unrelated existing changes. For a task of several commits,
+   `python3 <flow-skill-dir>/scripts/review_package.py --base <task base>` prints
+   the whole BASE..HEAD range (commits, files, net diff, warnings), not `HEAD~1`.
 3. Read the goal/spec/acceptance and relevant tests. If none exists, derive only
    the observable behavior implied by the request and code.
 4. Identify high-risk boundaries: authentication, authorization, money, data
