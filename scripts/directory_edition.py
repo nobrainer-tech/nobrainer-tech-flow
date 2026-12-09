@@ -209,6 +209,49 @@ release notes. An unavailable or failed check is `UNVERIFIED` or `CHECK_FAILED`,
 To update, the user updates the plugin in the client's plugin manager; the agent runs no installer,
 fetches no release and changes no installed file.
 """
+# v2.15.5: the directory refused v2.15.4 for "Plugin text adds a server the plugin does not
+# declare": docs/CHAT_PLUGINS.md told the user to add the remote MCP server as a custom connector,
+# and this edition declares no server. Its two docs say so and name no server address.
+_CHAT_PLUGINS_NEW = """# Claude plugin
+
+This is the Claude directory edition of nobrainer-tech-flow: seventeen of its eighteen modules
+(the browser module is left out) as Markdown, JSON and the icon. It declares no MCP server and
+holds no scripts; where a skill names a script, the agent does the same check by hand or with a
+host tool. GitHub, npm and the release ZIP carry the full product; see
+https://github.com/nobrainer-tech/nobrainer-tech-flow.
+
+## Install
+
+In Claude, install nobrainer-tech-flow from the plugin directory, or add this repository as a
+plugin marketplace in Claude Code. Skills work in Chat, Cowork and Claude Code; available tools
+and permissions differ. The client's plugin manager installs and updates the plugin. Start a new
+conversation and ask: "Use nobrainer-tech-flow. Compare these options against my requirements and
+explain your recommendation with sources."
+
+## Check the installation
+
+Use a fresh conversation and confirm the loaded module's name and version. Try a bounded research
+or writing task, then check that the final result includes its evidence and remaining gaps.
+Loading metadata does not establish task quality in every client.
+
+If shell, workers or local files are unavailable, the workflow must report that limit and use the
+permitted path. Installing a skill does not grant those capabilities or authorize publication.
+Explicit user requirements and client policy remain authoritative.
+
+## Sources
+
+- Claude supported surfaces: https://claude.com/docs/plugins/platform-support
+- Claude publication: https://claude.com/docs/directory/publish
+"""
+_PRIVACY_OLD = ("The downloadable plugin ZIP built for plugin directories also declares one optional remote "
+                "MCP server, `nobrainer-tech-flow` at `https://mcp.nobrainer.tech/mcp`, in its `.mcp.json`. "
+                "It needs no sign-in and offers six read-only tools. When your client calls it, the server "
+                "processes the tool inputs in memory to compute the answer and keeps no copy; the hosting "
+                "provider processes the IP address and other request data for delivery, security and rate "
+                "limiting. The full policy for that server is published at "
+                "https://nobrainer.tech/flow/privacy/ and its terms at https://nobrainer.tech/flow/terms/. Do "
+                "not send secrets or personal data to its tools.")
+_PRIVACY_NEW = "This Claude directory edition declares no MCP server and contacts no NoBrainer Tech service."
 _SELF_UPDATE: dict[str, list[tuple[str, str]]] = {
     "skills/nobrainer-tech-flow/SKILL.md": [
         ("At first use per local calendar day, run the [daily update](references/daily-update.md)\n"
@@ -235,12 +278,15 @@ _SELF_UPDATE: dict[str, list[tuple[str, str]]] = {
 }
 for _name, _edits in _SELF_UPDATE.items():
     REWRITES.setdefault(_name, []).extend(_edits)
+REWRITES["docs/PRIVACY.md"] = [(_PRIVACY_OLD, _PRIVACY_NEW)]
 
 # Files the edition replaces whole: name -> (SHA-256 of the canonical text, edition text).
 # A canonical change to such a file changes its hash and fails the export until reviewed here.
 REPLACE_FILES: dict[str, tuple[str, str]] = {
     "skills/nobrainer-tech-flow/references/daily-update.md":
         ("d39fc33a3fe1085436c5bdb5a332903bb5789d548a8738980a37f5bcdb6afade", _DAILY_UPDATE_NEW),
+    "docs/CHAT_PLUGINS.md":
+        ("34cc957af2ca8ce1ff33d8e4358da15ed3856be48d3436ed85ca344a45740ad4", _CHAT_PLUGINS_NEW),
 }
 
 # Text the edition must not carry: wording that tells Claude not to ask (the directory reads it
@@ -256,6 +302,8 @@ EDITION_RULES = (
     ("self-update or download-and-run",
      re.compile(r"check_flow_update|safe upgrade|eval \"\$\(|\bcurl\b|install_skills\.py|install_personalization\.py",
                 re.IGNORECASE)),
+    ("MCP server the edition does not declare",
+     re.compile(r"mcp\.nobrainer\.tech|custom connector|\.mcp\.json|mcpServers", re.IGNORECASE)),
 )
 
 

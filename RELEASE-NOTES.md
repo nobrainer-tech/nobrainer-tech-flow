@@ -1,5 +1,15 @@
 # nobrainer-tech-flow release notes
 
+## Unreleased
+
+- **Claude directory edition names no MCP server.** The directory refused v2.15.4 with
+  "Plugin text adds a server the plugin does not declare": the copy's `docs/CHAT_PLUGINS.md`
+  told the user to add the remote MCP server as a custom connector, and the copy declares no
+  server. The edition now ships its own `docs/CHAT_PLUGINS.md` and drops the server paragraph
+  from `docs/PRIVACY.md`; a new edition rule refuses the server's address, a custom-connector
+  step or an MCP configuration anywhere in the copy. GitHub, npm, the plugin ZIP and the MCP
+  server are unchanged.
+
 ## v2.15.4 - 2026-12-08
 
 - **OpenAI plugin directory.** The plugin ZIP's `mcp.json` and `.mcp.json` declare the

@@ -111,6 +111,21 @@ class DirectoryEditionTests(unittest.TestCase):
         (out / "README.md").write_text("Flow merges without asking once checks pass.\n")
         self.assertIn("README.md:1: no-ask wording: 'without asking'", self.problems(out))
 
+    def test_the_edition_docs_name_no_server_it_does_not_declare(self) -> None:
+        # The directory refused v2.15.4: "Plugin text adds a server the plugin does not declare".
+        docs = {name: self.release[name] for name in ("docs/CHAT_PLUGINS.md", "docs/PRIVACY.md")}
+        labels = {problem.split(": ")[1] for problem in edition.rule_problems(docs)}
+        self.assertEqual({"MCP server the edition does not declare"}, labels)
+        for name in docs:
+            text = self.files[name].decode()
+            self.assertIn("declares no MCP server", text)
+            self.assertNotIn("mcp.nobrainer.tech", text)
+
+    def test_the_verifier_refuses_a_connector_step_added_to_the_readme(self) -> None:
+        out = self.export()
+        (out / "README.md").write_text("Add the server as a custom connector in claude.ai.\n")
+        self.assertIn("README.md:1: MCP server the edition does not declare: 'custom connector'", self.problems(out))
+
     def test_source_json_discloses_the_edition(self) -> None:
         source = json.loads(self.files["SOURCE.json"])
         self.assertIn("directory edition", source["edition"])

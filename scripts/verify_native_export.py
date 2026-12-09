@@ -180,8 +180,8 @@ def verify(root: Path, payload: bytes, source: dict) -> list[str]:
         if kept[name] != expected[name]:
             problems.append(f"{name}: differs from the release ZIP with the edition's rewrites")
     for name in FROM_RELEASE:
-        if files.get(name) != release.get(name):
-            problems.append(f"{name}: missing or differs from the release ZIP")
+        if name not in release or files.get(name) != edition.rewrite(name, release[name]):
+            problems.append(f"{name}: missing or differs from the release ZIP with the edition's rewrites")
     docs = sorted(n for n in files if n.startswith("docs/"))
     if docs != KEPT_DOCS:
         problems.append(f"docs/: must hold exactly {', '.join(KEPT_DOCS)}")
