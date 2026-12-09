@@ -81,6 +81,9 @@ qualify.
 Record `MODEL_REQUESTED`, `MODEL_ACTUAL`,
 `EFFORT`, budget and provider/client version when the host exposes
 them. `UNKNOWN` or `UNSUPPORTED` keeps the runtime claim
-`UNVERIFIED`. This is a portable policy, not a cross-provider model
+`UNVERIFIED`. A call the host accepts but reads back with another model or
+setting is `MISMATCH`: never proof of the request, even when transport succeeded.
+Under a hard model requirement, do not send a configuration the host is
+known not to support. This is a portable policy, not a cross-provider model
 gateway; a client may implement `ROUTED`, but the skills cannot claim
 automatic switching until a clean runtime readback proves it.
