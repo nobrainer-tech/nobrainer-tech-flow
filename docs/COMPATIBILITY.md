@@ -95,7 +95,7 @@ not mean the external client's parser accepted or loaded the package.
 | Kimi Code | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: canonical skills path, `nobrainer-tech-flow` session-start field and native-tool boundary | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | DeepSeek Harness | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: adapter manifest, `install_skills.py --client dsh` destination, package entry and repository tests | `CLIENT_LOADED`: this checkout installed with `--client dsh` into `$DSH_HOME/skills`, discovered there by DSH Desktop 0.2.2-rc.5, and the canonical body returned under explicit invocation (2026-12-03) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Devin CLI | `SOURCE_VALIDATED` | no dedicated adapter | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
-| Pi | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: package resources and per-request dedupe transform | `CLIENT_LOADED`: resource loader `0.87.1` only, no session (see the current-source readback) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
+| Pi | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: package resources and per-request dedupe transform | `CLIENT_LOADED`: resource loader `1.9.0`, package skill filters respected, no model request (see the current-source readback) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Hermes Agent | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: root Agent Plugins v1 manifest only; no bootstrap | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Antigravity and other plugin hosts | `SOURCE_VALIDATED` | no host-specific contract | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Generic Agent Skills consumers | `SOURCE_VALIDATED` | canonical folders only | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
@@ -184,7 +184,7 @@ sends, not how a model behaves.
 |---|---|---|
 | Claude Code `2.1.284` (Linux) | `claude plugin validate` passed. `claude plugin marketplace add` and `claude plugin install nobrainer-tech-flow@nobrainer-tech` installed 2.0.1 with 18 skills. The `SessionStart` hook exited 0 and the request to the model carried the `NOBRAINER_BOOTSTRAP_V1` context once. With `CLAUDE_CONFIG_DIR` set, guided setup installed into that directory, the client listed the installed skills, the instruction block reached the request and `~/.claude` stayed untouched. | `CLIENT_LOADED`; bootstrap delivery observed; routing unverified |
 | Codex `0.158.0` (Linux) | `codex plugin marketplace add` and `codex plugin add nobrainer-tech-flow@nobrainer-tech-skills-dev` installed 2.0.1. The model prompt listed 18 skills as `nobrainer-tech-flow:nobrainer-*`, and the plugin listing returned both default prompts. With 2.0.0 neither plugin name installed. | `CLIENT_LOADED`; routing unverified |
-| Pi `0.87.1` (Linux, resource loader only) | The extension loaded with its `resources_discover` and `context` handlers, 18 skills and no diagnostics. | `CLIENT_LOADED` for the loader; no session |
+| Pi `1.9.0` (macOS, SDK resource loader and in-memory session, isolated home and agent folder, 2026-12-10) | The package entry loaded the extension (`context` handler only) and 19 skills (18 plus `can-do`) with no diagnostics. With `"skills": []` it loaded none, and with one selected skill only that one, also after a session reload. `0.87.1` had loaded the earlier extension with 18 skills. | `CLIENT_LOADED` for the loader; no model request |
 | Windows (CI only: GitHub-hosted `windows-latest`, Git Bash, Python 3.11, Node 22) | The Windows smoke job passed on this source: both validators, the adapter tests and `tests/test_windows_smoke.py` (the `cmd` wrapper reaching the bootstrap through Git Bash, a copy-mode install, personalization with `CODEX_HOME`, the UTC session title). | `REPOSITORY_CHECKED` on Windows; no client read back |
 
 The Codex row used the marketplace's earlier name, `nobrainer-tech-skills-dev`.
@@ -202,7 +202,7 @@ OpenCode `2.2.5` (macOS, 2026-12-02, isolated `XDG_*` folders, no model request)
 into the project's `.opencode/plugins/` and with an explicit `skills.paths`. OpenCode
 2.x did not load the adapter this way, so OpenCode stays `REPOSITORY_CHECKED`; the
 adapter needs a check against the OpenCode 2 plugin and skill format. The `pi` CLI is
-not installed on that machine, so Pi keeps its `0.87.1` loader readback.
+not installed on that machine; Pi was read back later through its `1.9.0` loader.
 
 The other rows above keep their earlier level: no readback of OpenCode, Cursor,
 Gemini CLI, Kimi Code or Copilot CLI was made for this source. The Windows job

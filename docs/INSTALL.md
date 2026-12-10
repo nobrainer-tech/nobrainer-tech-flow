@@ -627,11 +627,11 @@ See `adapters/dsh/README.md`.
 
 ### Pi
 
-The package extension registers `skills/` during resource discovery and adds the
-bootstrap to every model request that does not carry it yet. The host rebuilds
-the message list for each request, so the bootstrap also survives compaction, and
-a marker keeps one request from receiving it twice. Repository tests cover the
-extension contract; a real client readback is still required.
+The package manifest (`pi.skills` in `package.json`) declares `skills/`, so a package
+filter such as `"skills": []` or a list of chosen skills decides what loads. The
+extension adds the bootstrap to every model request that lacks it; the host rebuilds
+the messages per request, so it survives compaction, and a marker keeps one request
+from getting it twice. A model request in a real client is still to be read back.
 
 ### Windows
 

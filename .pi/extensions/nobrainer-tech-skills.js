@@ -4,14 +4,14 @@ import { fileURLToPath } from "node:url";
 
 const extensionDirectory = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(extensionDirectory, "../..");
-const skillsDirectory = resolve(packageRoot, "skills");
 const bootstrapPath = resolve(packageRoot, "adapters", "bootstrap.md");
 
 let cachedBootstrap;
 
 export default function NoBrainerTechSkillsPiExtension(pi) {
-  pi.on("resources_discover", async () => ({ skillPaths: [skillsDirectory] }));
-
+  // Skills come only from the package manifest (package.json "pi.skills"), so the
+  // user's package filters ("skills": [] or a selection) decide what loads. Paths an
+  // extension returns from resources_discover bypass those filters.
   pi.on("context", async (event) => {
     // Context changes are ephemeral: the host rebuilds the message list for every
     // request, so the bootstrap is added to each request that does not carry it yet.
