@@ -210,15 +210,14 @@ if (count !== 1 || !combined.includes('nobrainer-tech-flow') || !combined.endsWi
             (ROOT / "GEMINI.md").read_text(encoding="utf-8"),
         )
 
-    def test_pi_extension_registers_skills_and_reinjects_per_prompt(self) -> None:
+    def test_pi_extension_leaves_skills_to_the_manifest_and_reinjects_per_prompt(self) -> None:
+        pi = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["pi"]
+        self.assertEqual(["./skills"], pi["skills"])
         script = r"""
-import path from 'node:path';
 import plugin from './.pi/extensions/nobrainer-tech-skills.js';
 const handlers = new Map();
 plugin({on: (name, handler) => handlers.set(name, handler)});
-if ([...handlers.keys()].sort().join() !== 'context,resources_discover') process.exit(2);
-const resources = await handlers.get('resources_discover')();
-if (resources.skillPaths.length !== 1 || path.basename(resources.skillPaths[0]) !== 'skills') process.exit(3);
+if ([...handlers.keys()].join() !== 'context') process.exit(2);
 const textOf = (messages) => messages.flatMap(m => Array.isArray(m.content) ? m.content.map(p => p.text || '') : [m.content || '']).join('\n');
 let result = await handlers.get('context')({messages: [{role: 'user', content: 'hello'}]});
 let text = textOf(result.messages);

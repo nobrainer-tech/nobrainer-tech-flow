@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Pi keeps the skills you choose.** The Pi extension no longer adds the whole `skills/`
+  folder through `resources_discover`, which Pi applies outside package filters: with
+  `"skills": []` Pi loaded all 19 skills instead of none. Skills now come only from the
+  package manifest; Pi `1.9.0`'s loader loads 0, 1 or 19 as the filter says.
 - **Skill doctor checks for structure written for older models.** A new reference,
   `nobrainer-skill-doctor/references/unhobbling.md`, carries Anthropic's latest harness
   guidance ("Unhobbling agent harnesses", 2026-12-08): verification rituals, per-step
