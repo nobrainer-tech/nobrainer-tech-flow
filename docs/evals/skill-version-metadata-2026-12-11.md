@@ -3,8 +3,8 @@
 The question: when one Flow skill is copied somewhere without its plugin manifest,
 can the copy say which Flow release it came from, and do clients still discover it?
 The Agent Skills specification allows an optional `metadata` map of string keys to
-string values in the frontmatter (example: `version: "1.0"`), and Spec Kit adds
-`metadata.version` to the skills it generates. Flow's portable contract allows only
+string values in the frontmatter (example: `version: "1.0"`), and Spec Kit can add an
+optional `metadata.version` to the skills it generates. Flow's portable contract allows only
 `name` and `description` (`scripts/validate_skills.py`), so this experiment marks a
 published copy only and changes no source file.
 
