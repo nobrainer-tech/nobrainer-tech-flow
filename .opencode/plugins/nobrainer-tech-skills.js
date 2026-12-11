@@ -74,7 +74,8 @@ export const NoBrainerTechSkillsPlugin = async () => ({
 // session, so every agent request carries the block once and compaction cannot drop it.
 const readSkill = (name) => {
   const file = path.join(skillsDirectory, name, "SKILL.md");
-  const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(readFileSync(file, "utf8"));
+  const text = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+  const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
   if (!match) return undefined;
   const field = (key) => {
     const line = match[1].split("\n").find((entry) => entry.startsWith(`${key}:`));
@@ -87,17 +88,23 @@ const readSkill = (name) => {
   return { id, name: id, description, path: file, content: match[2].trim() };
 };
 
-const flowSkills = () =>
-  readdirSync(skillsDirectory, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => {
-      try {
-        return readSkill(entry.name);
-      } catch {
-        return undefined;
-      }
-    })
-    .filter(Boolean);
+// An unreadable skill is skipped; the bootstrap hook still registers.
+const flowSkills = () => {
+  try {
+    return readdirSync(skillsDirectory, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => {
+        try {
+          return readSkill(entry.name);
+        } catch {
+          return undefined;
+        }
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+};
 
 const addBootstrapToRequest = (messages) => {
   if (!Array.isArray(messages)) return;
