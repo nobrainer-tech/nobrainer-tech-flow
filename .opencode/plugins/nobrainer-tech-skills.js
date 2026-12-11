@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "url";
 
@@ -69,4 +69,79 @@ export const NoBrainerTechSkillsPlugin = async () => ({
   },
 });
 
-export default NoBrainerTechSkillsPlugin;
+// OpenCode 2.x: skills come from a skill transform, and the bootstrap goes into the
+// outgoing model request. The context hook edits only that request, never the stored
+// session, so every agent request carries the block once and compaction cannot drop it.
+const readSkill = (name) => {
+  const file = path.join(skillsDirectory, name, "SKILL.md");
+  const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(readFileSync(file, "utf8"));
+  if (!match) return undefined;
+  const field = (key) => {
+    const line = match[1].split("\n").find((entry) => entry.startsWith(`${key}:`));
+    const value = line?.slice(key.length + 1).trim();
+    return value?.startsWith('"') ? JSON.parse(value) : value;
+  };
+  const id = field("name");
+  const description = field("description");
+  if (!id || !description) return undefined;
+  return { id, name: id, description, path: file, content: match[2].trim() };
+};
+
+const flowSkills = () =>
+  readdirSync(skillsDirectory, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => {
+      try {
+        return readSkill(entry.name);
+      } catch {
+        return undefined;
+      }
+    })
+    .filter(Boolean);
+
+const addBootstrapToRequest = (messages) => {
+  if (!Array.isArray(messages)) return;
+  const firstUser = messages.find((message) => message?.role === "user");
+  if (!firstUser) return;
+  const bootstrap = getBootstrap().trimEnd();
+  if (typeof firstUser.content === "string") {
+    if (!firstUser.content.startsWith(bootstrap)) {
+      firstUser.content = `${bootstrap}\n\n${firstUser.content}`;
+    }
+    return;
+  }
+  if (!Array.isArray(firstUser.content)) return;
+  const texts = firstUser.content.filter(
+    (part) => part?.type === "text" && typeof part.text === "string",
+  );
+  if (texts.some((part) => part.text.startsWith(bootstrap))) return;
+  if (texts.length > 0) {
+    texts[0].text = `${bootstrap}\n\n${texts[0].text}`;
+  } else {
+    // After compaction (or with an attachment-only first message) there is no text to prefix.
+    firstUser.content.unshift({ type: "text", text: bootstrap });
+  }
+};
+
+// One default export serves both majors: OpenCode 1.x calls server(), OpenCode 2.x
+// reads id and setup() and ignores server().
+export default {
+  id: "nobrainer-tech-flow",
+  server: NoBrainerTechSkillsPlugin,
+  async setup(ctx) {
+    const skills = flowSkills();
+    await ctx.skill.transform((editor) => {
+      // A skill the user installed under the same ID keeps precedence.
+      for (const skill of skills) {
+        if (!editor.get(skill.id)) editor.add({ ...skill });
+      }
+    });
+    await ctx.session.hook("context", (event) => {
+      try {
+        addBootstrapToRequest(event.messages);
+      } catch {
+        // Advisory context must never break the host's request.
+      }
+    });
+  },
+};
