@@ -28,7 +28,9 @@ Every answer is stored verbatim in
 shortened to `nbf1.<token>` and `nbr1.<receipt>`.
 
 The handoff Flow drafts from the receipt lists the proof, what was not checked
-and where the evidence came from:
+and where the evidence came from (an excerpt; the full text, with its empty
+"Delivered", "Decisions left to you" and "Next action" sections for the agent to
+fill, is the last call in the transcript):
 
 ```text
 ## Proof
