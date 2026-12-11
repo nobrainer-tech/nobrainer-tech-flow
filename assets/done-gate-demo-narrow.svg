@@ -36,5 +36,5 @@ text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",mo
 <text class="l23" x="28" y="650" xml:space="preserve"><tspan class="good">  DONE</tspan><tspan class="muted">  receipt nbr1.&lt;receipt&gt;  next</tspan></text>
 <text class="l24" x="28" y="675" xml:space="preserve"><tspan class="muted">    </tspan><tspan class="ink">draft_flow_handoff</tspan></text>
 <text class="cap" x="28" y="709">&gt; lines: live calls to https://mcp.nobrainer.tech/mcp</text>
-<text class="cap" x="28" y="727">(server 1.0.0+flow.2.11.0, 2026-11-09), shortened. agent lines: the scenario.</text>
+<text class="cap" x="28" y="727">(server 1.0.0+flow.2.15.5, 2026-12-11), shortened. agent lines: the scenario.</text>
 </svg>

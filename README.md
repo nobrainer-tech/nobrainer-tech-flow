@@ -57,7 +57,7 @@ Plugins for Claude Code and Codex, and a Git install for any agent: [Install saf
     <img src="assets/done-gate-demo.svg" width="860" alt="Terminal demo. The agent says: Fixed the date parser. All tests pass. Done. start_flow_task returns path QUICK with item AC01, a local test. check_flow_evidence gets exit 0 with a log that ends 1 failed, 4 passed, and answers REJECTED, EXIT_OUTPUT_CONFLICT. check_flow_done answers NOT_DONE, missing AC01. After a fix, a run with 5 passed is ACCEPTED and check_flow_done answers DONE with a receipt.">
   </picture><br>
   <sub>The agent claims the tests pass; the log says <code>1 failed</code>. The done gate rejects the claim until a real passing run arrives.
-  Live calls to <code>mcp.nobrainer.tech</code>, rebuilt by <a href="docs/demo/done_gate_demo.py"><code>docs/demo/done_gate_demo.py</code></a> from the <a href="docs/demo/done-gate-transcript.json">recorded transcript</a>.</sub>
+  Live calls to <code>mcp.nobrainer.tech</code>, rebuilt by <a href="docs/demo/done_gate_demo.py"><code>docs/demo/done_gate_demo.py</code></a> from the <a href="docs/demo/done-gate-transcript.json">recorded transcript</a>; <a href="docs/demo/README.md">run conditions and how to repeat it</a>.</sub>
 </p>
 
 **Before and after.** Without Flow, the agent's last message is its word:

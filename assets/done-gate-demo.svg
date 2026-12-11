@@ -30,5 +30,5 @@ text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",mo
 <text class="l17" x="28" y="500" xml:space="preserve"><tspan class="muted">  AC01 </tspan><tspan class="good">ACCEPTED</tspan><tspan class="muted">  local  digest 13848f53</tspan></text>
 <text class="l18" x="28" y="525" xml:space="preserve"><tspan class="prompt">&gt; </tspan><tspan class="cmd">check_flow_done</tspan></text>
 <text class="l19" x="28" y="550" xml:space="preserve"><tspan class="good">  DONE</tspan><tspan class="muted">  receipt nbr1.&lt;receipt&gt;  next </tspan><tspan class="ink">draft_flow_handoff</tspan></text>
-<text class="cap" x="28" y="584">&gt; lines: live calls to https://mcp.nobrainer.tech/mcp (server 1.0.0+flow.2.11.0, 2026-11-09), shortened. agent lines: the scenario.</text>
+<text class="cap" x="28" y="584">&gt; lines: live calls to https://mcp.nobrainer.tech/mcp (server 1.0.0+flow.2.15.5, 2026-12-11), shortened. agent lines: the scenario.</text>
 </svg>

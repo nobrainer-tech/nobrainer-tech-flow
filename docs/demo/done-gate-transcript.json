@@ -1,8 +1,8 @@
 {
  "endpoint": "https://mcp.nobrainer.tech/mcp",
  "protocol": "2025-06-18",
- "server": "1.0.0+flow.2.11.0",
- "captured": "2026-11-09T21:29:34Z",
+ "server": "1.0.0+flow.2.15.5",
+ "captured": "2026-12-11T10:19:01Z",
  "calls": [
   {
    "tool": "start_flow_task",
@@ -17,8 +17,8 @@
    },
    "result": {
     "path": "QUICK",
-    "flow_version": "2.11.0",
-    "contract": "949b2e72",
+    "flow_version": "2.15.5",
+    "contract": "2fbe69cd",
     "items": [
      {
       "id": "AC01",
@@ -30,8 +30,8 @@
     "next": {
      "stage": "DRIFT_CHECK",
      "rules": [
-      "Inspect the actual inputs, instructions and required capabilities; for project work include dirty state, callers, tests and existing plan/spec.",
-      "Prior summaries, wiki and worker reports are context, not proof"
+      "Inspect the actual inputs, instructions, callers, tests and dirty state.",
+      "For large documents or data and repositories, inspect structure first, then read selected contracts in full within the context budget"
      ],
      "source": "skills/nobrainer-tech-flow/SKILL.md#drift_check-establish-current-truth"
     },
@@ -134,7 +134,7 @@
    },
    "result": {
     "verdict": "DONE",
-    "markdown": "## Delivered\n<one sentence: the observable outcome>\n\n## Proof\n- AC01 test, local, accepted (digest 13848f53): <command and result>\n\n## Not checked\n- Nothing\n\n## Decisions left to you\n<owner decisions, or 'None'>\n\n## Next action\n<one action, or 'None'>\n\nContract 949b2e72, Flow 2.11.0. Evidence was reported by the agent; the server checked consistency, not truth."
+    "markdown": "## Delivered\n<one sentence: the observable outcome>\n\n## Proof\n- AC01 test, local, accepted (digest 13848f53): <command and result>\n\n## Not checked\n- Nothing\n\n## Decisions left to you\n<owner decisions, or 'None'>\n\n## Next action\n<one action, or 'None'>\n\nContract 2fbe69cd, Flow 2.15.5. Evidence was reported by the agent; the server checked consistency, not truth."
    }
   }
  ]
