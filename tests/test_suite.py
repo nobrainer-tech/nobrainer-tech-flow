@@ -1616,7 +1616,7 @@ class SuiteTests(unittest.TestCase):
                 "-e",
                 (
                     "import('./.opencode/plugins/nobrainer-tech-skills.js')"
-                    ".then(async m => { const p = await m.default(); const c = {}; "
+                    ".then(async m => { const p = await m.default.server(); const c = {}; "
                     "await p.config(c); if (!c.skills?.paths?.some(x => "
                     "x.endsWith('/skills'))) process.exit(2); })"
                 ),
