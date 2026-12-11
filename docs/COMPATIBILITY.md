@@ -89,7 +89,7 @@ not mean the external client's parser accepted or loaded the package.
 | Claude Code | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: manifest, portable installer and Claude SessionStart output | `CLIENT_LOADED`: CLI `2.1.241`, isolated plugin, namespaced explicit invocation | `RUNTIME_VERIFIED_EXPLICIT`: final nobrainer-tech-flow route reached and read canonical Autoimprove; automatic routing remains unverified | `DISTRIBUTED`: this repository's Git marketplace (see [Distribution channels](#distribution-channels)); not listed in the Claude plugin directory |
 | Codex | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: accepted manifest schema and portable installer | `CLIENT_LOADED`: CLI `0.149.1`, repo-scoped copy, explicit canonical invocation | `RUNTIME_VERIFIED_EXPLICIT`: final Luna cases and isolated implementation passed; automatic and alias-only routing remain unverified | `DISTRIBUTED`: this repository's Git marketplace (see [Distribution channels](#distribution-channels)); not listed in the OpenAI plugin directory |
 | Cursor | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: manifest path and Cursor SessionStart output | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
-| OpenCode | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: skills registration plus idempotent first-user transform | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
+| OpenCode | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: one default export for 1.x (`server()`) and 2.x (`setup()`), skills registration plus idempotent first-user transform | `CLIENT_LOADED`: OpenCode `2.2.5` and `1.19.6`, Git package pinned to a commit, isolated home, local mock model; Flow's skills listed and one bootstrap in the agent request (2026-12-11 readback below) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | GitHub Copilot CLI | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: portable installer and repository instructions; no bootstrap | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Gemini CLI | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: extension manifest and owned context include | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Kimi Code | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: canonical skills path, `nobrainer-tech-flow` session-start field and native-tool boundary | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
@@ -154,7 +154,8 @@ rewrite skill bodies.
   whole bootstrap, or OpenCode's own synthetic part) so one request never carries the
   bootstrap twice. A message that only mentions or quotes the marker still gets it.
   OpenCode prefixes the first user message's text and, when that message
-  has none (after a compaction), adds a synthetic text part. Pi adds it to every
+  has none (after a compaction), adds a text part (1.x marks it synthetic; 2.x
+  edits only the outgoing request, never the stored session). Pi adds it to every
   model request that lacks it, because the host rebuilds the message list per
   request.
 - Gemini includes an extension-owned context file instead of changing a user's
@@ -195,16 +196,22 @@ skills (`CLIENT_LOADED`; routing unverified). An old `nobrainer-tech-skills-dev`
 install stays enabled next to the new one until it is removed; see the
 [migration guide](MIGRATION_TO_FLOW.md#existing-installation-identities).
 
-OpenCode `2.2.5` (macOS, 2026-12-02, isolated `XDG_*` folders, no model request):
-`opencode debug config` read a project `opencode.json` that names this checkout's
-`.opencode/plugins/nobrainer-tech-skills.js`, but the local server's `/api/plugin` and
-`/api/skill` listed no plugin and none of Flow's skills, also with the plugin linked
-into the project's `.opencode/plugins/` and with an explicit `skills.paths`. OpenCode
-2.x did not load the adapter this way, so OpenCode stays `REPOSITORY_CHECKED`; the
-adapter needs a check against the OpenCode 2 plugin and skill format. The `pi` CLI is
-not installed on that machine; Pi was read back later through its `1.9.0` loader.
+OpenCode (macOS, 2026-12-11, isolated `HOME` and `XDG_*` folders, a local
+OpenAI-compatible mock model that logs each request, no sign-in): with the Git package
+entry pinned to the change's commit, OpenCode `2.2.5` (`plugins` key, `run --standalone`)
+and OpenCode `1.19.6` (`plugin` key) both loaded the plugin without a load error. In
+each, the agent request for `hello` and for `What does NOBRAINER_BOOTSTRAP_V1 mean?`
+carried the whole bootstrap once, at the start of the first user message and followed
+by the prompt, and listed Flow's 19 skills under `available_skills`; the title
+request carries no bootstrap. Before this change OpenCode `2.2.5` refused the 1.x
+function export (`Plugin must export a default definition with an id and an effect or
+setup function`) and started without Flow. A local path entry pointing at a checkout
+root is not loaded by OpenCode 2.x (it needs a plugin directory), so local use stays
+the installer. Releases of 1.x before the object form (1.3 and older) were not run.
+The `pi` CLI was not installed on the 2026-12-02 machine; Pi was read back later
+through its `1.9.0` loader.
 
-The other rows above keep their earlier level: no readback of OpenCode, Cursor,
+The other rows above keep their earlier level: no readback of Cursor,
 Gemini CLI, Kimi Code or Copilot CLI was made for this source. The Windows job
 runs the validators and the modules listed in [Testing](TESTING.md), not the
 whole suite.

@@ -590,10 +590,10 @@ Pin the Git package to an immutable full commit in `opencode.json`:
 }
 ```
 
-Replace the placeholder before use. The adapter registers `skills/` and puts
-the bootstrap in front of the first user message of each request, once; when
-that message has no text part (after a compaction) it adds a synthetic text part
-instead. Local checkout installation is also available with `--client opencode`.
+This is the OpenCode 1.x key; OpenCode 2.x reads the same entry from `plugins`
+([details](../.opencode/INSTALL.md)). Replace the placeholder before use. The adapter
+registers `skills/` and puts the bootstrap in front of the first user message of each
+model request, once. Local checkout installation is also available with `--client opencode`.
 
 ### GitHub Copilot CLI and shared Agent Skills
 

@@ -155,7 +155,7 @@ class AdapterTests(unittest.TestCase):
         script = r"""
 import path from 'node:path';
 import plugin from './.opencode/plugins/nobrainer-tech-skills.js';
-const instance = await plugin();
+const instance = await plugin.server();
 const config = {};
 await instance.config(config);
 await instance.config(config);
@@ -246,7 +246,7 @@ if (text.split('NOBRAINER_BOOTSTRAP_V1').length - 1 !== 1) process.exit(10);
     def test_opencode_adds_a_text_part_when_the_first_message_has_none(self) -> None:
         script = r"""
 import plugin from './.opencode/plugins/nobrainer-tech-skills.js';
-const transform = (await plugin())['experimental.chat.messages.transform'];
+const transform = (await plugin.server())['experimental.chat.messages.transform'];
 const output = {messages: [{info: {id: 'msg-1', sessionID: 'ses-1', role: 'user'}, parts: [{id: 'part-1', type: 'compaction'}]}]};
 await transform({}, output);
 await transform({}, output);
@@ -270,8 +270,14 @@ if (!added.text.includes('NOBRAINER_BOOTSTRAP_V1') || original.id !== 'part-1') 
         opencode = r"""
 const { default: plugin } = await import(process.env.ADAPTER_URL);
 const output = {messages: [{info: {role: 'user'}, parts: [{type: 'text', text: 'hello'}]}]};
-await (await plugin())['experimental.chat.messages.transform']({}, output);
+await (await plugin.server())['experimental.chat.messages.transform']({}, output);
 if (output.messages[0].parts[0].text !== 'hello') process.exit(2);
+let context;
+await plugin.setup({skill: {transform: async () => {}},
+  session: {hook: async (name, callback) => { context = callback; }}});
+const request = {messages: [{role: 'user', content: [{type: 'text', text: 'hello'}]}]};
+context(request);
+if (request.messages[0].content[0].text !== 'hello') process.exit(3);
 """
         pi = r"""
 const { default: plugin } = await import(process.env.ADAPTER_URL);

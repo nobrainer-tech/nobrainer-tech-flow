@@ -1,11 +1,11 @@
 {
   "tool": "opencode",
-  "evidence": "REPOSITORY_CHECKED",
+  "evidence": "CLIENT_LOADED",
   "skills": "package skills registration (.opencode/plugins)",
   "bootstrap": "plugin",
   "hooks": [],
   "scheduler": "UNKNOWN; run wiki_tidy.py due/run from cron or at session start",
   "compaction": "UNKNOWN",
   "background": "UNKNOWN: the core bash tool blocks until the command ends; run wait_for.py as one blocking call",
-  "notes": "Bootstrap is prefixed once to the first user message; not verified in a live session."
+  "notes": "One default export: OpenCode 1.x calls server(), 2.x reads id and setup(). The bootstrap is prefixed once to the first user message of each model request; read back in OpenCode 2.2.5 and 1.19.6 against a mock model, routing with a real model not verified."
 }
