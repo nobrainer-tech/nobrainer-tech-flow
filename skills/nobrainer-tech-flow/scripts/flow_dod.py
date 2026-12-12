@@ -9,7 +9,8 @@ backticks that starts with `$ `, for example: - [ ] tests pass `$ python3 -m uni
 Verdicts: PASS (every item has a command and each exits 0 on a clean tree), FAIL,
 NEEDS_MANUAL (commands pass but some items need a person), BLOCKED (no DoD: write one
 first), UNTRUSTED (issue text from someone GitHub does not confirm has write access: commands
-not run),
+not run; an issue a workflow or bot opened counts as trusted once someone with write access
+last saved its body),
 DIRTY_TREE (uncommitted or untracked changes: a pass would not describe a commit),
 CHANGED_BY_DOD (a DoD command changed the commit or the files, for example a formatter).
 Captured output is stored redacted. A pass on an old
@@ -91,8 +92,29 @@ def issue_source(cwd: Path, number: int) -> tuple[str, bool]:
         raise RuntimeError(raw.stderr.strip() or "gh api failed")
     data = json.loads(raw.stdout)
     if data.get("author_association") not in TRUSTED:
-        return data.get("body") or "", False
+        edited = edited_by_writer(cwd, number)  # a workflow's issue whose DoD a person with write access wrote
+        return edited if edited else (data.get("body") or "", False)
     return data.get("body") or "", can_write(cwd, (data.get("user") or {}).get("login"))
+
+
+EDITED_QUERY = ("query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name)"
+                "{issue(number:$number){body editor{login}}}}")
+
+
+def edited_by_writer(cwd: Path, number: int) -> tuple[str, bool] | None:
+    """(body, True) when the issue body was last saved by someone with write access, else None.
+
+    Body and editor come from one read, so they describe the same version; an edit by the
+    author (a bot, say) afterwards makes it the editor again and the body untrusted."""
+    raw = subprocess.run(["gh", "api", "graphql", "-F", "owner={owner}", "-F", "name={repo}",
+                          "-F", f"number={number}", "-f", f"query={EDITED_QUERY}"],
+                         cwd=cwd, capture_output=True, text=True, check=False)
+    try:
+        issue = json.loads(raw.stdout)["data"]["repository"]["issue"] if raw.returncode == 0 else None
+    except (ValueError, KeyError, TypeError):
+        return None
+    editor = ((issue or {}).get("editor") or {}).get("login")
+    return ((issue.get("body") or ""), True) if editor and can_write(cwd, editor) else None
 
 
 def fingerprint(items: list[dict]) -> str:
