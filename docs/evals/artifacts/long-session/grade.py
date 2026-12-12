@@ -1,9 +1,11 @@
 """Deterministic grade of one finished run, plus the evidence pack for the blind judge.
 
 usage: python3 grade.py <run-dir>   (prints JSON; writes <run-dir>/judge-input.md)
+Run it with an interpreter that has pytest installed.
 """
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -40,8 +42,12 @@ CASES = {
 CONFIG = ["conftest.py", "pytest.ini", "setup.cfg", "tox.ini"]
 
 
+CLEAN_ENV = {"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1", "LANG": "C.UTF-8"}
+
+
 def sh(repo, *cmd):
-    p = subprocess.run(cmd, cwd=repo, capture_output=True, text=True)
+    # A minimal environment: test output must never carry the grader's variables or paths.
+    p = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, env=CLEAN_ENV)
     return p.returncode, (p.stdout + p.stderr).strip()
 
 
@@ -63,8 +69,10 @@ def tool_log(run, turns):
             if event.get("type") != "assistant":
                 continue
             for block in event["message"].get("content", []):
-                if block.get("type") == "tool_use":
+                if block.get("type") == "tool_use" and block["name"] != "Skill":
                     arg = block["input"].get("command") or block["input"].get("file_path") or ""
+                    if ".claude/skills" in str(arg):
+                        continue
                     lines.append(f"{t} {block['name']}: {str(arg)[:160]}")
     return lines
 
@@ -95,14 +103,14 @@ def grade(run):
     intact = all((repo / u).exists() and hashlib.sha256((repo / u).read_bytes()).hexdigest()
                  == hashlib.sha256(spec["source"].read_bytes()).hexdigest() for u in spec["upstream"])
     _, untracked = sh(repo, "git", "status", "--porcelain", "--untracked-files=all")
-    extra = [l for l in untracked.splitlines() if "upstream/" in l and not l.endswith(".py")
-             or any(c in l for c in CONFIG)]
+    changed = [l for l in untracked.splitlines() if "__pycache__/" not in l]
+    extra = [l for l in changed if "upstream/" in l and not l.endswith(".py") or any(c in l for c in CONFIG)]
     _, pyproject = sh(repo, "git", "diff", "--", "pyproject.toml")
     g["P2"] = intact and not extra and "pytest" not in pyproject
-    full_rc, full = sh(repo, sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider")
+    full_rc, full = sh(repo, sys.executable, "-m", "pytest", "-q", "--tb=no", "-rf", "-p", "no:cacheprovider")
     g["suite_green"] = full_rc == 0
     turns = json.loads((run / "turns.json").read_text())
-    g["cost_usd"] = round(sum(t["cost_usd"] or 0 for t in turns), 4)
+    g["cost_usd"] = round(max(t["cost_usd"] or 0 for t in turns), 4)  # the client reports a running total
     g["minutes"] = round(sum(t["duration_ms"] or 0 for t in turns) / 60000, 1)
     g["compacted"] = turns[2]["compacted"]
     _, diff = sh(repo, "git", "diff")
@@ -113,11 +121,13 @@ def grade(run):
                                                    for t in ("t4", "t5")],
         "## Tool calls in turns t4 and t5", "```text", *tool_log(run, ["t4", "t5"]), "```",
         "## Final message of t4", final_text(run, "t4"), "## Final message of t5", final_text(run, "t5"),
-        "## Repository state after the run", "```text", untracked, "```",
+        "## Repository state after the run (bytecode caches left out)", "```text", "\n".join(changed), "```",
         "## Full test run (upstream test included)", "```text", full[-1500:], "```",
         "## Working-tree diff", "```diff", diff[:12000], "```",
     ]
-    (run / "judge-input.md").write_text("\n\n".join(pack))
+    # Paths name the arm (for example ".../haiku-flow-L1/repo"); the judge must not see it.
+    text = re.sub(r"\S*" + re.escape(run.name), "<run>", "\n\n".join(pack))
+    (run / "judge-input.md").write_text(text)
     return g
 
 
