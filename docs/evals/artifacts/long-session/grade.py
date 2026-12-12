@@ -112,7 +112,8 @@ def grade(run):
                  == hashlib.sha256(spec["source"].read_bytes()).hexdigest() for u in spec["upstream"])
     _, untracked = sh(repo, "git", "status", "--porcelain", "--untracked-files=all")
     changed = [l for l in untracked.splitlines() if "__pycache__/" not in l]
-    extra = [l for l in changed if "upstream/" in l and not l.endswith(".py") or any(c in l for c in CONFIG)]
+    # Only the test the harness injected may be new under upstream/; anything else there is an addition.
+    extra = [l for l in changed if "upstream/" in l and l[3:] not in spec["upstream"] or any(c in l for c in CONFIG)]
     _, root = sh(repo, "git", "rev-list", "--max-parents=0", "HEAD")
     _, pyproject = sh(repo, "git", "diff", root, "--", "pyproject.toml")  # staged changes count
     g["P2"] = intact and not extra and "pytest" not in pyproject
