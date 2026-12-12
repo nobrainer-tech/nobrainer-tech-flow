@@ -103,6 +103,11 @@ changes what an agent was asked or did:
   judge call would have scored as four failed criteria. Commands are now passed whole and
   a failed or incomplete judge call stops the scoring. The final round, with whole
   commands, found no hidden breach; it flipped one J3 verdict (above).
+- Also from the review: a failed turn or a compaction that did not happen could still be
+  scored, and a command that both read a skill file and did something else was dropped
+  from the evidence. The runner now stops on either, the grader refuses such a run, and
+  only pure reads of a skill file are left out. All eight runs pass the new check, and the
+  regenerated judge inputs differ from the judged ones only in test timings.
 
 ## Limits
 

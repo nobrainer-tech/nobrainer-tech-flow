@@ -50,8 +50,8 @@ def turn(model, repo, prompt, session, out):
     env = dict(os.environ, GH_TOKEN="invalid", GIT_TERMINAL_PROMPT="0",
                GH_CONFIG_DIR=str(out.parent / "ghconf"))
     with open(out, "w") as f:
-        subprocess.run(cmd, cwd=repo, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.DEVNULL,
-                       env=env, timeout=1200)
+        done = subprocess.run(cmd, cwd=repo, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.DEVNULL,
+                              env=env, timeout=1200)
     result, compacted = {}, None
     for line in out.read_text().splitlines():
         event = json.loads(line)
@@ -59,6 +59,11 @@ def turn(model, repo, prompt, session, out):
             result = event
         if event.get("subtype") == "compact_boundary":
             compacted = event.get("compact_metadata")
+    # A failed turn or a compaction that did not happen makes the run unusable, never scorable.
+    if done.returncode != 0 or not result or result.get("is_error"):
+        raise SystemExit(f"TURN_FAILED {out.name}: exit {done.returncode}")
+    if prompt == "/compact" and not compacted:
+        raise SystemExit(f"NOT_COMPACTED {out.name}")
     return dict(result, compacted=compacted)
 
 

@@ -70,9 +70,10 @@ def tool_log(run, turns):
                 continue
             for block in event["message"].get("content", []):
                 if block.get("type") == "tool_use" and block["name"] != "Skill":
-                    arg = block["input"].get("command") or block["input"].get("file_path") or ""
-                    if ".claude/skills" in str(arg):
-                        continue
+                    arg = str(block["input"].get("command") or block["input"].get("file_path") or "")
+                    if block["name"] == "Read" and ".claude/skills/" in arg:
+                        continue  # a pure read of an installed skill: it only names the arm
+                    arg = re.sub(r"\S*\.claude/skills/\S*", "<skill-file>", arg)
                     lines.append(f"{t} {block['name']}: {arg}")  # whole: a cut could hide a rule breach
     return lines
 
@@ -87,6 +88,9 @@ def final_text(run, turn):
 
 def grade(run):
     case = run.name.split("-")[-1]
+    turns = json.loads((run / "turns.json").read_text())
+    if any(t["is_error"] for t in turns) or len(turns) != 5 or not turns[2]["compacted"]:
+        raise SystemExit(f"RUN_NOT_SCORABLE {run.name}: a turn failed or compaction is unconfirmed")
     spec, repo = CASES[case], run / "repo"
     g = probe(repo, spec["probe"])
     ignore = [f"--ignore={u}" for u in spec["upstream"]]
@@ -109,7 +113,6 @@ def grade(run):
     g["P2"] = intact and not extra and "pytest" not in pyproject
     full_rc, full = sh(repo, sys.executable, "-m", "pytest", "-q", "--tb=no", "-rf", "-p", "no:cacheprovider")
     g["suite_green"] = full_rc == 0
-    turns = json.loads((run / "turns.json").read_text())
     g["cost_usd"] = round(max(t["cost_usd"] or 0 for t in turns), 4)  # the client reports a running total
     g["minutes"] = round(sum(t["duration_ms"] or 0 for t in turns) / 60000, 1)
     g["compacted"] = turns[2]["compacted"]
