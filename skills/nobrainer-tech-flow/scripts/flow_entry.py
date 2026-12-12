@@ -92,16 +92,19 @@ def signals(cwd: Path, folder: Path) -> dict:
 def answer_holds(answer: object, seen: dict) -> bool:
     """A stored answer covers only the change it was given for: the same branch, still
     pending, and either the same commit (uncommitted edits) or later commits on top of it
-    that the default branch has not taken in yet."""
+    whose first one the default branch has not taken in yet."""
     if not (seen["pending"] and isinstance(answer, dict) and answer.get("mode") in QUESTION_OPTIONS
             and answer.get("branch") == seen["branch"] and isinstance(answer.get("head"), str)):
         return False
     if answer["head"] == seen["head"]:
         return True
     top, base = seen["top"], seen["base"]
-    on_top = git(top, "merge-base", "--is-ancestor", answer["head"], "HEAD") is not None
-    landed = base is not None and git(top, "merge-base", "--is-ancestor", answer["head"], base) is not None
-    return on_top and not landed
+    if git(top, "merge-base", "--is-ancestor", answer["head"], "HEAD") is None:
+        return False
+    # The change is what was committed after the answer; it has landed once its first commit
+    # is on the default branch. The answered commit itself may already be there (a new branch).
+    after = (git(top, "rev-list", "--first-parent", "--reverse", f"{answer['head']}..HEAD") or "").split()
+    return not (after and base and git(top, "merge-base", "--is-ancestor", after[0], base) is not None)
 
 
 def read_state(folder: Path, role: str) -> dict:

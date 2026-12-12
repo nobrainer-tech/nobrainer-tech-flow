@@ -27,6 +27,7 @@ Git repository with branch `main` is changed step by step, and
 | Then an unrelated edit on `main` | `verify-change`: the old answer does not come back |
 | `take-over` answered on branch `feature`; one more commit there | still `take-over (answer)` |
 | `feature` merged into `main`, deleted and started again with a new commit | `verify-change`: a new change |
+| A new branch `feature` with uncommitted edits answered `take-over`, then those edits committed | still `take-over (answer)`: the change is not on `main` yet |
 | Only `README.md` committed, a new untracked `app.py` | the question: untracked code counts as code |
 | `--answer` with no open question | refused, `ENTRY_NO_QUESTION` |
 | The pack added its own key to `state.json` | the key is kept; the stored answer still applies |
@@ -47,9 +48,10 @@ Git repository with branch `main` is changed step by step, and
   combination has one sensible mode. A repository with uncommitted code and no commits is
   `take-over`, because that code may predate the repository.
 - The answer is bound to the change it was given for: the same branch, still pending,
-  and either the same commit or commits on top of it that the default branch has not
-  taken in. Once that change is committed on the default branch or merged into it, the
-  ordinary signals decide again. Detection never writes; only
+  and either the same commit or commits on top of it whose first one the default branch
+  has not taken in (the answered commit itself may already be on it, as on a new branch).
+  Once that change is committed on the default branch or merged into it, the ordinary
+  signals decide again. Detection never writes; only
   `--answer` writes, through the same `.nobrainer/<role>/` boundary as `flow_packs.py write`.
 
 ## Not checked

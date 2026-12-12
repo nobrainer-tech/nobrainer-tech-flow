@@ -115,6 +115,14 @@ class EntryTests(unittest.TestCase):
         self.commit("next.py")
         self.assertEqual(("verify-change", "signals"), self.mode(), "a new branch of the same name is a new change")
 
+    def test_an_answer_before_a_new_branch_first_commit_survives_that_commit(self) -> None:
+        self.commit("app.py")
+        self.git("checkout", "-q", "-b", "feature")
+        (self.repo / "app.py").write_text("changed\n", encoding="utf-8")
+        flow_entry.answer(self.repo, "qa", "take-over")
+        self.git("commit", "-q", "-am", "edit")
+        self.assertEqual(("take-over", "answer"), self.mode(), "the change is on the branch, not yet on main")
+
     def test_new_untracked_code_after_a_readme_commit_is_code(self) -> None:
         self.commit("README.md")
         (self.repo / "app.py").write_text("x\n", encoding="utf-8")
