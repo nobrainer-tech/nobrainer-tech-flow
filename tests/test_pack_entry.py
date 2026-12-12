@@ -97,6 +97,32 @@ class EntryTests(unittest.TestCase):
         self.git("commit", "-q", "-am", "edit")
         self.assertEqual("maintain", flow_entry.detect(self.repo, "qa")["mode"],
                          "with the change committed on the default branch the answer no longer applies")
+        (self.repo / "app.py").write_text("another\n", encoding="utf-8")
+        self.assertEqual(("verify-change", "signals"), self.mode(),
+                         "a later, unrelated change on the same branch does not bring the answer back")
+
+    def test_an_answer_on_a_branch_lasts_until_its_commits_land(self) -> None:
+        self.commit("app.py")
+        self.git("checkout", "-q", "-b", "feature")
+        self.commit("feature.py")
+        flow_entry.answer(self.repo, "qa", "take-over")
+        self.commit("more.py")
+        self.assertEqual(("take-over", "answer"), self.mode(), "more commits on the branch are the same change")
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--ff-only", "feature")
+        self.git("branch", "-q", "-D", "feature")
+        self.git("checkout", "-q", "-b", "feature")
+        self.commit("next.py")
+        self.assertEqual(("verify-change", "signals"), self.mode(), "a new branch of the same name is a new change")
+
+    def test_new_untracked_code_after_a_readme_commit_is_code(self) -> None:
+        self.commit("README.md")
+        (self.repo / "app.py").write_text("x\n", encoding="utf-8")
+        self.assertIn("question", flow_entry.detect(self.repo, "qa"))
+
+    def mode(self) -> tuple[str, str]:
+        found = flow_entry.detect(self.repo, "qa")
+        return found.get("mode", "question"), found.get("source", "")
 
     def test_an_answer_keeps_what_the_pack_stored_and_needs_an_open_question(self) -> None:
         self.commit("app.py")

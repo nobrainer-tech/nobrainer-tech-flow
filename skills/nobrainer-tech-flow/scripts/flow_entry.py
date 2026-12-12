@@ -70,13 +70,14 @@ def signals(cwd: Path, folder: Path) -> dict:
             files = [p.name for p in cwd.iterdir() if not p.name.startswith(".")]
         except OSError:
             files = []
-        return {"code": has_code(files), "pending": False, "branch": None, "head": None, "known": known}
+        return {"code": has_code(files), "pending": False, "branch": None, "head": None, "known": known,
+                "top": None, "base": None}
     cwd = Path(top.strip())  # the whole working tree counts, whichever folder the pack runs from
     head = git(cwd, "rev-parse", "--verify", "--quiet", "HEAD")
     tracked = (git(cwd, "ls-files") or "").splitlines()
     changed = [line[3:] for line in (git(cwd, "status", "--porcelain=v1") or "").splitlines()
                if not flow_state(line[3:])]
-    code = has_code(tracked) or (head is None and has_code(changed))
+    code = has_code(tracked) or has_code(changed)  # untracked new code counts too
     ahead = False
     base = base_ref(cwd) if head else None
     if base:
@@ -85,7 +86,22 @@ def signals(cwd: Path, folder: Path) -> dict:
     branch = git(cwd, "symbolic-ref", "--quiet", "--short", "HEAD")
     return {"code": code, "pending": bool(head) and (bool(changed) or ahead),
             "branch": branch.strip() if branch else None, "head": head.strip() if head else None,
-            "known": known}
+            "known": known, "top": cwd, "base": base}
+
+
+def answer_holds(answer: object, seen: dict) -> bool:
+    """A stored answer covers only the change it was given for: the same branch, still
+    pending, and either the same commit (uncommitted edits) or later commits on top of it
+    that the default branch has not taken in yet."""
+    if not (seen["pending"] and isinstance(answer, dict) and answer.get("mode") in QUESTION_OPTIONS
+            and answer.get("branch") == seen["branch"] and isinstance(answer.get("head"), str)):
+        return False
+    if answer["head"] == seen["head"]:
+        return True
+    top, base = seen["top"], seen["base"]
+    on_top = git(top, "merge-base", "--is-ancestor", answer["head"], "HEAD") is not None
+    landed = base is not None and git(top, "merge-base", "--is-ancestor", answer["head"], base) is not None
+    return on_top and not landed
 
 
 def read_state(folder: Path, role: str) -> dict:
@@ -108,8 +124,7 @@ def detect(cwd: Path, role: str) -> dict:
     answer = read_state(folder, role).get("entry")
     if not seen["code"]:
         return {"mode": "from-zero", "source": "signals", "signals": seen}
-    if (seen["pending"] and isinstance(answer, dict) and answer.get("mode") in QUESTION_OPTIONS
-            and answer.get("branch") == seen["branch"]):
+    if answer_holds(answer, seen):
         return {"mode": answer["mode"], "source": "answer", "signals": seen}
     if seen["known"]:
         return {"mode": "verify-change" if seen["pending"] else "maintain", "source": "signals", "signals": seen}

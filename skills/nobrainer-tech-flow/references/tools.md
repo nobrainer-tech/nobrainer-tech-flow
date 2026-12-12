@@ -66,7 +66,8 @@ state for is `take-over`, and code it knows is `maintain`. Either one with a pen
 to the project that meets a pending change cannot tell "take over" from "verify this
 change", so the script exits 3 with one `ENTRY_QUESTION`; the user's answer goes back
 through `--answer`, is stored under `entry` in `.nobrainer/<role>/state.json` beside the
-pack's own keys, and holds for that branch while the change is pending.
+pack's own keys, and holds only for that change: on its branch, until it is committed on
+or merged into the default branch.
 
 ## DoD format
 

@@ -24,6 +24,10 @@ Git repository with branch `main` is changed step by step, and
 | `--answer take-over` | `ENTRY: take-over (answer)`; `state.json` holds `entry` with the mode, branch and head |
 | Asked again on the same branch with the change still pending | `take-over (answer)`, no second question |
 | The change committed on `main` | `maintain`: the answer applied only while that change was pending |
+| Then an unrelated edit on `main` | `verify-change`: the old answer does not come back |
+| `take-over` answered on branch `feature`; one more commit there | still `take-over (answer)` |
+| `feature` merged into `main`, deleted and started again with a new commit | `verify-change`: a new change |
+| Only `README.md` committed, a new untracked `app.py` | the question: untracked code counts as code |
 | `--answer` with no open question | refused, `ENTRY_NO_QUESTION` |
 | The pack added its own key to `state.json` | the key is kept; the stored answer still applies |
 | `state.json` is a JSON list | refused, `ENTRY_STATE_INVALID`; the file is left as it is |
@@ -42,8 +46,10 @@ Git repository with branch `main` is changed step by step, and
 - Only "a role new to the project meets a pending change" is a conflict: every other
   combination has one sensible mode. A repository with uncommitted code and no commits is
   `take-over`, because that code may predate the repository.
-- The answer is bound to the branch and holds while that change is pending; once the
-  change lands, the ordinary signals decide again. Detection never writes; only
+- The answer is bound to the change it was given for: the same branch, still pending,
+  and either the same commit or commits on top of it that the default branch has not
+  taken in. Once that change is committed on the default branch or merged into it, the
+  ordinary signals decide again. Detection never writes; only
   `--answer` writes, through the same `.nobrainer/<role>/` boundary as `flow_packs.py write`.
 
 ## Not checked
