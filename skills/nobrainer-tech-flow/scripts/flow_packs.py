@@ -42,9 +42,14 @@ class PackError(ValueError):
 
 def roots() -> list[Path]:
     """Folders searched for packs: Flow's own skills folder, as installed and as resolved
-    (an install may link Flow's folder from elsewhere), then each absolute env entry."""
+    (an install may link Flow's folder from elsewhere), also for the Flow script that was
+    run (another script imports this module from its resolved folder), then each
+    absolute env entry."""
     here = Path(os.path.abspath(__file__))
     found = [here.parents[2], here.resolve().parents[2]]
+    started = Path(os.path.abspath(sys.argv[0])) if sys.argv and sys.argv[0] else None
+    if started and started.parent.name == "scripts" and started.parent.parent.name == here.parents[1].name:
+        found.insert(0, started.parents[2])
     found += [Path(item) for item in os.environ.get(PATH_ENV, "").split(os.pathsep) if os.path.isabs(item)]
     return list(dict.fromkeys(found))
 

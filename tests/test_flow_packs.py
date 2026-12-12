@@ -77,6 +77,12 @@ class DiscoveryTests(PackCase):
                                  "list"], capture_output=True, text=True, env=env)
         self.assertEqual(listed.returncode, 0, listed.stderr)
         self.assertEqual([p["role"] for p in json.loads(listed.stdout)["packs"]], ["qa"])
+        made = subprocess.run([sys.executable, str(skills / "nobrainer-tech-flow" / "scripts" / "flow_tasks.py"),
+                               "--cwd", str(self.repo), "new", "--title", "Linked", "--dod", "Own: `$ true`"],
+                              capture_output=True, text=True, env=env)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        task = next((self.repo / ".nobrainer" / "tasks").glob("*.md")).read_text(encoding="utf-8")
+        self.assertIn("- [ ] [qa] ", task)
 
     def test_an_unreadable_sibling_folder_does_not_hide_other_packs(self) -> None:
         locked = self.extra / "locked-skill"
