@@ -168,7 +168,7 @@ choices, use that authority only within its recorded limits. An automatic
 selection requires an eligible action, current evidence and a matching
 policy. A recommendation alone confers no authority. Respect the owner's
 gates for spending, publishing, messages, credentials, merging, deployment,
-production changes, destructive actions and safety settings.
+production changes, destructive actions and safety changes. Obtain explicit owner approval for any restricted action.
 
 Bind a handoff to the task, revision, exact option, limits and intended
 recipient. Distinguish a proposal, a recorded choice, receipt by the worker
