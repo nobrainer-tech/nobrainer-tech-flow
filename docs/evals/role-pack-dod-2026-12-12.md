@@ -16,7 +16,7 @@ prints `qa ok`.
 | `flow_packs.py dod` with the fixture installed | one line, `- [ ] [qa] ...`, exit 0 |
 | `flow_tasks.py new` with an item of its own | the task's item first, then the pack's, and `flow_dod.py` parses both commands |
 | No pack installed | the task holds only its own items |
-| A pack whose `dod` has a multi-line item, an empty item, a string instead of a list, an item over 300 characters, or 21 items | the pack is refused with `dod must be ...`; `dod` exits 1 |
+| A pack whose `dod` has a multi-line item (a newline, a carriage return or a Unicode line separator), an empty item, a string instead of a list, an item over 300 characters, or 21 items | the pack is refused with `dod must be ...`; `dod` exits 1, and `flow_tasks.py new` creates no task until the pack is fixed or removed |
 
 ## Result
 

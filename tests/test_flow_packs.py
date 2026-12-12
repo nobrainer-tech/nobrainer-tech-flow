@@ -140,13 +140,17 @@ class DodContributionTests(PackCase):
 
     def test_bad_dod_items_refuse_the_pack(self) -> None:
         for name, dod in {"multi-line-pack": ["one\ntwo"], "empty-item-pack": ["  "],
+                          "return-pack": ["Check `$ true`\r## Other"], "separator-pack": ["a\u2028b"],
                           "not-a-list-pack": "run tests", "long-item-pack": ["x" * 301],
                           "many-items-pack": ["item"] * 21}.items():
             self.add_pack(name, {"flow_pack": 1, "name": name, "role": name.split("-")[0], "dod": dod})
         packs, problems = flow_packs.discover()
         self.assertEqual([p["name"] for p in packs], ["example-qa-pack"])
-        self.assertEqual(len([p for p in problems if "dod must be" in p]), 5, problems)
+        self.assertEqual(len([p for p in problems if "dod must be" in p]), 7, problems)
         self.assertEqual(self.cli("dod").returncode, 1)
+        with self.assertRaisesRegex(flow_tasks.TaskError, "fix or remove the role pack"):
+            flow_tasks.new(self.repo, "Ship the export", "P2", ["Export works: `$ true`"], [])
+        self.assertFalse((self.repo / ".nobrainer" / "tasks").exists())
 
 
 class WriteBoundaryTests(PackCase):

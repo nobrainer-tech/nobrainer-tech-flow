@@ -76,7 +76,7 @@ def read_manifest(folder: Path) -> dict:
         raise PackError(f"PACK_INVALID: {folder.name}: description must be text")
     dod = data.get("dod", [])
     if not isinstance(dod, list) or len(dod) > MAX_DOD_ITEMS or not all(
-            isinstance(item, str) and item.strip() and "\n" not in item and len(item) <= MAX_ITEM_CHARS
+            isinstance(item, str) and item.strip() and item.splitlines() == [item] and len(item) <= MAX_ITEM_CHARS
             for item in dod):
         raise PackError(f"PACK_INVALID: {folder.name}: dod must be a list of at most {MAX_DOD_ITEMS} "
                         f"one-line items of at most {MAX_ITEM_CHARS} characters")

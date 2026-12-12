@@ -48,7 +48,8 @@ a sandbox. The test fixture is `tests/fixtures/packs/example-qa-pack/`.
 A pack adds its part of the definition of done with an optional `dod` list in the
 manifest: at most 20 one-line items in the [DoD format](#dod-format), each with its own
 `$ command` when it is checkable. `flow_tasks.py new` appends them to every new task,
-tagged with the role (`- [ ] [qa] ...`); with the `issues` tracker, add the lines
+tagged with the role (`- [ ] [qa] ...`), and refuses to create a task while a pack is
+broken or claimed twice, so no pack's checks drop out unseen; with the `issues` tracker, add the lines
 `flow_packs.py dod` prints to the issue's DoD at SCOPE. The user may drop an item that
 does not apply to the task, with the reason in the task.
 

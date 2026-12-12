@@ -152,6 +152,9 @@ def register(cwd: Path, task_id: str, paths: list[str]) -> list[str]:
 
 
 def new(cwd: Path, title: str, priority: str, dod: list[str], temp: list[str]) -> str:
+    packs, problems = flow_packs.discover()
+    if problems:  # a broken pack would drop its checks from the DoD without a word
+        raise TaskError("fix or remove the role pack first: " + "; ".join(problems))
     folder = tasks_dir(cwd)
     stem = f"{datetime.now(timezone.utc):%Y%m%d}-{slug(title)}"
     task_id, number = stem, 1
@@ -159,7 +162,7 @@ def new(cwd: Path, title: str, priority: str, dod: list[str], temp: list[str]) -
         number += 1
         task_id = f"{stem}-{number}"
     lines = [f"# {title.strip()}", "", "STATUS: OPEN", f"PRIORITY: {priority}", f"CREATED: {now()}", "", "## DoD"]
-    lines += [f"- [ ] {item}" for item in dod] + flow_packs.dod_lines(flow_packs.discover()[0]) \
+    lines += [f"- [ ] {item}" for item in dod] + flow_packs.dod_lines(packs) \
         or ["<!-- one checkable item per line: - [ ] text `$ command` -->"]
     folder.mkdir(parents=True, exist_ok=True)
     write_atomic(folder / f"{task_id}.md", "\n".join(lines) + "\n")
