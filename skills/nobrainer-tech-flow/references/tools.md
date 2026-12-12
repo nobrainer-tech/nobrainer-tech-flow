@@ -20,7 +20,7 @@ from any worktree. Replace `<flow-skill-dir>` with this skill's folder.
 | Task files | `python3 <flow-skill-dir>/scripts/flow_tasks.py new --title T [--dod ...] [--temp PATH]`, `register <id> PATH...`, `close <id> [--dry-run]` | Tracker mode `files`: creates `.nobrainer/tasks/<id>.md`; `close` deletes only the temporary paths registered with that task (for good, never Trash; a link is removed, not followed), keeps any that became unsafe (the repository or a folder above it, home, Git metadata, Flow state outside `.nobrainer/tmp/`, files tracked in the checkout it lies in, a checkout at any depth with uncommitted, untracked, stashed or unpushed work (a detached HEAD included), a Git directory under any name, a path whose folders above were redirected since registration), moves the file to `tasks/archive/` with `STATUS: DONE` and reads both back; when the archive already holds a record of that id it stops before deleting anything (exit 2). |
 | DoD | `python3 <flow-skill-dir>/scripts/flow_dod.py check --issue N` or `--file task.md` | Runs each DoD command and stores the verdict keyed by `HEAD`: `PASS`, `FAIL`, `NEEDS_MANUAL`, `BLOCKED` (no DoD), `UNTRUSTED`, `DIRTY_TREE`. `status` reports `STALE` once `HEAD` moves. |
 | Worktrees | `python3 <flow-skill-dir>/scripts/flow_worktrees.py prune [--gh] [--apply]` | Removes only clean task worktrees under `.claude/worktrees/` whose work is merged and that no running process uses; reports dirty, unpushed, idle, busy and foreign ones. Preview until `--apply`. |
-| Evidence | `python3 <flow-skill-dir>/scripts/flow_evidence.py record --name tests -- <cmd>` | Runs the command and records its exit code, commit, branch and dirty state; `report` prints the result template filled from that evidence. |
+| Evidence | `python3 <flow-skill-dir>/scripts/flow_evidence.py record --name tests -- <cmd>` | Runs the command and records its exit code, commit, branch and dirty state; `report` prints the result template filled from that evidence. `record --section <role>` files a record under an installed role pack's section; `section --role <role>` prints that section for HEAD, or refuses it (`SECTION_STALE`) when its newest record is from an older commit ([role packs](#role-packs)). |
 | Launch window | `python3 <flow-skill-dir>/scripts/flow_launch.py window --task-size small\|large [--tool T] [--apply]` or `run --task-size large -- <cli> ...` | The context window for the next run from `context` in the config: per-tool setting, `export` lines to eval, or the tool started with it. `UNKNOWN` for a tool with no verified setting. Never changes a running session. |
 | Routines | `python3 <flow-skill-dir>/scripts/flow_routines.py plan\|apply --target github\|claude-code\|codex\|cron` | Installs the PR-review and issue-review routines once per repository and kind (event workflow or crontab), dry run until `apply`, `routines` consent, readback. `routine_run.py` is one run. |
 | Autopilot | `python3 <flow-skill-dir>/scripts/flow_autopilot.py run [--execute] [--tool claude-code\|codex]` | Works the queue unattended: pick, fresh worktree from `origin/<base>`, headless CLI under turn, budget, time and 3-round caps, push only `<prefix><id>` (`autopilot.branch_prefix`, default `autopilot/`; never the base branch), DoD on that head, a PR for pushed work whatever the verdict, labels only with the `issues` consent, merge once the DoD is met on the head (DoD `PASS`, green checks, reviews in, threads resolved) unless auto-merge is off; one notification per gate, then the next item. Dry run until `--execute`. |
@@ -57,6 +57,14 @@ A pack registers routine kinds with an optional `routines` list of up to 5
 `{"kind": "<role>-<name>", "prompt": "<file inside the pack>"}` entries.
 `routine_run.py <kind> --agent claude-code|codex` gives that prompt to the agent under
 the same caps as Flow's own routines; installing is in [routines](routines.md).
+
+A pack adds its own section to the evidence report: `flow_evidence.py record --section
+<role> --name <check> -- <command>` records the run under the role, and `report` prints
+those records as `- section <role>:` after Flow's own, for the current commit only, so a
+failing pack check keeps the status from `done`. `flow_evidence.py section --role <role>`
+prints the section for HEAD as JSON and exits 1 with `SECTION_STALE` when the role's newest
+record ran at a commit older than HEAD. The hosted `check_flow_evidence` tool does not
+hold pack sections yet: its token and tool definitions have fixed size budgets.
 
 ## DoD format
 
