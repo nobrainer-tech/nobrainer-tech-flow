@@ -1,6 +1,7 @@
 // check_flow_done (spec 5.4).
 import * as z from "zod";
 import { itemState } from "../evidence/checks.ts";
+import { maskItems } from "../evidence/sections.ts";
 import { CONTRACT_PREFIX, RECEIPT_PREFIX, encodeToken, itemId, renew } from "../token.ts";
 import { checkItems, itemField, openToken, tokenField, type ToolDef } from "./common.ts";
 
@@ -42,6 +43,14 @@ export const doneTool: ToolDef<typeof input> = {
     });
     const verdict = missing.length || stale.length ? "NOT_DONE" : unchecked.length ? "DONE_WITH_GAPS" : "DONE";
     const result: Record<string, unknown> = { verdict, missing, stale, unchecked };
+    if (state.sections.length) {
+      const current = (id: string) => {
+        const it = state.items[Number(id.slice(2)) - 1];
+        return it !== undefined && !it.unchecked && itemState(it, state.epoch) === "ACCEPTED";
+      };
+      const head = (state.heads.at(-1) as Buffer).toString("hex");
+      result.sections = state.sections.map((s) => ({ role: s.role, commit: head, items: maskItems(s.mask).filter(current) }));
+    }
     if (verdict !== "NOT_DONE") {
       const receipt = { ...renew(state, ctx.now()), verdict: verdict as "DONE" | "DONE_WITH_GAPS" };
       result.receipt = encodeToken(receipt, RECEIPT_PREFIX, ctx.ring);

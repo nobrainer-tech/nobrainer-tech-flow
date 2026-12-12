@@ -9,6 +9,8 @@ const FORMAT = 0x01;
 const MAC_BYTES = 16;
 export const MAX_ITEMS = 10;
 export const MAX_FILES = 8;
+export const MAX_SECTIONS = 2;
+export const MAX_HEADS = 2;
 const DAY = 86_400;
 export const LIFETIME_S = 30 * DAY;
 export const MAX_AGE_S = 90 * DAY;
@@ -30,6 +32,8 @@ export type Item = {
 };
 
 export type FileEntry = { path: Buffer; hash: Buffer }; // 4 bytes each
+/** A role pack's section: its role and a bit per item its accepted records covered. */
+export type Section = { role: string; mask: number };
 
 export type TokenState = {
   kid: number;
@@ -43,6 +47,8 @@ export type TokenState = {
   epoch: number;
   items: Item[];
   files: FileEntry[];
+  heads: Buffer[]; // 4-byte commit prefixes in the order sections named them; the last is the head
+  sections: Section[]; // recorded at the head; a new head drops them
 };
 
 export type KeyRing = { signer: number; keys: Map<number, Buffer> };
@@ -73,7 +79,11 @@ export function encodeToken(state: TokenState, prefix: string, ring: KeyRing): s
   const n = state.items.length;
   const f = state.files.length;
   if (n < 1 || n > MAX_ITEMS || f > MAX_FILES) throw new Error("token state out of range");
-  const buf = Buffer.alloc(25 + 7 * n + 1 + 8 * f);
+  if (state.heads.length > MAX_HEADS || state.sections.length > MAX_SECTIONS) throw new Error("token state out of range");
+  const roles = state.sections.map((s) => Buffer.from(s.role, "utf8"));
+  // Tokens with no section keep the earlier layout byte for byte.
+  const tail = state.heads.length ? 2 + 4 * state.heads.length + roles.reduce((a, r) => a + 3 + r.length, 0) : 0;
+  const buf = Buffer.alloc(25 + 7 * n + 1 + 8 * f + tail);
   let o = 0;
   buf[o++] = FORMAT;
   buf[o++] = ring.signer;
@@ -96,6 +106,17 @@ export function encodeToken(state: TokenState, prefix: string, ring: KeyRing): s
   for (const fe of state.files) {
     fe.path.copy(buf, o, 0, 4); o += 4;
     fe.hash.copy(buf, o, 0, 4); o += 4;
+  }
+  if (tail) {
+    buf[o++] = state.heads.length;
+    for (const h of state.heads) { h.copy(buf, o, 0, 4); o += 4; }
+    buf[o++] = roles.length;
+    state.sections.forEach((s, i) => {
+      const r = roles[i] as Buffer;
+      buf[o++] = r.length;
+      r.copy(buf, o); o += r.length;
+      buf.writeUInt16BE(s.mask, o); o += 2;
+    });
   }
   const key = ring.keys.get(ring.signer);
   if (!key) throw new Error("signing key missing");
@@ -167,11 +188,12 @@ function parsePayload(buf: Buffer, kid: number, now: number): TokenState {
     o += 4;
   }
   const f = buf[o++] as number;
-  if (f > MAX_FILES || buf.length !== o + 8 * f) throw invalid();
+  if (f > MAX_FILES || buf.length < o + 8 * f) throw invalid();
   const files: FileEntry[] = [];
   for (let i = 0; i < f; i++, o += 8) {
     files.push({ path: Buffer.from(buf.subarray(o, o + 4)), hash: Buffer.from(buf.subarray(o + 4, o + 8)) });
   }
+  const { heads, sections } = parseSections(buf, o);
   if (now >= expires) {
     throw new ToolError("TOKEN_EXPIRED", "the contract token has expired", "call start_flow_task again with the same contract");
   }
@@ -180,8 +202,29 @@ function parsePayload(buf: Buffer, kid: number, now: number): TokenState {
     full: (flags & 1) === 1,
     verdict: enumAt(VERDICTS, (flags >> 1) & 3),
     risks: RISKS.filter((_, i) => (riskBits & (1 << i)) !== 0),
-    contract, created, expires, flow, epoch, items, files,
+    contract, created, expires, flow, epoch, items, files, heads, sections,
   };
+}
+
+/** The optional tail after the file registry: heads, then sections. Absent in older tokens. */
+function parseSections(buf: Buffer, start: number): { heads: Buffer[]; sections: Section[] } {
+  let o = start;
+  if (o === buf.length) return { heads: [], sections: [] };
+  const h = buf[o++] as number;
+  if (h < 1 || h > MAX_HEADS || buf.length < o + 4 * h + 1) throw invalid();
+  const heads: Buffer[] = [];
+  for (let i = 0; i < h; i++, o += 4) heads.push(Buffer.from(buf.subarray(o, o + 4)));
+  const s = buf[o++] as number;
+  if (s > MAX_SECTIONS) throw invalid();
+  const sections: Section[] = [];
+  for (let i = 0; i < s; i++) {
+    const len = buf[o++];
+    if (len === undefined || len < 1 || len > 32 || buf.length < o + len + 2) throw invalid();
+    sections.push({ role: buf.subarray(o, o + len).toString("utf8"), mask: buf.readUInt16BE(o + len) });
+    o += len + 2;
+  }
+  if (o !== buf.length) throw invalid();
+  return { heads, sections };
 }
 
 /** Extend the lifetime on reissue: now + 30 days, capped at created + 90 days. */

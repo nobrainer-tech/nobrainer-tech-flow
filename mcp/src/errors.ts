@@ -9,6 +9,7 @@ export type ErrorCode =
   | "NOT_A_RECEIPT"
   | "UNKNOWN_ITEM"
   | "UNKNOWN_CARD"
+  | "SECTION_STALE"
   | "SECRET_DETECTED"
   | "RATE_LIMITED"
   | "BUDGET_EXCEEDED"

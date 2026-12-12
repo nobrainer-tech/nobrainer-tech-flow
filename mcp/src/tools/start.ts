@@ -53,6 +53,8 @@ export const startTool: ToolDef<typeof input> = {
         proof: i.proof, level: i.level, failures: 0, status: "OPEN", kind: null, unchecked: false, epoch: 0, digest: Buffer.alloc(4),
       })),
       files: [],
+      heads: [],
+      sections: [],
     };
     const routing = route(path, risks, items);
     const drift = getCard("stage:DRIFT_CHECK");

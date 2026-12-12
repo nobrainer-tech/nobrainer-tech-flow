@@ -9,6 +9,8 @@ function state(items: Array<[Proof, Level]>): TokenState {
     kid: 0, full: false, verdict: "NONE", risks: [], contract: Buffer.alloc(8), created: 0, expires: 1, flow: [2, 4, 1], epoch: 0,
     items: items.map(([proof, level]) => ({ proof, level, failures: 0, status: "OPEN", kind: null, unchecked: false, epoch: 0, digest: Buffer.alloc(4) })),
     files: [],
+    heads: [],
+    sections: [],
   };
 }
 

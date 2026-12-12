@@ -139,7 +139,7 @@ test("a token from before 2.12.0 with a reopened run that once failed goes to VE
   // The old server reset a run invalidated at a full epoch to OPEN and kept its failure count.
   const open = (failures: number): Item => ({ proof: "test", level: "local", failures, status: "OPEN", kind: null, unchecked: false, epoch: 0, digest: Buffer.alloc(4) });
   const state = (items: Item[]): TokenState => ({
-    kid: 7, full: false, verdict: "NONE", risks: [], contract: Buffer.alloc(8), created: T0, expires: T0 + DAY, flow: [2, 11, 0], epoch: 255, items, files: [],
+    kid: 7, full: false, verdict: "NONE", risks: [], contract: Buffer.alloc(8), created: T0, expires: T0 + DAY, flow: [2, 11, 0], epoch: 255, items, files: [], heads: [], sections: [],
   });
   assert.equal(cardForState(state([open(1), open(0)])).id, "stage:VERIFY");
   assert.equal(cardForState(state([open(0), open(0)])).id, "stage:AUTOPILOT");

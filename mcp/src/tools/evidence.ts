@@ -2,6 +2,7 @@
 import * as z from "zod";
 import { PROOFS } from "../rules/levels.ts";
 import { applyEvidence, isCurrent, isStale } from "../evidence/checks.ts";
+import { closeSection, openSection } from "../evidence/sections.ts";
 import { CONTRACT_PREFIX, encodeToken, itemId, renew } from "../token.ts";
 import { checkItems, itemField, openToken, tokenField, type ToolDef } from "./common.ts";
 
@@ -25,6 +26,7 @@ const record = z.strictObject({
 const input = z.strictObject({
   token: tokenField.describe("Contract token from start_flow_task or the last check"),
   evidence: z.array(record).min(1).max(4),
+  section: z.strictObject({ role: z.string().max(32), commit: z.string().length(40) }).optional().describe("Role pack and commit"),
 });
 
 export const evidenceTool: ToolDef<typeof input> = {
@@ -36,8 +38,13 @@ export const evidenceTool: ToolDef<typeof input> = {
   async run(args, ctx) {
     const state = await openToken(args.token, CONTRACT_PREFIX, ctx);
     checkItems(state, args.evidence.map((r) => r.item));
+    const dropped = args.section ? openSection(state, args.section) : [];
     const outcome = applyEvidence(state, args.evidence);
     const result: Record<string, unknown> = { results: outcome.results };
+    if (args.section) {
+      const accepted = outcome.results.filter((r) => r.verdict === "ACCEPTED").map((r) => Number(r.item.slice(2)) - 1);
+      result.section = closeSection(state, args.section, accepted, dropped);
+    }
     result.open = state.items.flatMap((it, i) => (isCurrent(it, state.epoch) ? [] : [itemId(i)]));
     const stale = state.items.flatMap((it, i) => (isStale(it, state.epoch) ? [itemId(i)] : []));
     if (stale.length) result.stale = stale;

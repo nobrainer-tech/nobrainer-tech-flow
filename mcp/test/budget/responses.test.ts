@@ -9,7 +9,7 @@ import { TOOLS } from "../../src/tools/index.ts";
 import { memoryLimiter } from "../../src/ratelimit.ts";
 import { MODULES, cardIds, getCard } from "../../src/content/cards.ts";
 import { PROOFS, REACHABLE, RISKS } from "../../src/rules/levels.ts";
-import { CONTRACT_PREFIX, LIFETIME_S, MAX_FILES, MAX_ITEMS, STATUS, encodeToken, type Item, type TokenState } from "../../src/token.ts";
+import { CONTRACT_PREFIX, LIFETIME_S, MAX_FILES, MAX_HEADS, MAX_ITEMS, MAX_SECTIONS, STATUS, encodeToken, type Item, type TokenState } from "../../src/token.ts";
 import type { ToolContext } from "../../src/tools/common.ts";
 
 const ctx: ToolContext = { ring: TEST_RING, now: () => Math.floor(Date.now() / 1000), limiter: memoryLimiter(1e9) };
@@ -122,13 +122,15 @@ test("contract token stays <= 180 tokens at maximum size", async () => {
   assert.ok(n <= 180, String(n));
 });
 
-// The largest contract token the server can issue: 10 items and 8 registered files.
+// The largest contract token the server can issue: 10 items, 8 registered files, 4 heads and 4 pack sections.
 function maxState(items: Item[]): TokenState {
   const now = ctx.now();
   return {
     kid: TEST_RING.signer, full: true, verdict: "NONE", risks: [...RISKS], contract: Buffer.alloc(8, 0xab),
     created: now, expires: now + LIFETIME_S, flow: [255, 255, 255], epoch: 3, items,
     files: Array.from({ length: MAX_FILES }, (_, i) => ({ path: Buffer.alloc(4, i), hash: Buffer.alloc(4, 255 - i) })),
+    heads: Array.from({ length: MAX_HEADS }, (_, i) => Buffer.alloc(4, i + 1)),
+    sections: Array.from({ length: MAX_SECTIONS }, (_, i) => ({ role: `r${i}${"x".repeat(30)}`, mask: 0x3ff })),
   };
 }
 

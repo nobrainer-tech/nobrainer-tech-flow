@@ -20,6 +20,8 @@ export function sampleState(n = 3, files = 0): TokenState {
       kind: "test" as const, unchecked: i === 1, epoch: 2, digest: randomBytes(4),
     })),
     files: Array.from({ length: files }, () => ({ path: randomBytes(4), hash: randomBytes(4) })),
+    heads: [],
+    sections: [],
   };
 }
 
@@ -32,6 +34,15 @@ const code = (fn: () => unknown): string => {
   }
   return "NO_ERROR";
 };
+
+test("pack sections and heads round trip; a token without them keeps the earlier layout", () => {
+  const plain = sampleState(2);
+  const s = { ...plain, heads: [randomBytes(4), randomBytes(4)], sections: [{ role: "qa", mask: 0b10 }, { role: "x".repeat(32), mask: 0x3ff }] };
+  const back = decodeToken(encodeToken(s, CONTRACT_PREFIX, ring), CONTRACT_PREFIX, ring, NOW + 1);
+  assert.deepEqual({ ...back, kid: 1 }, s);
+  const bytes = Buffer.from(encodeToken(plain, CONTRACT_PREFIX, ring).split(".")[1] as string, "base64url");
+  assert.equal(bytes.length, 25 + 7 * 2 + 1 + 16, "no tail when no section was recorded");
+});
 
 test("round trip preserves every field", () => {
   const s = sampleState(10, 8);
