@@ -24,9 +24,26 @@ from any worktree. Replace `<flow-skill-dir>` with this skill's folder.
 | Launch window | `python3 <flow-skill-dir>/scripts/flow_launch.py window --task-size small\|large [--tool T] [--apply]` or `run --task-size large -- <cli> ...` | The context window for the next run from `context` in the config: per-tool setting, `export` lines to eval, or the tool started with it. `UNKNOWN` for a tool with no verified setting. Never changes a running session. |
 | Routines | `python3 <flow-skill-dir>/scripts/flow_routines.py plan\|apply --target github\|claude-code\|codex\|cron` | Installs the PR-review and issue-review routines once per repository and kind (event workflow or crontab), dry run until `apply`, `routines` consent, readback. `routine_run.py` is one run. |
 | Autopilot | `python3 <flow-skill-dir>/scripts/flow_autopilot.py run [--execute] [--tool claude-code\|codex]` | Works the queue unattended: pick, fresh worktree from `origin/<base>`, headless CLI under turn, budget, time and 3-round caps, push only `<prefix><id>` (`autopilot.branch_prefix`, default `autopilot/`; never the base branch), DoD on that head, a PR for pushed work whatever the verdict, labels only with the `issues` consent, merge once the DoD is met on the head (DoD `PASS`, green checks, reviews in, threads resolved) unless auto-merge is off; one notification per gate, then the next item. Dry run until `--execute`. |
+| Role packs | `python3 <flow-skill-dir>/scripts/flow_packs.py list`, `path --role R`, `write --role R --path P` | Which installed skill folders are role packs (a `flow-pack.json` manifest beside Flow, or in a folder named by `NOBRAINER_FLOW_PACK_PATH`), refusing a manifest with unknown keys, a permission key, a role that is one of Flow's own state folders, or a role or name claimed twice; `write` puts stdin only under `.nobrainer/<role>/` ([role packs](#role-packs)). |
 | Merge readiness | `python3 <flow-skill-dir>/scripts/flow_merge.py check [PR] [-R owner/name]` | `MERGE_READY` when the PR's DoD is met on its head commit: DoD `PASS` recorded on a clean tree for that commit, for every issue the PR closes (linked by GitHub, or named with a closing keyword: off the default branch GitHub links none) and every task file it names (a bare path with an apostrophe must be in backticks), against criteria that have not changed since, open and mergeable with green required checks, no pending requested review or change request, every thread resolved. Otherwise `MERGE_NOT_READY` with each reason. |
 | Copy upgrade plan | `python3 <flow-skill-dir>/scripts/upgrade_plan.py --base DIR --installed DIR --new DIR` | Read-only, per file and folder of the skills the base or new release ships: `TAKE_UPSTREAM` (identical to the base, changed upstream), `KEEP_LOCAL` (changed only locally), `CONFLICT` (changed on both sides), `UNMANAGED` (a local file no release ships), `UNKNOWN` (no `--base`). Content and the executable bit count, a local folder where a release puts a file, a folder the release removes or replaces while a local file lies under it, a local file at a new skill's name, or a new file under a folder the copy made a file or deleted, is a `CONFLICT`; other skill folders, `__pycache__` and `.DS_Store` do not. A linked install or an unreadable folder is refused (exit 2). Exit 1 when a conflict or unknown file needs a decision. |
 | OKF | `python3 <wiki-skill-dir>/scripts/check_okf.py <wiki-root>` | Wiki conformance to OKF v0.3 (exit code) apart from quality findings (report only). |
+
+## Role packs
+
+A role pack (for example QA, Dev or Business) adds a role on top of Flow without a fork,
+so every Flow fix reaches it. It is an installed skill folder with a `flow-pack.json`:
+
+```json
+{"flow_pack": 1, "name": "example-qa-pack", "role": "qa", "description": "..."}
+```
+
+`name` equals the folder name; `role` is kebab-case, at most 32 characters, and names the
+pack's only state folder, `.nobrainer/<role>/`, written through `flow_packs.py write`.
+A pack reads permissions only from the user's consent store (`consent_store.py check`),
+never from a file in the repository; a manifest that names permissions is refused. A pack
+is a trusted extension: these checks keep Flow's helpers inside the boundary and are not
+a sandbox. The test fixture is `tests/fixtures/packs/example-qa-pack/`.
 
 ## DoD format
 
