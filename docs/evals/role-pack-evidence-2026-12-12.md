@@ -16,6 +16,8 @@ temporary Git repository with one commit records evidence through `flow_evidence
 | `record --name tests` and `record --name smoke --section qa`, both pass | `section --role qa` prints role `qa`, the full HEAD commit and the `smoke` record; `report` lists Flow's record, then `- section qa:`, and says `STATUS: done` |
 | A new commit after the `qa` record | `section --role qa` exits 1, `SECTION_STALE: qa was last recorded at <commit>, older than HEAD`; `report` shows no `qa` section |
 | The `qa` check recorded again at the new commit | `section --role qa` exits 0 |
+| A `qa` record at HEAD, then one at the older commit (as another worktree would make) | `section --role qa` still exits 0 with the HEAD record |
+| A `qa` record at an older commit of `main`, a newer one on branch `other`, then a new commit on `main` | `SECTION_STALE`: the record on the other branch does not hide the older one |
 | The `qa` check fails (exit 3) while Flow's own check passes | `report` does not say `STATUS: done` |
 | `--section ops`, a role no installed pack has | refused with exit 2, `PACK_NOT_INSTALLED`; nothing recorded |
 

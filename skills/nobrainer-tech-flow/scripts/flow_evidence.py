@@ -164,16 +164,17 @@ def line(item: dict) -> str:
 
 
 def section(cwd: Path, role: str) -> dict:
-    """The role's section for HEAD: its latest record per name. Raises SectionError when
-    the role's newest record is from a commit older than HEAD (an ancestor of it)."""
+    """The role's section for HEAD: its latest record per name. With none at HEAD, raises
+    SectionError when the role was recorded at a commit older than HEAD (an ancestor of it);
+    records from other branches or worktrees never hide or stale a section at HEAD."""
     state = head_state(cwd)
     mine = [item for item in entries(cwd, None) if item.get("section") == role]
     current = latest_by_name([item for item in mine if item.get("head") == state["head"]])
-    if mine and mine[-1].get("head") != state["head"] and state["head"]:
-        older = mine[-1].get("head") or ""
-        if older and _git(cwd, "merge-base", "--is-ancestor", older, state["head"]) is not None:
-            raise SectionError(f"SECTION_STALE: {role} was last recorded at {older[:12]}, older than HEAD "
-                               f"{state['head'][:12]}; record it again")
+    if not current and state["head"]:
+        for older in dict.fromkeys(item.get("head") or "" for item in reversed(mine)):
+            if older and _git(cwd, "merge-base", "--is-ancestor", older, state["head"]) is not None:
+                raise SectionError(f"SECTION_STALE: {role} was last recorded at {older[:12]}, older than HEAD "
+                                   f"{state['head'][:12]}; record it again")
     return {"role": role, "commit": state["head"], "records": current}
 
 

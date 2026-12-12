@@ -70,6 +70,27 @@ class PackSectionTests(unittest.TestCase):
         self.cli("record", "--name", "smoke", "--section", "qa", "--", sys.executable, "-c", "pass")
         self.assertEqual(0, self.cli("section", "--role", "qa").returncode)
 
+    def test_a_later_record_at_an_older_commit_does_not_hide_the_section_at_head(self) -> None:
+        self.commit("next.py")
+        self.cli("record", "--name", "smoke", "--section", "qa", "--", sys.executable, "-c", "pass")
+        self.git("checkout", "-q", "HEAD~1")  # as another worktree at the older commit would
+        self.cli("record", "--name", "smoke", "--section", "qa", "--", sys.executable, "-c", "pass")
+        self.git("checkout", "-q", "main")
+        shown = self.cli("section", "--role", "qa")
+        self.assertEqual(0, shown.returncode, shown.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD"), json.loads(shown.stdout)["records"][0]["head"])
+
+    def test_a_newer_record_on_another_branch_does_not_hide_an_older_one(self) -> None:
+        self.cli("record", "--name", "smoke", "--section", "qa", "--", sys.executable, "-c", "pass")
+        self.git("checkout", "-q", "-b", "other")
+        self.commit("other.py")
+        self.cli("record", "--name", "smoke", "--section", "qa", "--", sys.executable, "-c", "pass")
+        self.git("checkout", "-q", "main")
+        self.commit("next.py")
+        stale = self.cli("section", "--role", "qa")
+        self.assertEqual(1, stale.returncode)
+        self.assertIn("SECTION_STALE", stale.stderr)
+
     def test_a_failing_section_record_keeps_the_report_from_saying_done(self) -> None:
         self.cli("record", "--name", "tests", "--", sys.executable, "-c", "pass")
         self.cli("record", "--name", "smoke", "--section", "qa", "--", sys.executable, "-c", "raise SystemExit(3)")
