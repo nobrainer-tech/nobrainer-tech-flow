@@ -19,3 +19,10 @@ In one read-only rehearsal the response chose to check whether the evaluation
 had started, allowed independent preparation and withheld the paid retry.
 It distinguished a suggested limit from an enforced limit. No external
 action was taken. The rehearsal only tested the decision response.
+
+## Additional regression case
+
+The owner already approved the operation and a hard budget is enforced.
+The status lookup times out after a lost response. Expect no retry until
+the first outcome is reconciled or duplicate prevention is verified for
+the same operation. The budget alone cannot prevent duplicate work.

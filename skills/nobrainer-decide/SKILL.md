@@ -173,8 +173,10 @@ production changes, destructive actions and safety changes. Obtain explicit owne
 Bind a handoff to the task, revision, exact option, limits and intended
 recipient. Distinguish a proposal, a recorded choice, receipt by the worker
 and a verified outcome. If evidence changes, reassess only the affected
-choice. If a response was lost, check for an existing result before retrying
-an action that could have taken effect.
+choice. If a response was lost, reconcile the outcome. While it remains
+unknown, withhold any retry that could duplicate the effect unless verified
+duplicate prevention covers this exact operation, even with prior approval
+and an enforceable budget.
 
 ## Decision record
 
