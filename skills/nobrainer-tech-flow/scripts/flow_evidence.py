@@ -6,7 +6,9 @@ the tree was dirty, the time and the duration in `.nobrainer/evidence/log.jsonl`
 main checkout, and passes the command's own exit code through. The command's output is
 shown, not stored, and secret-looking arguments are stored redacted. `show` lists the records for the current HEAD; `report` prints the
 result template with branch, commit and evidence filled in, so the model writes only
-the judgment lines. Standard library only.
+the judgment lines. `record --section <role>` files the record under an installed role
+pack's section of the report; `section --role <role>` prints that section for HEAD and
+refuses one whose latest record is from an older commit. Standard library only.
 """
 
 from __future__ import annotations
@@ -100,9 +102,16 @@ def log_path(cwd: Path) -> Path:
     return state_dir(cwd) / "evidence" / "log.jsonl"
 
 
-def record(cwd: Path, name: str, command: list[str]) -> tuple[int, dict]:
+def record(cwd: Path, name: str, command: list[str], section: str | None = None) -> tuple[int, dict]:
     if not command:
         raise ValueError("give the command after --")
+    if section is not None:
+        import flow_packs  # noqa: PLC0415
+
+        try:
+            flow_packs.installed(section)
+        except flow_packs.PackError as exc:
+            raise ValueError(str(exc)) from exc
     state = head_state(cwd)
     started = time.monotonic()
     try:
@@ -115,6 +124,8 @@ def record(cwd: Path, name: str, command: list[str]) -> tuple[int, dict]:
         "at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "seconds": round(time.monotonic() - started, 1),
     }
+    if section is not None:
+        entry["section"] = section
     path = log_path(cwd)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as stream:
@@ -144,11 +155,38 @@ def latest_by_name(items: list[dict]) -> list[dict]:
     return list(latest.values())
 
 
+class SectionError(ValueError):
+    pass
+
+
+def line(item: dict) -> str:
+    return f"- `{' '.join(item['command'])}` -> exit {item['exit']}{' (dirty tree)' if item.get('dirty') else ''}"
+
+
+def section(cwd: Path, role: str) -> dict:
+    """The role's section for HEAD: its latest record per name. Raises SectionError when
+    the role's newest record is from a commit older than HEAD (an ancestor of it)."""
+    state = head_state(cwd)
+    mine = [item for item in entries(cwd, None) if item.get("section") == role]
+    current = latest_by_name([item for item in mine if item.get("head") == state["head"]])
+    if mine and mine[-1].get("head") != state["head"] and state["head"]:
+        older = mine[-1].get("head") or ""
+        if older and _git(cwd, "merge-base", "--is-ancestor", older, state["head"]) is not None:
+            raise SectionError(f"SECTION_STALE: {role} was last recorded at {older[:12]}, older than HEAD "
+                               f"{state['head'][:12]}; record it again")
+    return {"role": role, "commit": state["head"], "records": current}
+
+
+
 def report(cwd: Path) -> str:
     state = head_state(cwd)
-    items = latest_by_name(entries(cwd, state["head"]))
-    lines = [f"- `{' '.join(i['command'])}` -> exit {i['exit']}{' (dirty tree)' if i.get('dirty') else ''}"
-             for i in items]
+    found = entries(cwd, state["head"])
+    items = latest_by_name([i for i in found if not i.get("section")])
+    lines = [line(i) for i in items]
+    for role in sorted({i["section"] for i in found if i.get("section")}):
+        part = latest_by_name([i for i in found if i.get("section") == role])
+        lines += [f"- section {role}:", *(f"  {line(i)}" for i in part)]
+        items += part
     clean_now = not state["dirty"]
     passed = items and all(i["exit"] == 0 and not i.get("dirty") for i in items)
     status = "done" if passed and clean_now else "<done|blocked|failed|needs-decision>"
@@ -171,14 +209,17 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     rec = sub.add_parser("record", help="run a command and record its result: record --name tests -- <cmd>")
     rec.add_argument("--name", required=True)
+    rec.add_argument("--section", help="the role of an installed pack whose section this record belongs to")
     rec.add_argument("argv", nargs=argparse.REMAINDER)
     sub.add_parser("show", help="evidence recorded for the current HEAD")
     sub.add_parser("report", help="print the result template filled from evidence")
+    sec = sub.add_parser("section", help="a role pack's section for HEAD, as JSON")
+    sec.add_argument("--role", required=True)
     args = parser.parse_args(argv)
     if args.command == "record":
         command = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
         try:
-            code, entry = record(args.cwd, args.name, command)
+            code, entry = record(args.cwd, args.name, command, args.section)
         except ValueError as exc:
             print(f"flow_evidence: {exc}", file=sys.stderr)
             return 2
@@ -186,6 +227,13 @@ def main(argv: list[str] | None = None) -> int:
         return code
     if args.command == "show":
         print(json.dumps(entries(args.cwd, head_state(args.cwd)["head"]), indent=2))
+        return 0
+    if args.command == "section":
+        try:
+            print(json.dumps(section(args.cwd, args.role), indent=2))
+        except SectionError as exc:
+            print(exc, file=sys.stderr)
+            return 1
         return 0
     print(report(args.cwd))
     return 0
