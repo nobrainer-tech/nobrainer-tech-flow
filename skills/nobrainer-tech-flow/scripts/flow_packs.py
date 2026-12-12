@@ -123,8 +123,9 @@ def target(cwd: Path, role: str, relative: str) -> Path:
     given = Path(relative)
     if not relative or given.is_absolute() or ".." in given.parts or given.drive:
         raise PackError(f"PACK_WRITE_OUTSIDE: {relative!r} is not a plain path inside .nobrainer/{role}/")
-    if base.is_symlink():
-        raise PackError(f"PACK_WRITE_OUTSIDE: .nobrainer/{role} is a symbolic link")
+    for folder in (base.parent, base):  # the state folder and the role folder must be real folders
+        if folder.is_symlink():
+            raise PackError(f"PACK_WRITE_OUTSIDE: {folder.name} is a symbolic link")
     path = base / given
     try:
         path.resolve().relative_to(base.resolve())

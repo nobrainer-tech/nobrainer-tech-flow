@@ -136,6 +136,14 @@ class WriteBoundaryTests(PackCase):
         with self.assertRaises(flow_packs.PackError):
             flow_packs.write(self.repo, "qa", "state.json", b"x")
         self.assertFalse((self.tmp / "state.json").exists())
+        role.unlink()
+        outside = self.tmp / "outside-state"
+        outside.mkdir()
+        (self.repo / ".nobrainer").rmdir()
+        (self.repo / ".nobrainer").symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(flow_packs.PackError):
+            flow_packs.write(self.repo, "qa", "state.json", b"x")
+        self.assertFalse((outside / "qa").exists())
 
     def test_a_role_with_no_installed_pack_cannot_write(self) -> None:
         refused = self.cli("write", "--role", "dev", "--path", "state.json", stdin=b"x")
