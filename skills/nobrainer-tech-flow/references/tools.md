@@ -25,6 +25,7 @@ from any worktree. Replace `<flow-skill-dir>` with this skill's folder.
 | Routines | `python3 <flow-skill-dir>/scripts/flow_routines.py plan\|apply --target github\|claude-code\|codex\|cron` | Installs the PR-review and issue-review routines once per repository and kind (event workflow or crontab), dry run until `apply`, `routines` consent, readback. `routine_run.py` is one run. |
 | Autopilot | `python3 <flow-skill-dir>/scripts/flow_autopilot.py run [--execute] [--tool claude-code\|codex]` | Works the queue unattended: pick, fresh worktree from `origin/<base>`, headless CLI under turn, budget, time and 3-round caps, push only `<prefix><id>` (`autopilot.branch_prefix`, default `autopilot/`; never the base branch), DoD on that head, a PR for pushed work whatever the verdict, labels only with the `issues` consent, merge once the DoD is met on the head (DoD `PASS`, green checks, reviews in, threads resolved) unless auto-merge is off; one notification per gate, then the next item. Dry run until `--execute`. |
 | Role packs | `python3 <flow-skill-dir>/scripts/flow_packs.py list`, `dod`, `path --role R`, `write --role R --path P` | Which installed skill folders are role packs (a `flow-pack.json` manifest beside Flow, or in a folder named by `NOBRAINER_FLOW_PACK_PATH`), refusing a manifest with unknown keys, a permission key, a role that is one of Flow's own state folders, or a role or name claimed twice; `dod` prints the definition-of-done items the packs add; `write` puts stdin only under `.nobrainer/<role>/` ([role packs](#role-packs)). |
+| Pack entry mode | `python3 <flow-skill-dir>/scripts/flow_entry.py --role R`, `--answer take-over\|verify-change` | How a role pack enters the project, from local Git signals: `from-zero`, `take-over`, `verify-change` or `maintain`; exit 3 with one `ENTRY_QUESTION` when a role new to the project meets a pending change, and the answer is stored in `.nobrainer/<role>/state.json` ([role packs](#role-packs)). |
 | Merge readiness | `python3 <flow-skill-dir>/scripts/flow_merge.py check [PR] [-R owner/name]` | `MERGE_READY` when the PR's DoD is met on its head commit: DoD `PASS` recorded on a clean tree for that commit, for every issue the PR closes (linked by GitHub, or named with a closing keyword: off the default branch GitHub links none) and every task file it names (a bare path with an apostrophe must be in backticks), against criteria that have not changed since, open and mergeable with green required checks, no pending requested review or change request, every thread resolved. Otherwise `MERGE_NOT_READY` with each reason. |
 | Copy upgrade plan | `python3 <flow-skill-dir>/scripts/upgrade_plan.py --base DIR --installed DIR --new DIR` | Read-only, per file and folder of the skills the base or new release ships: `TAKE_UPSTREAM` (identical to the base, changed upstream), `KEEP_LOCAL` (changed only locally), `CONFLICT` (changed on both sides), `UNMANAGED` (a local file no release ships), `UNKNOWN` (no `--base`). Content and the executable bit count, a local folder where a release puts a file, a folder the release removes or replaces while a local file lies under it, a local file at a new skill's name, or a new file under a folder the copy made a file or deleted, is a `CONFLICT`; other skill folders, `__pycache__` and `.DS_Store` do not. A linked install or an unreadable folder is refused (exit 2). Exit 1 when a conflict or unknown file needs a decision. |
 | OKF | `python3 <wiki-skill-dir>/scripts/check_okf.py <wiki-root>` | Wiki conformance to OKF v0.3 (exit code) apart from quality findings (report only). |
@@ -57,6 +58,16 @@ A pack registers routine kinds with an optional `routines` list of up to 5
 `{"kind": "<role>-<name>", "prompt": "<file inside the pack>"}` entries.
 `routine_run.py <kind> --agent claude-code|codex` gives that prompt to the agent under
 the same caps as Flow's own routines; installing is in [routines](routines.md).
+
+At entry, before SCOPE, a pack asks `flow_entry.py --role <role>` how it starts. A project
+with no code beyond a README, licence or ignore file is `from-zero`. Code the role keeps no
+state for is `take-over`, and code it knows is `maintain`. Either one with a pending change
+(edits outside `.nobrainer/`, or commits not yet on the default branch) is `verify-change`. A role new
+to the project that meets a pending change cannot tell "take over" from "verify this
+change", so the script exits 3 with one `ENTRY_QUESTION`; the user's answer goes back
+through `--answer`, is stored under `entry` in `.nobrainer/<role>/state.json` beside the
+pack's own keys, and holds only for that change: on its branch, until it is committed on
+or merged into the default branch.
 
 ## DoD format
 
