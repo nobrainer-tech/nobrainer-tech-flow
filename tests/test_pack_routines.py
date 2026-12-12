@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also as `python3 -m unittest tests.<module>`
 
 from test_flow_routines import PROJECT, ROUTINES, RUN, RoutineCase  # noqa: E402
+
+sys.path.insert(0, str(ROUTINES.parent))
+import flow_packs  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "packs"
 
@@ -100,7 +105,8 @@ class PackRoutineTests(RoutineCase):
         for name, routines in {"ops-pack": [{"kind": "qa-smoke", "prompt": "p.md"}],
                                "dev-pack": [{"kind": "dev-nightly", "prompt": "../outside.md"}],
                                "biz-pack": [{"kind": "biz-weekly", "prompt": "missing.md"}],
-                               "sec-pack": [{"kind": "sec-empty", "prompt": "empty.md"}]}.items():
+                               "sec-pack": [{"kind": "sec-empty", "prompt": "empty.md"}],
+                               "ops-two-pack": [{"kind": "ops-locked", "prompt": "p.md"}]}.items():
             folder = extra / name
             folder.mkdir(parents=True)
             (folder / "p.md").write_text("x", encoding="utf-8")
@@ -113,8 +119,19 @@ class PackRoutineTests(RoutineCase):
         listed = subprocess.run([sys.executable, str(ROUTINES.parent / "flow_packs.py"), "list"],
                                 capture_output=True, text=True, env=self.env, check=False)
         report = json.loads(listed.stdout)
-        self.assertEqual(report["packs"], [])
+        self.assertEqual([p["name"] for p in report["packs"]], ["ops-two-pack"])
         self.assertEqual(4, len([p for p in report["problems"] if "routine" in p]), report["problems"])
+        real_read = Path.read_text
+
+        def read(path: Path, *args, **kwargs) -> str:  # a prompt this user may not read
+            if path.parent.name == "ops-two-pack" and path.name == "p.md":
+                raise PermissionError(13, "Permission denied", str(path))
+            return real_read(path, *args, **kwargs)
+
+        with mock.patch.dict(os.environ, {"NOBRAINER_FLOW_PACK_PATH": str(extra)}), \
+                mock.patch.object(Path, "read_text", read):
+            packs, problems = flow_packs.discover()
+        self.assertEqual((packs, len([p for p in problems if "ops-two-pack" in p])), ([], 1))
         shutil.rmtree(extra)
 
 

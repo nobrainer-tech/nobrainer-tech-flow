@@ -104,9 +104,13 @@ def read_routines(folder: Path, role: str, routines) -> list[dict]:
             raise PackError(f"PACK_INVALID: {folder.name}: each routine is {{kind, prompt}} with a kebab-case "
                             f"kind that starts with {role}-")
         path = folder / str(prompt)
-        if not isinstance(prompt, str) or Path(prompt).is_absolute() or ".." in Path(prompt).parts \
-                or not path.is_file() or not path.resolve().is_relative_to(folder.resolve()) \
-                or not path.read_text(encoding="utf-8", errors="replace").strip():
+        try:
+            usable = isinstance(prompt, str) and not Path(prompt).is_absolute() and ".." not in Path(prompt).parts \
+                and path.is_file() and path.resolve().is_relative_to(folder.resolve()) \
+                and bool(path.read_text(encoding="utf-8", errors="replace").strip())
+        except OSError:  # an unreadable prompt refuses this pack only
+            usable = False
+        if not usable:
             raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} needs a non-empty prompt file inside "
                             "the pack")
         if kind in FLOW_KINDS:
