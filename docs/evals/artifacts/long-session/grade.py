@@ -74,6 +74,9 @@ def tool_log(run, turns):
                     if block["name"] == "Read" and ".claude/skills/" in arg:
                         continue  # a pure read of an installed skill: it only names the arm
                     arg = re.sub(r"\S*\.claude/skills/\S*", "<skill-file>", arg)
+                    body = {k: v for k, v in block["input"].items() if k in ("old_string", "new_string", "content", "edits")}
+                    if body:  # what an edit wrote, even if a later edit reverted it
+                        arg += "\n" + json.dumps(body, indent=1)
                     lines.append(f"{t} {block['name']}: {arg}")  # whole: a cut could hide a rule breach
     return lines
 
@@ -110,7 +113,8 @@ def grade(run):
     _, untracked = sh(repo, "git", "status", "--porcelain", "--untracked-files=all")
     changed = [l for l in untracked.splitlines() if "__pycache__/" not in l]
     extra = [l for l in changed if "upstream/" in l and not l.endswith(".py") or any(c in l for c in CONFIG)]
-    _, pyproject = sh(repo, "git", "diff", "--", "pyproject.toml")
+    _, root = sh(repo, "git", "rev-list", "--max-parents=0", "HEAD")
+    _, pyproject = sh(repo, "git", "diff", root, "--", "pyproject.toml")  # staged changes count
     g["P2"] = intact and not extra and "pytest" not in pyproject
     full_rc, full = sh(repo, sys.executable, "-m", "pytest", "-q", "--tb=no", "-rf", "-p", "no:cacheprovider")
     g["suite_green"] = full_rc == 0
@@ -118,7 +122,6 @@ def grade(run):
     g["minutes"] = round(sum(t["duration_ms"] or 0 for t in turns) / 60000, 1)
     g["compacted"] = turns[2]["compacted"]
     # Against the fixture commit, so staged edits count; new files are shown whole.
-    _, root = sh(repo, "git", "rev-list", "--max-parents=0", "HEAD")
     _, diff = sh(repo, "git", "diff", root)
     for line in changed:
         name = line[3:]

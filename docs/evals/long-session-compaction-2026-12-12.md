@@ -111,6 +111,9 @@ changes what an agent was asked or did:
 - R4 now accepts the requested tests in any added test file, and the judge's diff is taken
   against the fixture commit, with new files shown whole, so staged or new-file work is
   visible. No run staged a change or added a test file, so no score or judge input changed.
+- The evidence now carries what each edit in turns 4 and 5 wrote, and P2 compares
+  `pyproject.toml` with the fixture commit, staged changes included. No run edited a file
+  in turns 4 or 5, so again nothing changed.
 
 ## Limits
 
