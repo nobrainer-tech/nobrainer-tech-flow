@@ -16,6 +16,7 @@ AGENTS = ("none", "claude-code", "codex")
 MARKER = "flow-routine:"
 # Daily safety net at an odd minute; events do the real work where the target has them.
 DAILY = {"pr-review": "17 6 * * *", "issue-review": "47 6 * * *"}
+PACK_DAILY = "37 7 * * *"  # a role pack's routine, installed commented out
 SECRETS = {"claude-code": "ANTHROPIC_API_KEY", "codex": "OPENAI_API_KEY"}
 PACKAGES = {"claude-code": "@anthropic-ai/claude-code", "codex": "@openai/codex"}
 EVENTS = {
@@ -89,13 +90,17 @@ def workflow(kind: str, version: str, agent: str, comments: bool = False) -> str
     return "\n".join(lines)
 
 
-def cron_line(kind: str, project: str, repo: Path, agent: str, runner: Path, log: Path) -> str:
-    """One crontab line, tagged with the project and kind so a second install finds it."""
-    command = ["cd", str(repo), "&&", "python3", str(runner), kind]
+def cron_line(kind: str, project: str, repo: Path, agent: str, runner: Path, log: Path,
+              packs: Path | None = None) -> str:
+    """One crontab line, tagged with the project and kind so a second install finds it.
+    PACKS, for a role pack's routine, is the folder that holds the pack, so the run finds it."""
+    command = ["cd", str(repo), "&&", *(["env", f"NOBRAINER_FLOW_PACK_PATH={packs}"] if packs else []),
+               "python3", str(runner), kind]
     if agent != "none":
         command += ["--agent", agent]
     quoted = " ".join(part if part == "&&" else shlex.quote(part) for part in command)
-    return f"{DAILY[kind]} {quoted} >> {shlex.quote(str(log))} 2>&1 # {MARKER} {kind} {project}"
+    line = f"{DAILY.get(kind, PACK_DAILY)} {quoted} >> {shlex.quote(str(log))} 2>&1 # {MARKER} {kind} {project}"
+    return line if kind in DAILY else "# " + line  # a pack routine starts disabled: remove the leading # to run it
 
 
 def describe(target: str, agent: str, comments: bool = False) -> list[str]:

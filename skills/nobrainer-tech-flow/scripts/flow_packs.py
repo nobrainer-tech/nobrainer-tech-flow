@@ -22,12 +22,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import ConfigError, state_dir, write_atomic  # noqa: E402
+from routine_templates import KINDS as FLOW_KINDS  # noqa: E402
 
 MANIFEST = "flow-pack.json"
 PATH_ENV = "NOBRAINER_FLOW_PACK_PATH"
 VERSION = 1
-KEYS = {"flow_pack", "name", "role", "description", "dod"}
-MAX_DOD_ITEMS, MAX_ITEM_CHARS = 20, 300
+KEYS = {"flow_pack", "name", "role", "description", "dod", "routines"}
+MAX_DOD_ITEMS, MAX_ITEM_CHARS, MAX_ROUTINES = 20, 300, 5
 PERMISSION_KEYS = {"consent", "consents", "permission", "permissions", "allow", "grants"}
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ROLE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
@@ -86,7 +87,48 @@ def read_manifest(folder: Path) -> dict:
         raise PackError(f"PACK_INVALID: {folder.name}: dod must be a list of at most {MAX_DOD_ITEMS} "
                         f"one-line items of at most {MAX_ITEM_CHARS} characters")
     return {"name": name, "role": role, "description": data.get("description", ""),
-            "dod": [item.strip() for item in dod], "path": str(folder)}
+            "dod": [item.strip() for item in dod], "routines": read_routines(folder, role, data.get("routines", [])),
+            "path": str(folder)}
+
+
+def read_routines(folder: Path, role: str, routines) -> list[dict]:
+    """Routine kinds the pack registers: `<role>-<name>`, each with a prompt file inside the pack."""
+    if not isinstance(routines, list) or len(routines) > MAX_ROUTINES:
+        raise PackError(f"PACK_INVALID: {folder.name}: routines must be a list of at most {MAX_ROUTINES}")
+    found = []
+    for entry in routines:
+        kind = entry.get("kind") if isinstance(entry, dict) else None
+        prompt = entry.get("prompt") if isinstance(entry, dict) else None
+        if set(entry if isinstance(entry, dict) else ()) != {"kind", "prompt"} or not isinstance(kind, str) \
+                or not NAME.match(kind) or not kind.startswith(f"{role}-") or len(kind) > 64:
+            raise PackError(f"PACK_INVALID: {folder.name}: each routine is {{kind, prompt}} with a kebab-case "
+                            f"kind that starts with {role}-")
+        path = folder / str(prompt)
+        try:
+            usable = isinstance(prompt, str) and not Path(prompt).is_absolute() and ".." not in Path(prompt).parts \
+                and path.is_file() and path.resolve().is_relative_to(folder.resolve()) \
+                and bool(path.read_text(encoding="utf-8", errors="replace").strip())
+        except OSError:  # an unreadable prompt refuses this pack only
+            usable = False
+        if not usable:
+            raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} needs a non-empty prompt file inside "
+                            "the pack")
+        if kind in FLOW_KINDS:
+            raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} is one of Flow's own kinds")
+        if kind in (item["kind"] for item in found):
+            raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} is listed twice")
+        found.append({"kind": kind, "prompt": str(path)})
+    return found
+
+
+def routine(kind: str) -> dict:
+    """The installed pack routine KIND with its prompt text; PACK_ROUTINE_UNKNOWN otherwise."""
+    for pack in discover()[0]:
+        for entry in pack["routines"]:
+            if entry["kind"] == kind:
+                text = Path(entry["prompt"]).read_text(encoding="utf-8")
+                return {**entry, "role": pack["role"], "pack": pack["name"], "text": text}
+    raise PackError(f"PACK_ROUTINE_UNKNOWN: no loadable pack registers routine {kind}")
 
 
 def discover() -> tuple[list[dict], list[str]]:
@@ -110,11 +152,13 @@ def discover() -> tuple[list[dict], list[str]]:
                 problems.append(str(exc))
     packs = []
     for pack in candidates:
+        kinds = {entry["kind"] for entry in pack["routines"]}
         clash = [other for other in candidates if other is not pack
-                 and (other["role"] == pack["role"] or other["name"] == pack["name"])]
+                 and (other["role"] == pack["role"] or other["name"] == pack["name"]
+                      or kinds & {entry["kind"] for entry in other["routines"]})]
         if clash:
             problems.append(f"PACK_CONFLICT: {pack['path']} and {clash[0]['path']} claim "
-                            f"role {pack['role']} or name {pack['name']}")
+                            f"role {pack['role']}, name {pack['name']} or a routine kind")
         else:
             packs.append(pack)
     return packs, problems

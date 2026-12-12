@@ -53,6 +53,11 @@ broken or claimed twice, so no pack's checks drop out unseen; with the `issues` 
 `flow_packs.py dod` prints to the issue's DoD at SCOPE. The user may drop an item that
 does not apply to the task, with the reason in the task.
 
+A pack registers routine kinds with an optional `routines` list of up to 5
+`{"kind": "<role>-<name>", "prompt": "<file inside the pack>"}` entries.
+`routine_run.py <kind> --agent claude-code|codex` gives that prompt to the agent under
+the same caps as Flow's own routines; installing is in [routines](routines.md).
+
 ## DoD format
 
 An item is checkable when it carries a command in backticks that starts with `$ `:
