@@ -52,6 +52,11 @@ the next event or the daily run.
   its own workflows and crontab lines by the `flow-routine: <kind>` marker and reports
   `EXISTS`, `EXISTS_DIFFERENT` (left as it is) or `EXISTS_ELSEWHERE` instead of adding
   a second one. Routines made by hand in an app are not visible to it: list them first.
+- An installed role pack may register its own kinds (`<role>-<name>`, see the role
+  packs section of [tools](tools.md)). `flow_routines.py apply --target claude-code` or
+  `codex` installs each one as a commented-out crontab line, off until the user removes
+  the leading `#`; the same marker reports `EXISTS` on a second install. GitHub and
+  plain `cron` targets skip them, because the pack is installed only on this machine.
 - Run one runner per repository at a time. The queue lock and claims in
   `.nobrainer/queue/` serialize runs inside one checkout only, and the `in-progress`
   label (`flow_queue.py next --claim-label in-progress`) is a visible hint, not a lock:

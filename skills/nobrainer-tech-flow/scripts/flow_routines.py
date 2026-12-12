@@ -12,6 +12,10 @@ consent for this repository, and reads every write back. Targets:
   headless (the CLIs have no scheduler of their own), under hard caps.
 - `cron`: a crontab line for any other tool: the deterministic checks only.
 
+A routine kind an installed role pack registers (`flow_packs.py`) installs only for
+`claude-code` or `codex`, as a commented-out crontab line: it stays off until the user
+removes the leading `#`.
+
 One routine per repository and kind, whatever the target: an existing one (a workflow
 or crontab line carrying `flow-routine: <kind>`, or any file already at the workflow's
 path) is kept, never doubled or replaced.
@@ -31,6 +35,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import consent_store  # noqa: E402
 import flow_config  # noqa: E402
+import flow_packs  # noqa: E402
 import routine_templates as templates  # noqa: E402
 
 
@@ -62,17 +67,23 @@ def write_crontab(lines: list[str]) -> None:
         raise RuntimeError(done.stderr.strip() or "crontab - failed")
 
 
+def pack_kinds() -> dict[str, Path]:
+    """Routine kinds the installed role packs register (`flow_packs.py list`), each with the
+    folder that holds its pack."""
+    return {entry["kind"]: Path(pack["path"]).parent for pack in flow_packs.discover()[0] for entry in pack["routines"]}
+
+
 def existing(repo: Path, project: str) -> list[dict]:
     """Every Flow routine already set up for this repository: workflows and crontab lines."""
-    found = []
+    found, kinds = [], (*templates.KINDS, *pack_kinds())
     folder = repo / ".github" / "workflows"
     for path in sorted(folder.glob("*.y*ml")) if folder.is_dir() else ():
         text = path.read_text(encoding="utf-8", errors="replace")
-        for kind in templates.KINDS:
+        for kind in kinds:
             if f"{templates.MARKER} {kind}" in text or path == templates.workflow_path(repo, kind):
                 found.append({"kind": kind, "target": "github", "location": str(path), "content": text})
     for line in read_crontab():
-        for kind in templates.KINDS:
+        for kind in kinds:
             if line.rstrip().endswith(f"{templates.MARKER} {kind} {project}"):
                 agent = next((a for a in ("claude-code", "codex") if f"--agent {a}" in line), "cron")
                 found.append({"kind": kind, "target": agent, "location": "crontab", "content": line})
@@ -91,7 +102,8 @@ def desired(kind: str, target: str, agent: str, repo: Path, project: str) -> tup
         return str(path), templates.workflow(kind, flow_version(), agent, comments_allowed(project))
     log = flow_config.state_dir(repo) / "routines" / f"{kind}.log"
     runner_agent = target if target in ("claude-code", "codex") else "none"
-    return "crontab", templates.cron_line(kind, project, repo, runner_agent, HERE / "routine_run.py", log)
+    return "crontab", templates.cron_line(kind, project, repo, runner_agent, HERE / "routine_run.py", log,
+                                          pack_kinds().get(kind))
 
 
 def plan(cwd: Path, target: str, kinds: list[str], agent: str) -> dict:
@@ -104,7 +116,10 @@ def plan(cwd: Path, target: str, kinds: list[str], agent: str) -> dict:
     for kind in kinds:
         entry = {"kind": kind, "target": target,
                  "notes": templates.describe(target, agent, target == "github" and comments_allowed(project))}
-        if kind == "issue-review" and tracker != "issues":
+        if kind not in templates.KINDS and target not in ("claude-code", "codex"):
+            entry.update(state="SKIPPED", reason="a role pack's routine runs an agent where the pack is installed: "
+                                                 "use --target claude-code or codex")
+        elif kind == "issue-review" and tracker != "issues":
             entry.update(state="SKIPPED", reason=f"tracker.mode is {tracker}; issue review needs issues")
         elif target == "github" and not project.startswith("github.com/"):
             entry.update(state="SKIPPED", reason="origin is not a GitHub repository")
@@ -178,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("plan", "apply"):
         cmd = sub.add_parser(name)
         cmd.add_argument("--target", choices=templates.TARGETS, default="github")
-        cmd.add_argument("--kind", choices=(*templates.KINDS, "all"), default="all")
+        cmd.add_argument("--kind", default="all", help="pr-review, issue-review, a role pack's kind, or all")
         cmd.add_argument("--agent", choices=templates.AGENTS, default="none",
                          help="github only: also run this agent when its secret is set")
         cmd.add_argument("--show", action="store_true", help="print what NEW routines would contain")
@@ -186,7 +201,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command is None:  # no subcommand: the dry run
         args = parser.parse_args([*(argv if argv is not None else sys.argv[1:]), "plan"])
-    kinds = list(templates.KINDS) if args.kind == "all" else [args.kind]
+    known = [*templates.KINDS, *pack_kinds()]
+    if args.kind != "all" and args.kind not in known:
+        parser.error(f"--kind must be one of {', '.join(known)} or all")
+    kinds = known if args.kind == "all" else [args.kind]
     agent = args.agent if args.target == "github" else "none"
     try:
         result = plan(args.cwd, args.target, kinds, agent)

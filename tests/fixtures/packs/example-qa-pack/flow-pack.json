@@ -2,8 +2,14 @@
   "flow_pack": 1,
   "name": "example-qa-pack",
   "role": "qa",
-  "description": "Fixture role pack for Flow's tests: a QA role that adds one definition-of-done item.",
+  "description": "Fixture role pack for Flow's tests: a QA role with one definition-of-done item and one routine.",
   "dod": [
     "The QA role's own check passes: `$ python3 -c \"print('qa ok')\"`"
+  ],
+  "routines": [
+    {
+      "kind": "qa-smoke",
+      "prompt": "routines/qa-smoke.md"
+    }
   ]
 }

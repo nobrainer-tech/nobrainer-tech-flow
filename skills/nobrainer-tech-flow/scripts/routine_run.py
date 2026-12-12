@@ -5,6 +5,7 @@
 its linked issue (`Fixes #N`) is checked on the PR's head commit in a temporary
 worktree that is removed afterwards. Pull requests from forks are listed, never run.
 `issue-review`: open issues (or `--issue N`) without a checkable DoD are listed.
+A routine kind an installed role pack registers runs only its prompt, with `--agent`.
 `--comment` keeps one Flow comment per item up to date (it is edited, not repeated),
 only with the `issues` consent; without it the run reports and writes nothing.
 `--agent claude-code|codex` then starts that tool headless on the routine
@@ -31,6 +32,7 @@ import consent_store  # noqa: E402
 import flow_config  # noqa: E402
 import flow_dod  # noqa: E402
 import flow_launch  # noqa: E402
+import flow_packs  # noqa: E402
 import flow_queue  # noqa: E402
 
 LINK = re.compile(r"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s+#(\d+)\b", re.I)
@@ -231,7 +233,7 @@ def agent_prompt(kind: str, results: list[dict]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("kind", choices=tuple(MARKERS))
+    parser.add_argument("kind", help="pr-review, issue-review or a routine kind an installed role pack registers")
     parser.add_argument("--cwd", type=Path, default=Path.cwd())
     parser.add_argument("--pr", type=int)
     parser.add_argument("--issue", type=int)
@@ -244,7 +246,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     repo = flow_config.main_checkout(args.cwd)
     try:
-        results = review_prs(repo, args.pr) if args.kind == "pr-review" else review_issues(repo, args.issue)
+        pack_prompt = None
+        if args.kind not in MARKERS:  # a role pack's routine: its prompt, run by the agent under the same caps
+            pack = flow_packs.routine(args.kind)
+            if not args.agent:
+                raise ValueError(f"{args.kind} is a role pack's routine; it runs only with --agent")
+            pack_prompt, args.comment, results = pack["text"], False, []
+        else:
+            results = review_prs(repo, args.pr) if args.kind == "pr-review" else review_issues(repo, args.issue)
         if args.comment:
             args.comment, reason = comment_permission(repo, args.comment_consent_at_install)
             if not args.comment:
@@ -257,11 +266,11 @@ def main(argv: list[str] | None = None) -> int:
                 note = f"FAILED: {str(exc)[:120]}"
             print(f"{entry['kind'].upper()} #{entry['item']}: {entry['state']} {entry.get('detail', '')}".rstrip()
                   + (f" [comment {note}]" if note else ""))
-        if not results:
+        if not results and not pack_prompt:
             print(f"ROUTINE {args.kind}: nothing open")
         if args.agent:
             caps = {"max_turns": args.max_turns, "max_budget_usd": args.max_budget_usd}
-            command = headless_command(args.agent, agent_prompt(args.kind, results), caps)
+            command = headless_command(args.agent, pack_prompt or agent_prompt(args.kind, results), caps)
             window = flow_launch.plan(flow_launch.context_policy(repo), "small")  # set before the run
             command, env, _ = flow_launch.command(window, command, dict(os.environ))
             code, output = run_capped(command, repo, env, args.timeout_minutes)
@@ -269,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"AGENT {args.agent}: exit {code}" if code is not None
                   else f"AGENT {args.agent}: stopped at the {args.timeout_minutes}-minute cap, its child processes too")
         return 0
-    except (OSError, RuntimeError, ValueError) as exc:
+    except (OSError, RuntimeError, ValueError) as exc:  # PackError is a ValueError
         print(f"ROUTINE_ERROR: {exc}", file=sys.stderr)
         return 2
 
