@@ -80,9 +80,11 @@ def discover() -> tuple[list[dict], list[str]]:
     """(packs, problems). A role or name claimed twice loads neither claimant."""
     candidates, problems, seen = [], [], set()
     for root in roots():
-        if not root.is_dir():
+        try:
+            folders = sorted(root.iterdir())
+        except OSError:  # a missing or unreadable folder holds no packs
             continue
-        for folder in sorted(root.iterdir()):
+        for folder in folders:
             if not (folder / MANIFEST).is_file() or folder.resolve() in seen:
                 continue
             seen.add(folder.resolve())
