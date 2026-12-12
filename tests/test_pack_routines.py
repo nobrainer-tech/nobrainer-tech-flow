@@ -73,6 +73,28 @@ class PackRoutineTests(RoutineCase):
         self.assertEqual(2, no_agent.returncode)
         self.assertIn("runs only with --agent", no_agent.stderr)
 
+    def test_flow_kinds_are_reserved_and_a_kind_two_packs_register_loads_neither(self) -> None:
+        extra = Path(self.tmp.name) / "more-packs"
+        for name, role, kind in (("pr-pack", "pr", "pr-review"), ("qa-smoke-pack", "qa-smoke", "qa-smoke-nightly"),
+                                 ("qa-two-pack", "qa", "qa-smoke-nightly")):
+            folder = extra / name
+            folder.mkdir(parents=True)
+            (folder / "p.md").write_text("x", encoding="utf-8")
+            (folder / "flow-pack.json").write_text(json.dumps(
+                {"flow_pack": 1, "name": name, "role": role, "routines": [{"kind": kind, "prompt": "p.md"}]}),
+                encoding="utf-8")
+        self.env["NOBRAINER_FLOW_PACK_PATH"] = str(extra)
+        listed = subprocess.run([sys.executable, str(ROUTINES.parent / "flow_packs.py"), "list"],
+                                capture_output=True, text=True, env=self.env, check=False)
+        report = json.loads(listed.stdout)
+        self.assertEqual(report["packs"], [])
+        self.assertTrue(any("one of Flow's own kinds" in p for p in report["problems"]), report["problems"])
+        self.assertEqual(2, len([p for p in report["problems"] if p.startswith("PACK_CONFLICT")]), report["problems"])
+        self.grant()
+        self.routines("apply", "--target", "claude-code")
+        lines = self.crontab.read_text(encoding="utf-8").splitlines()
+        self.assertEqual([1, 0], [sum(f"flow-routine: {k} " in line for line in lines) for k in ("pr-review", "qa-smoke")])
+
     def test_a_routine_kind_outside_the_role_or_a_prompt_outside_the_pack_refuses_the_pack(self) -> None:
         extra = Path(self.tmp.name) / "more-packs"
         for name, routines in {"ops-pack": [{"kind": "qa-smoke", "prompt": "p.md"}],

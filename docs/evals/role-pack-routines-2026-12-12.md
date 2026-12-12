@@ -22,11 +22,13 @@ The fixture pack `tests/fixtures/packs/example-qa-pack/` registers
 | `routine_run.py qa-smoke --agent claude-code` | the agent gets the pack's prompt with Flow's turn and budget caps; no PR or issue review runs |
 | `routine_run.py qa-smoke` without `--agent` | refused, exit 2 |
 | A kind outside the pack's role, a prompt path with `..`, a missing prompt file | the pack is refused |
+| A pack with role `pr` registering `pr-review` | refused: Flow's own kinds are reserved |
+| Two packs registering one kind (roles `qa` and `qa-smoke`, kind `qa-smoke-nightly`) | neither loads, `PACK_CONFLICT`; `apply` installs only Flow's own kind |
 
 ## Result
 
 `python3 -m unittest tests.test_pack_routines tests.test_flow_packs tests.test_flow_routines`:
-28 tests, all pass on macOS; `tests.test_pack_routines` covers the rows above.
+29 tests, all pass on macOS; `tests.test_pack_routines` covers the rows above.
 
 ## Decisions
 
@@ -34,8 +36,9 @@ The fixture pack `tests/fixtures/packs/example-qa-pack/` registers
   with the user's login, so it starts only after the user removes the `#`.
 - Only the agent targets install it. A GitHub workflow would fetch Flow but not the pack,
   and the plain `cron` target runs only deterministic checks, which a pack routine has none of.
-- A kind must start with `<role>-`, so a pack can never take `pr-review` or `issue-review`
-  or another pack's kind.
+- A kind must start with `<role>-`, may not be one of Flow's own kinds, and a kind two
+  packs register loads neither pack, since a role prefix alone (`qa` and `qa-smoke`) is
+  not unique.
 
 ## Not checked
 

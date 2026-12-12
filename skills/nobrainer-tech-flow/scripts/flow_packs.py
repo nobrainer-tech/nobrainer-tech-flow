@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import ConfigError, state_dir, write_atomic  # noqa: E402
+from routine_templates import KINDS as FLOW_KINDS  # noqa: E402
 
 MANIFEST = "flow-pack.json"
 PATH_ENV = "NOBRAINER_FLOW_PACK_PATH"
@@ -106,6 +107,8 @@ def read_routines(folder: Path, role: str, routines) -> list[dict]:
         if not isinstance(prompt, str) or Path(prompt).is_absolute() or ".." in Path(prompt).parts \
                 or not path.is_file() or not path.resolve().is_relative_to(folder.resolve()):
             raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} needs a prompt file inside the pack")
+        if kind in FLOW_KINDS:
+            raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} is one of Flow's own kinds")
         if kind in (item["kind"] for item in found):
             raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} is listed twice")
         found.append({"kind": kind, "prompt": str(path)})
@@ -143,11 +146,13 @@ def discover() -> tuple[list[dict], list[str]]:
                 problems.append(str(exc))
     packs = []
     for pack in candidates:
+        kinds = {entry["kind"] for entry in pack["routines"]}
         clash = [other for other in candidates if other is not pack
-                 and (other["role"] == pack["role"] or other["name"] == pack["name"])]
+                 and (other["role"] == pack["role"] or other["name"] == pack["name"]
+                      or kinds & {entry["kind"] for entry in other["routines"]})]
         if clash:
             problems.append(f"PACK_CONFLICT: {pack['path']} and {clash[0]['path']} claim "
-                            f"role {pack['role']} or name {pack['name']}")
+                            f"role {pack['role']}, name {pack['name']} or a routine kind")
         else:
             packs.append(pack)
     return packs, problems
