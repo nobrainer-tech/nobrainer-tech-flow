@@ -105,8 +105,10 @@ def read_routines(folder: Path, role: str, routines) -> list[dict]:
                             f"kind that starts with {role}-")
         path = folder / str(prompt)
         if not isinstance(prompt, str) or Path(prompt).is_absolute() or ".." in Path(prompt).parts \
-                or not path.is_file() or not path.resolve().is_relative_to(folder.resolve()):
-            raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} needs a prompt file inside the pack")
+                or not path.is_file() or not path.resolve().is_relative_to(folder.resolve()) \
+                or not path.read_text(encoding="utf-8", errors="replace").strip():
+            raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} needs a non-empty prompt file inside "
+                            "the pack")
         if kind in FLOW_KINDS:
             raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} is one of Flow's own kinds")
         if kind in (item["kind"] for item in found):

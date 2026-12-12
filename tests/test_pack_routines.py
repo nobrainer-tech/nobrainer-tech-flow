@@ -99,10 +99,12 @@ class PackRoutineTests(RoutineCase):
         extra = Path(self.tmp.name) / "more-packs"
         for name, routines in {"ops-pack": [{"kind": "qa-smoke", "prompt": "p.md"}],
                                "dev-pack": [{"kind": "dev-nightly", "prompt": "../outside.md"}],
-                               "biz-pack": [{"kind": "biz-weekly", "prompt": "missing.md"}]}.items():
+                               "biz-pack": [{"kind": "biz-weekly", "prompt": "missing.md"}],
+                               "sec-pack": [{"kind": "sec-empty", "prompt": "empty.md"}]}.items():
             folder = extra / name
             folder.mkdir(parents=True)
             (folder / "p.md").write_text("x", encoding="utf-8")
+            (folder / "empty.md").write_text("  \n", encoding="utf-8")
             role = name.split("-")[0]
             (folder / "flow-pack.json").write_text(json.dumps(
                 {"flow_pack": 1, "name": name, "role": role, "routines": routines}), encoding="utf-8")
@@ -112,7 +114,7 @@ class PackRoutineTests(RoutineCase):
                                 capture_output=True, text=True, env=self.env, check=False)
         report = json.loads(listed.stdout)
         self.assertEqual(report["packs"], [])
-        self.assertEqual(3, len([p for p in report["problems"] if "routine" in p]), report["problems"])
+        self.assertEqual(4, len([p for p in report["problems"] if "routine" in p]), report["problems"])
         shutil.rmtree(extra)
 
 

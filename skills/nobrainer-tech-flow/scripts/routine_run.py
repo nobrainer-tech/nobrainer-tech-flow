@@ -251,6 +251,8 @@ def main(argv: list[str] | None = None) -> int:
             pack = flow_packs.routine(args.kind)
             if not args.agent:
                 raise ValueError(f"{args.kind} is a role pack's routine; it runs only with --agent")
+            if not pack["text"].strip():  # never fall back to Flow's own review prompt
+                raise ValueError(f"{args.kind}: the pack's prompt file is empty")
             pack_prompt, args.comment, results = pack["text"], False, []
         else:
             results = review_prs(repo, args.pr) if args.kind == "pr-review" else review_issues(repo, args.issue)
@@ -266,11 +268,12 @@ def main(argv: list[str] | None = None) -> int:
                 note = f"FAILED: {str(exc)[:120]}"
             print(f"{entry['kind'].upper()} #{entry['item']}: {entry['state']} {entry.get('detail', '')}".rstrip()
                   + (f" [comment {note}]" if note else ""))
-        if not results and not pack_prompt:
+        if not results and pack_prompt is None:
             print(f"ROUTINE {args.kind}: nothing open")
         if args.agent:
             caps = {"max_turns": args.max_turns, "max_budget_usd": args.max_budget_usd}
-            command = headless_command(args.agent, pack_prompt or agent_prompt(args.kind, results), caps)
+            prompt = pack_prompt if pack_prompt is not None else agent_prompt(args.kind, results)
+            command = headless_command(args.agent, prompt, caps)
             window = flow_launch.plan(flow_launch.context_policy(repo), "small")  # set before the run
             command, env, _ = flow_launch.command(window, command, dict(os.environ))
             code, output = run_capped(command, repo, env, args.timeout_minutes)

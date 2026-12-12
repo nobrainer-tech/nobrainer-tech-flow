@@ -21,7 +21,7 @@ The fixture pack `tests/fixtures/packs/example-qa-pack/` registers
 | `--kind qa-other`, or `qa-smoke` with no pack installed | refused, exit 2 |
 | `routine_run.py qa-smoke --agent claude-code` | the agent gets the pack's prompt with Flow's turn and budget caps; no PR or issue review runs |
 | `routine_run.py qa-smoke` without `--agent` | refused, exit 2 |
-| A kind outside the pack's role, a prompt path with `..`, a missing prompt file | the pack is refused |
+| A kind outside the pack's role, a prompt path with `..`, a missing or empty prompt file | the pack is refused; `routine_run.py` also refuses an empty prompt rather than fall back to Flow's review prompt |
 | A pack with role `pr` registering `pr-review` | refused: Flow's own kinds are reserved |
 | Two packs registering one kind (roles `qa` and `qa-smoke`, kind `qa-smoke-nightly`) | neither loads, `PACK_CONFLICT`; `apply` installs only Flow's own kind |
 
