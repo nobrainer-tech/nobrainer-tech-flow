@@ -26,7 +26,8 @@ from flow_config import ConfigError, state_dir, write_atomic  # noqa: E402
 MANIFEST = "flow-pack.json"
 PATH_ENV = "NOBRAINER_FLOW_PACK_PATH"
 VERSION = 1
-KEYS = {"flow_pack", "name", "role", "description"}
+KEYS = {"flow_pack", "name", "role", "description", "dod"}
+MAX_DOD_ITEMS, MAX_ITEM_CHARS = 20, 300
 PERMISSION_KEYS = {"consent", "consents", "permission", "permissions", "allow", "grants"}
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ROLE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
@@ -41,9 +42,14 @@ class PackError(ValueError):
 
 def roots() -> list[Path]:
     """Folders searched for packs: Flow's own skills folder, as installed and as resolved
-    (an install may link Flow's folder from elsewhere), then each absolute env entry."""
+    (an install may link Flow's folder from elsewhere), also for the Flow script that was
+    run (another script imports this module from its resolved folder), then each
+    absolute env entry."""
     here = Path(os.path.abspath(__file__))
     found = [here.parents[2], here.resolve().parents[2]]
+    started = Path(os.path.abspath(sys.argv[0])) if sys.argv and sys.argv[0] else None
+    if started and started.parent.name == "scripts" and started.parent.parent.name == here.parents[1].name:
+        found.insert(0, started.parents[2])
     found += [Path(item) for item in os.environ.get(PATH_ENV, "").split(os.pathsep) if os.path.isabs(item)]
     return list(dict.fromkeys(found))
 
@@ -73,7 +79,14 @@ def read_manifest(folder: Path) -> dict:
         raise PackError(f"PACK_ROLE_RESERVED: {folder.name}: {role} is one of Flow's own folders")
     if not isinstance(data.get("description", ""), str):
         raise PackError(f"PACK_INVALID: {folder.name}: description must be text")
-    return {"name": name, "role": role, "description": data.get("description", ""), "path": str(folder)}
+    dod = data.get("dod", [])
+    if not isinstance(dod, list) or len(dod) > MAX_DOD_ITEMS or not all(
+            isinstance(item, str) and item.strip() and item.splitlines() == [item] and len(item) <= MAX_ITEM_CHARS
+            for item in dod):
+        raise PackError(f"PACK_INVALID: {folder.name}: dod must be a list of at most {MAX_DOD_ITEMS} "
+                        f"one-line items of at most {MAX_ITEM_CHARS} characters")
+    return {"name": name, "role": role, "description": data.get("description", ""),
+            "dod": [item.strip() for item in dod], "path": str(folder)}
 
 
 def discover() -> tuple[list[dict], list[str]]:
@@ -115,6 +128,11 @@ def installed(role: str) -> dict:
     raise PackError(f"PACK_NOT_INSTALLED: no loadable pack has role {role}")
 
 
+def dod_lines(packs: list[dict]) -> list[str]:
+    """Each loadable pack's definition-of-done items as task-file lines, tagged with its role."""
+    return [f"- [ ] [{pack['role']}] {item}" for pack in packs for item in pack["dod"]]
+
+
 def role_dir(cwd: Path, role: str) -> Path:
     installed(role)
     return state_dir(cwd) / role
@@ -151,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cwd", type=Path, default=Path.cwd())
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list", help="installed packs and every manifest problem, as JSON")
+    sub.add_parser("dod", help="the definition-of-done items installed packs add to every task")
     cmd = sub.add_parser("path", help="the state folder of an installed pack's role")
     cmd.add_argument("--role", required=True)
     cmd = sub.add_parser("write", help="write stdin to a file inside the role's state folder")
@@ -161,6 +180,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "list":
             packs, problems = discover()
             print(json.dumps({"packs": packs, "problems": problems}, indent=2))
+            return 1 if problems else 0
+        if args.command == "dod":
+            packs, problems = discover()
+            for problem in problems:
+                print(problem, file=sys.stderr)
+            for line in dod_lines(packs):
+                print(line)
             return 1 if problems else 0
         if args.command == "path":
             print(role_dir(args.cwd, args.role))

@@ -3,7 +3,8 @@
 
 A task is `.nobrainer/tasks/<id>.md` in the main checkout (never in Git). Temporary
 paths a task creates (scratch folders, test databases, build snapshots) are registered
-with it: `new --temp PATH` or `register <id> PATH`. `close <id>` deletes exactly those
+with it: `new --temp PATH` or `register <id> PATH`. `new` also adds the definition-of-done
+items of every installed role pack (`flow_packs.py dod`). `close <id>` deletes exactly those
 recorded paths, for good (no Trash), moves the task file to `.nobrainer/tasks/archive/`
 with `STATUS: DONE`, and reads both back. Nothing unregistered is ever deleted, and a
 registered path is kept, with the reason, when it is the repository, a folder above it,
@@ -27,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flow_config import main_checkout, state_dir, write_atomic  # noqa: E402
+import flow_packs  # noqa: E402
 
 TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 STATUS_LINE = re.compile(r"^STATUS:.*$", re.M)
@@ -150,6 +152,9 @@ def register(cwd: Path, task_id: str, paths: list[str]) -> list[str]:
 
 
 def new(cwd: Path, title: str, priority: str, dod: list[str], temp: list[str]) -> str:
+    packs, problems = flow_packs.discover()
+    if problems:  # a broken pack would drop its checks from the DoD without a word
+        raise TaskError("fix or remove the role pack first: " + "; ".join(problems))
     folder = tasks_dir(cwd)
     stem = f"{datetime.now(timezone.utc):%Y%m%d}-{slug(title)}"
     task_id, number = stem, 1
@@ -157,7 +162,8 @@ def new(cwd: Path, title: str, priority: str, dod: list[str], temp: list[str]) -
         number += 1
         task_id = f"{stem}-{number}"
     lines = [f"# {title.strip()}", "", "STATUS: OPEN", f"PRIORITY: {priority}", f"CREATED: {now()}", "", "## DoD"]
-    lines += [f"- [ ] {item}" for item in dod] or ["<!-- one checkable item per line: - [ ] text `$ command` -->"]
+    lines += [f"- [ ] {item}" for item in dod] + flow_packs.dod_lines(packs) \
+        or ["<!-- one checkable item per line: - [ ] text `$ command` -->"]
     folder.mkdir(parents=True, exist_ok=True)
     write_atomic(folder / f"{task_id}.md", "\n".join(lines) + "\n")
     if temp:
