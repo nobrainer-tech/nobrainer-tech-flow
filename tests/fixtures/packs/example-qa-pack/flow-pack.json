@@ -1,0 +1,6 @@
+{
+  "flow_pack": 1,
+  "name": "example-qa-pack",
+  "role": "qa",
+  "description": "Fixture role pack for Flow's tests: a QA role with no behaviour of its own."
+}
