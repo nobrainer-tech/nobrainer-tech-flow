@@ -19,7 +19,9 @@ FIXTURE = ROOT / "tests" / "fixtures" / "packs"
 sys.path.insert(0, str(SCRIPTS))
 
 import consent_store  # noqa: E402
+import flow_dod  # noqa: E402
 import flow_packs  # noqa: E402
+import flow_tasks  # noqa: E402
 
 
 class PackCase(unittest.TestCase):
@@ -116,6 +118,35 @@ class DiscoveryTests(PackCase):
         self.assertEqual([p["name"] for p in packs], ["example-qa-pack"])
         for name, (_, code) in cases.items():
             self.assertTrue(any(p.startswith(code) and name in p for p in problems), (name, problems))
+
+
+class DodContributionTests(PackCase):
+    QA_LINE = "- [ ] [qa] The QA role's own check passes: `$ python3 -c \"print('qa ok')\"`"
+
+    def test_an_installed_pack_adds_its_items_to_a_new_task(self) -> None:
+        listed = self.cli("dod")
+        self.assertEqual((listed.returncode, listed.stdout.decode().splitlines()), (0, [self.QA_LINE]))
+        task_id = flow_tasks.new(self.repo, "Ship the export", "P2", ["Export works: `$ true`"], [])
+        text = (self.repo / ".nobrainer" / "tasks" / f"{task_id}.md").read_text(encoding="utf-8")
+        self.assertIn("- [ ] Export works: `$ true`\n" + self.QA_LINE + "\n", text)
+        self.assertEqual([item["command"] for item in flow_dod.parse(text)],
+                         ["true", "python3 -c \"print('qa ok')\""])
+
+    def test_without_a_pack_a_task_keeps_only_its_own_items(self) -> None:
+        self.env(str(self.extra))
+        task_id = flow_tasks.new(self.repo, "Docs only", "P3", ["Docs build: `$ true`"], [])
+        text = (self.repo / ".nobrainer" / "tasks" / f"{task_id}.md").read_text(encoding="utf-8")
+        self.assertNotIn("[qa]", text)
+
+    def test_bad_dod_items_refuse_the_pack(self) -> None:
+        for name, dod in {"multi-line-pack": ["one\ntwo"], "empty-item-pack": ["  "],
+                          "not-a-list-pack": "run tests", "long-item-pack": ["x" * 301],
+                          "many-items-pack": ["item"] * 21}.items():
+            self.add_pack(name, {"flow_pack": 1, "name": name, "role": name.split("-")[0], "dod": dod})
+        packs, problems = flow_packs.discover()
+        self.assertEqual([p["name"] for p in packs], ["example-qa-pack"])
+        self.assertEqual(len([p for p in problems if "dod must be" in p]), 5, problems)
+        self.assertEqual(self.cli("dod").returncode, 1)
 
 
 class WriteBoundaryTests(PackCase):
