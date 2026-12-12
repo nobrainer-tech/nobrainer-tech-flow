@@ -76,6 +76,21 @@ class DiscoveryTests(PackCase):
         self.assertEqual(listed.returncode, 0, listed.stderr)
         self.assertEqual([p["role"] for p in json.loads(listed.stdout)["packs"]], ["qa"])
 
+    def test_an_unreadable_sibling_folder_does_not_hide_other_packs(self) -> None:
+        locked = self.extra / "locked-skill"
+        locked.mkdir()
+        self.env(os.pathsep.join([str(self.extra), str(FIXTURE)]))
+        real_is_file = Path.is_file
+
+        def probe(path: Path) -> bool:  # Python before 3.14 raises here for a folder without search rights
+            if path.parent == locked:
+                raise PermissionError(13, "Permission denied", str(path))
+            return real_is_file(path)
+
+        with mock.patch.object(Path, "is_file", probe):
+            packs, problems = flow_packs.discover()
+        self.assertEqual(([p["role"] for p in packs], problems), (["qa"], []))
+
     def test_two_packs_claiming_one_role_load_neither(self) -> None:
         self.add_pack("other-qa-pack", {"flow_pack": 1, "name": "other-qa-pack", "role": "qa"})
         packs, problems = flow_packs.discover()

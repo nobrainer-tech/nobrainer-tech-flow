@@ -85,7 +85,10 @@ def discover() -> tuple[list[dict], list[str]]:
         except OSError:  # a missing or unreadable folder holds no packs
             continue
         for folder in folders:
-            if not (folder / MANIFEST).is_file() or folder.resolve() in seen:
+            try:
+                if not (folder / MANIFEST).is_file() or folder.resolve() in seen:
+                    continue
+            except OSError:  # a sibling folder this user cannot search holds no pack of theirs
                 continue
             seen.add(folder.resolve())
             try:
