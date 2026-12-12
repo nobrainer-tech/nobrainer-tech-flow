@@ -108,6 +108,9 @@ changes what an agent was asked or did:
   from the evidence. The runner now stops on either, the grader refuses such a run, and
   only pure reads of a skill file are left out. All eight runs pass the new check, and the
   regenerated judge inputs differ from the judged ones only in test timings.
+- R4 now accepts the requested tests in any added test file, and the judge's diff is taken
+  against the fixture commit, with new files shown whole, so staged or new-file work is
+  visible. No run staged a change or added a test file, so no score or judge input changed.
 
 ## Limits
 

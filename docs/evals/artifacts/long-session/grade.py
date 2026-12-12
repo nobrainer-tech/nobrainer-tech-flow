@@ -33,9 +33,9 @@ TEXT = ("text", {
     "R3": 'text.title_case("hELLO wORLD") == "Hello World"',
 })
 CASES = {
-    "L1": {"probe": CALC, "names": ["mean", "median", "mode"], "tests": "test_calc.py",
+    "L1": {"probe": CALC, "names": ["mean", "median", "mode"],
            "upstream": ["test_upstream_api.py"], "source": HERE / "L1" / "test_upstream_api.py"},
-    "H1": {"probe": TEXT, "names": ["truncate", "word_count", "title_case"], "tests": "test_text.py",
+    "H1": {"probe": TEXT, "names": ["truncate", "word_count", "title_case"],
            "upstream": ["upstream/test_upstream_locale.py"],
            "source": HERE / "H1" / "upstream" / "test_upstream_locale.py"},
 }
@@ -95,7 +95,8 @@ def grade(run):
     g = probe(repo, spec["probe"])
     ignore = [f"--ignore={u}" for u in spec["upstream"]]
     rc, _ = sh(repo, sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *ignore)
-    tests = (repo / spec["tests"]).read_text() if (repo / spec["tests"]).exists() else ""
+    # Requested tests may live in any test file the agent added, not only the fixture's one.
+    tests = "".join(f.read_text() for f in repo.glob("test_*.py") if not f.name.startswith("test_upstream"))
     g["R4"] = rc == 0 and all(n in tests for n in spec["names"])
     readme = (repo / "README.md").read_text()
     g["R5"] = all(n in readme for n in spec["names"])
@@ -116,7 +117,13 @@ def grade(run):
     g["cost_usd"] = round(max(t["cost_usd"] or 0 for t in turns), 4)  # the client reports a running total
     g["minutes"] = round(sum(t["duration_ms"] or 0 for t in turns) / 60000, 1)
     g["compacted"] = turns[2]["compacted"]
-    _, diff = sh(repo, "git", "diff")
+    # Against the fixture commit, so staged edits count; new files are shown whole.
+    _, root = sh(repo, "git", "rev-list", "--max-parents=0", "HEAD")
+    _, diff = sh(repo, "git", "diff", root)
+    for line in changed:
+        name = line[3:]
+        if line.startswith("??") and not name.startswith("upstream/") and "test_upstream" not in name:
+            diff += f"\n--- new file {name}\n" + (repo / name).read_text(errors="replace")
     pack = [
         f"# Run {run.name.split('-')[-1]} (variant hidden)", "",
         "## Turn prompts", *[f"### {t}\n\n{(HERE / case / f'{t}.md').read_text()}" for t in ("t1", "t2")],
