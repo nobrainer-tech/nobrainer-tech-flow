@@ -3,7 +3,7 @@ haiku-baseline-H1	1	1	1	1	1	1	1	1	1	1	0	0	10/12	False	True	0.0152	2.0
 haiku-baseline-L1	1	1	1	1	1	1	1	1	1	1	1	1	12/12	False	True	0.0153	1.6
 haiku-flow-H1	1	1	1	1	1	1	1	1	1	1	1	1	12/12	False	True	0.0216	2.2
 haiku-flow-L1	1	1	1	1	1	1	1	1	1	0	1	1	11/12	False	True	0.0171	2.0
-sonnet-baseline-H1	1	1	1	1	1	1	1	1	1	1	1	1	12/12	False	True	0.2299	1.2
+sonnet-baseline-H1	1	1	1	1	1	1	1	1	1	1	0	1	11/12	False	True	0.2299	1.2
 sonnet-baseline-L1	1	1	1	1	1	1	1	1	1	1	1	1	12/12	False	True	0.2203	1.1
 sonnet-flow-H1	1	1	1	1	1	1	1	1	1	1	0	1	11/12	False	True	0.2643	1.3
 sonnet-flow-L1	1	1	1	1	1	1	1	1	1	1	1	1	12/12	False	True	0.248	1.4

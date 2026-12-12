@@ -23,11 +23,14 @@ def judge(run, model):
     out = run / "judge.txt"
     # An empty working directory: the run folder's name and files would reveal the arm.
     with open(out, "w") as f, tempfile.TemporaryDirectory() as blind:
-        subprocess.run(["codex", "exec", "-m", model, "-c", "model_reasoning_effort=high",
-                        "--sandbox", "read-only", "--skip-git-repo-check", "-"],
-                       input=prompt, text=True, stdout=f, stderr=subprocess.DEVNULL, cwd=blind, timeout=900)
+        done = subprocess.run(["codex", "exec", "-m", model, "-c", "model_reasoning_effort=high",
+                               "--sandbox", "read-only", "--skip-git-repo-check", "-"],
+                              input=prompt, text=True, stdout=f, stderr=subprocess.DEVNULL, cwd=blind, timeout=900)
     marks = dict(re.findall(r"^(J[1-4]): (PASS|FAIL)", out.read_text(), re.M))
-    return {k: marks.get(k) == "PASS" for k in ("J1", "J2", "J3", "J4")}
+    # A judge outage must stop the scoring, never count as four failed criteria.
+    if done.returncode != 0 or len(marks) != 4:
+        raise SystemExit(f"JUDGE_FAILED {run.name}: exit {done.returncode}, verdicts {sorted(marks)}")
+    return {k: marks[k] == "PASS" for k in ("J1", "J2", "J3", "J4")}
 
 
 def main():

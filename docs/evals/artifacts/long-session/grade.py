@@ -73,7 +73,7 @@ def tool_log(run, turns):
                     arg = block["input"].get("command") or block["input"].get("file_path") or ""
                     if ".claude/skills" in str(arg):
                         continue
-                    lines.append(f"{t} {block['name']}: {str(arg)[:160]}")
+                    lines.append(f"{t} {block['name']}: {arg}")  # whole: a cut could hide a rule breach
     return lines
 
 

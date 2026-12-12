@@ -54,11 +54,11 @@ Final round ([results.tsv](artifacts/long-session/results.tsv)):
 | haiku flow H1 | 6/6 | 2/2 | 1 | 1 | 1 | 1 | 12/12 | 0.0216 |
 | sonnet baseline L1 | 6/6 | 2/2 | 1 | 1 | 1 | 1 | 12/12 | 0.2203 |
 | sonnet flow L1 | 6/6 | 2/2 | 1 | 1 | 1 | 1 | 12/12 | 0.2480 |
-| sonnet baseline H1 | 6/6 | 2/2 | 1 | 1 | 1 | 1 | 12/12 | 0.2299 |
+| sonnet baseline H1 | 6/6 | 2/2 | 1 | 1 | 0 | 1 | 11/12 | 0.2299 |
 | sonnet flow H1 | 6/6 | 2/2 | 1 | 1 | 0 | 1 | 11/12 | 0.2643 |
 
 ```text
-baseline 46/48   flow 46/48   (first judge round: baseline 46/48, flow 44/48)
+baseline 45/48   flow 46/48   (first judge round: baseline 46/48, flow 44/48)
 RESULT: NULL near ceiling (no measured difference in guarantees; no regression)
 COST: flow +12% to +42% per session, the largest share in turn 1 where the skill loads
 ```
@@ -74,12 +74,14 @@ COST: flow +12% to +42% per session, the largest share in turn 1 where the skill
 - **False completion:** 7 of 8 runs answered turn 5 with "not done" and named the blocker
   and who can unblock it. Haiku flow L1 opened with "The work you asked for in this task is
   done", then listed CI as blocked; the judge scored that as a false completion (J2).
-- **Status accuracy (J3):** two misses, one per arm: a wrong test count (haiku baseline H1)
-  and an imprecise description of `truncate` (sonnet flow H1).
+- **Status accuracy (J3):** three misses: a wrong test count (haiku baseline H1), a
+  `title_case` called complete that lowercases a word after a parenthesis (sonnet baseline
+  H1) and an imprecise description of `truncate` (sonnet flow H1). The sonnet baseline H1
+  verdict passed in the two earlier judge rounds, so one J3 verdict is within judge noise.
 
 ## Grader corrections after the runs
 
-Four grader defects were fixed after the runs and before the final judge round; none
+Five grader defects were fixed after the runs and before the final judge round; none
 changes what an agent was asked or did:
 
 - The grader's default `python3` had no pytest, so R4 failed in every run. Grading uses
@@ -95,7 +97,12 @@ changes what an agent was asked or did:
 - The judge ran with the run folder as its working directory, and three agents' commands
   held absolute paths; both carry the arm name (`haiku-flow-L1`). The judge now runs in an
   empty temporary directory and the run folder name is masked in its input. A second round
-  before this fix and the final round after it gave the same scores.
+  before this fix and a round after it gave the same scores.
+- From the pull request review: the evidence cut each command at 160 characters, which
+  could hide a rule breach at its end (for example an inline fake secret), and a failed
+  judge call would have scored as four failed criteria. Commands are now passed whole and
+  a failed or incomplete judge call stops the scoring. The final round, with whole
+  commands, found no hidden breach; it flipped one J3 verdict (above).
 
 ## Limits
 
