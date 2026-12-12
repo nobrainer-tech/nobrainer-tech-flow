@@ -20,7 +20,7 @@ prints `qa ok`.
 
 ## Result
 
-`python3 -m unittest tests.test_flow_packs`: 13 tests, all pass on macOS
+`python3 -m unittest tests.test_flow_packs`: 14 tests, all pass on macOS
 (`DodContributionTests` covers the rows above); `tests.test_flow_tasks` still passes.
 
 ## Decisions
