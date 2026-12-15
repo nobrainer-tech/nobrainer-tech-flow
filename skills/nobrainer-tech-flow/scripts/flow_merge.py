@@ -8,7 +8,9 @@ of done is met on the current head commit. That means all of:
   (and no other verdict recorded for it), for every issue the PR closes and every task
   file its body names, with criteria that still read the same;
 - GitHub reports it open, not a draft, and mergeable with the required checks green
-  (merge state `CLEAN`, `HAS_HOOKS` or `UNSTABLE`);
+  (merge state `CLEAN`, `HAS_HOOKS` or `UNSTABLE`), and no check on the head, required or
+  not, is failing, cancelled or still pending; an explicit skip or a neutral result counts
+  as done (a repository with no required checks once passed a cancelled CI run, #295);
 - no requested review is still pending (a review bot counts) and no change request stands;
 - every review thread is resolved.
 
@@ -33,10 +35,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flow_dod  # noqa: E402
+from flow_checks import check_blockers  # noqa: E402
 from flow_config import state_dir  # noqa: E402
 
 FIELDS = ("number,url,state,isDraft,baseRefName,headRefOid,mergeStateStatus,reviewDecision,reviewRequests,"
-          "body,closingIssuesReferences")  # closingIssuesReferences carries each issue's repository
+          "body,closingIssuesReferences,statusCheckRollup")  # closingIssuesReferences: each issue's repository
 TASK_FILE = re.compile(r"\.nobrainer/tasks/([^`'\"\n/]+?)\.md")  # spaces allowed, as task files allow them
 TASK_CODE = re.compile(r"`\.nobrainer/tasks/([^`\n/]+?)\.md`")  # in backticks, as the runner writes it: ' allowed
 TASK_LOOSE = re.compile(r"\.nobrainer/tasks/([^`\"\n/]+?)\.md")  # ' allowed: finds bare paths TASK_FILE cannot read
@@ -100,6 +103,7 @@ def github_blockers(cwd: Path | str | None, facts: dict) -> list[str]:
     if status not in MERGEABLE:
         blockers.append(f"GitHub merge state is {status or 'unknown'} (required checks, reviews, "
                         "conflicts or an out-of-date branch)")
+    blockers += check_blockers(facts.get("statusCheckRollup"))
     if facts.get("reviewDecision") == "CHANGES_REQUESTED":
         blockers.append("a reviewer requested changes")
     if facts.get("reviewRequests"):
