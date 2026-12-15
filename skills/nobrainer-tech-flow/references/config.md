@@ -128,7 +128,9 @@ these hold:
 - `flow_dod.py check` recorded `PASS` on a clean tree for that exact commit, and nothing
   else, for every issue the PR closes (in its own repository) and every task file its
   body names, and each DoD still reads as it did when checked;
-- GitHub reports the PR open, not a draft and mergeable with the required checks green;
+- GitHub reports the PR open, not a draft and mergeable with the required checks green, and no
+  check on the head, required or not, is failing, cancelled or pending (an explicit skip or a
+  neutral result, such as CodeRabbit skipping, counts as done; CodeRabbit is never waited for);
 - no requested review is still pending (a review bot counts) and no change request stands;
 - every review thread is resolved (reply to each one first).
 
