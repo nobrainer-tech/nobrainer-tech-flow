@@ -14,20 +14,35 @@ CHECK_DONE = ("SUCCESS", "NEUTRAL", "SKIPPED")  # NEUTRAL: CodeRabbit's "skippin
 NOT_AWAITED = re.compile(r"(?i)coderabbit")  # never waited for (owner, 2026-12-07); its failure still counts
 
 
-def check_blockers(rollup: list | None) -> list[str]:
-    """Checks on the head that are not done: failing, cancelled, timed out or still pending.
-    A check reported more than once (a re-run, or a job moved to another runner) counts by
-    its latest start. A missing rollup adds nothing; the merge state still applies."""
-    latest: dict[str, dict] = {}
+RUN_ID = re.compile(r"/actions/runs/(\d+)/")
+
+
+def current(rollup: list | None) -> list[dict]:
+    """The checks that still count. Checks that share a workflow and name are independent
+    (matrix jobs may share a display name) unless they come from different workflow runs:
+    then only the newest run counts, as when a job is re-dispatched to another runner. A
+    check whose run cannot be told counts as it is, so a doubt holds the merge."""
+    groups: dict[str, list[dict]] = {}
     for item in rollup or []:
         if isinstance(item, dict):
             name = str(item.get("name") or item.get("context") or "unnamed check")
-            key = f"{item.get('workflowName') or ''}/{name}"
-            if key not in latest or str(item.get("startedAt") or "") >= str(latest[key].get("startedAt") or ""):
-                latest[key] = item
+            groups.setdefault(f"{item.get('workflowName') or ''}/{name}", []).append(item | {"name": name})
+    kept = []
+    for items in groups.values():
+        runs = [RUN_ID.search(str(i.get("detailsUrl") or "")) for i in items]
+        if len(items) > 1 and all(runs) and len({r.group(1) for r in runs}) > 1:
+            newest = max(int(r.group(1)) for r in runs)
+            items = [i for i, r in zip(items, runs) if int(r.group(1)) == newest]
+        kept += items
+    return sorted(kept, key=lambda i: i["name"])
+
+
+def check_blockers(rollup: list | None) -> list[str]:
+    """Checks on the head that are not done: failing, cancelled, timed out or still pending.
+    A missing rollup adds nothing; the merge state still applies."""
     failed, pending = [], []
-    for key, item in sorted(latest.items()):
-        name = key.split("/", 1)[1]
+    for item in current(rollup):
+        name = item["name"]
         if item.get("__typename") == "StatusContext":
             state = str(item.get("state") or "").upper()
             done, waiting = state == "SUCCESS", state in ("PENDING", "EXPECTED", "")

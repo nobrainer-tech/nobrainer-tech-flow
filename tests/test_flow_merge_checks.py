@@ -19,10 +19,11 @@ import flow_merge  # noqa: E402
 from test_flow_merge import MergeCase, facts  # noqa: E402
 
 
-def run(name: str, conclusion: str | None, status: str = "COMPLETED", started: str = "2026-12-15T08:00:00Z",
+def run(name: str, conclusion: str | None, status: str = "COMPLETED", run_id: int = 100, job: int = 1,
         workflow: str = "check") -> dict:
+    url = f"https://github.com/owner/repo/actions/runs/{run_id}/job/{job}"
     return {"__typename": "CheckRun", "name": name, "workflowName": workflow, "status": status,
-            "conclusion": conclusion, "startedAt": started}
+            "conclusion": conclusion, "detailsUrl": url}
 
 
 def status(context: str, state: str) -> dict:
@@ -65,13 +66,23 @@ class CheckGateTests(MergeCase):
                                             run("CodeRabbit", None, status="IN_PROGRESS", workflow="")]))
         self.assertIn("CodeRabbit (failure)", self.blockers([run("CodeRabbit", "FAILURE", workflow="")]))
 
-    def test_a_rerun_replaces_the_cancelled_attempt(self) -> None:
-        cancelled = run("check", "CANCELLED", started="2026-12-15T08:00:00Z")
-        passed = run("check", "SUCCESS", started="2026-12-15T09:00:00Z")
+    def test_a_newer_workflow_run_replaces_the_cancelled_one(self) -> None:
+        cancelled = run("check", "CANCELLED", run_id=100)
+        passed = run("check", "SUCCESS", run_id=101, job=7)
         self.assertEqual("", self.blockers([cancelled, passed]))
         self.assertEqual("", self.blockers([passed, cancelled]))
-        self.assertIn("check (cancelled)", self.blockers([passed | {"startedAt": "2026-12-15T07:00:00Z"},
-                                                          cancelled]))
+        self.assertIn("check (cancelled)", self.blockers([run("check", "SUCCESS", run_id=99), cancelled]))
+
+    def test_same_name_jobs_of_one_run_are_independent(self) -> None:
+        """Matrix jobs with one display name in the same run (Codex review of #296)."""
+        failed, passed = run("test", "FAILURE", job=1), run("test", "SUCCESS", job=2)
+        self.assertIn("test (failure)", self.blockers([failed, passed]))
+        self.assertIn("test (failure)", self.blockers([passed, failed]))
+        self.assertIn("still running", self.blockers([passed, run("test", None, status="QUEUED", job=3)]))
+
+    def test_a_check_whose_run_cannot_be_told_is_never_dropped(self) -> None:
+        unknown = run("check", "CANCELLED") | {"detailsUrl": ""}
+        self.assertIn("check (cancelled)", self.blockers([unknown, run("check", "SUCCESS", run_id=200)]))
 
     def test_a_pr_with_no_checks_or_no_rollup_is_not_held_by_this_rule(self) -> None:
         self.assertEqual("", self.blockers([], merge_state="CLEAN"))
