@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Read back every public release channel for one version (docs/RELEASING.md).
 
-Usage: python3 scripts/check_release_channels.py 2.9.0
+Usage: python3 scripts/check_release_channels.py 2.9.0 [--openai-published 2.9.0]
 
 Prints one PASS or FAIL line per channel and exits 1 when any channel does not carry
 the version, or when a pull request in the Flow repositories has been open for more
 than a day. A release is finished only when this prints no FAIL; a FAIL that cannot
 be fixed yet is reported as a gap, never as done. Read-only: it changes nothing.
+
+The OpenAI plugin directory shows a version only in the maintainer's signed-in plugin
+panel, so that channel passes only when the maintainer has read "X.Y.Z", "Published"
+and "Listed publicly" there and the run repeats the version in --openai-published.
 """
 from __future__ import annotations
 
@@ -96,8 +100,17 @@ def open_pull_requests(get: Fetch, now: datetime) -> str | None:
     return f"open for more than a day: {', '.join(stale)}" if stale else None
 
 
+def openai_directory(version: str, published: str | None) -> str | None:
+    if published == version:
+        return None
+    if published:
+        return f"--openai-published names {published}, not {version}"
+    return ("upload the release ZIP to the plugin panel, publish it after review, read back "
+            f"{version} Published and Listed publicly, then rerun with --openai-published {version}")
+
+
 def check(version: str, get: Fetch = lambda u, b, h: fetch(u, b, h),
-          now: datetime | None = None) -> list[tuple[str, str | None]]:
+          now: datetime | None = None, openai_published: str | None = None) -> list[tuple[str, str | None]]:
     now = now or datetime.now(timezone.utc)
     channels = [
         ("GitHub release", lambda: github_release(get, CANONICAL, version, (
@@ -108,6 +121,7 @@ def check(version: str, get: Fetch = lambda u, b, h: fetch(u, b, h),
         ("MCP server", lambda: mcp_server(get, version)),
         ("MCP Registry", lambda: mcp_registry(get, version)),
         ("Website changelog", lambda: website_changelog(get, version)),
+        ("OpenAI plugin directory", lambda: openai_directory(version, openai_published)),
         ("Open pull requests", lambda: open_pull_requests(get, now)),
     ]
     results = []
@@ -120,10 +134,16 @@ def check(version: str, get: Fetch = lambda u, b, h: fetch(u, b, h),
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1 or not re.fullmatch(r"\d+\.\d+\.\d+", argv[0]):
-        print("usage: check_release_channels.py X.Y.Z", file=sys.stderr)
+    semver = re.compile(r"\d+\.\d+\.\d+")
+    published = None
+    if len(argv) == 3 and argv[1] == "--openai-published" and semver.fullmatch(argv[2]):
+        published = argv[2]
+    elif len(argv) != 1:
+        argv = []
+    if not argv or not semver.fullmatch(argv[0]):
+        print("usage: check_release_channels.py X.Y.Z [--openai-published X.Y.Z]", file=sys.stderr)
         return 2
-    results = check(argv[0])
+    results = check(argv[0], openai_published=published)
     for name, problem in results:
         print(f"{'FAIL' if problem else 'PASS'} {name}" + (f": {problem}" if problem else ""))
     return 1 if any(problem for _, problem in results) else 0
