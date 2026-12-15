@@ -44,8 +44,18 @@ NOW = datetime(2026, 10, 31, 12, 0, tzinfo=timezone.utc)
 
 
 class ReleaseChannelTests(unittest.TestCase):
-    def failures(self, **kwargs) -> dict[str, str]:
-        return {name: problem for name, problem in channels.check("2.9.0", fake("2.9.0", **kwargs), NOW) if problem}
+    def failures(self, openai_published: str | None = "2.9.0", **kwargs) -> dict[str, str]:
+        results = channels.check("2.9.0", fake("2.9.0", **kwargs), NOW, openai_published=openai_published)
+        return {name: problem for name, problem in results if problem}
+
+    def test_the_openai_directory_fails_until_the_maintainer_confirms_this_version(self) -> None:
+        self.assertIn("--openai-published 2.9.0", self.failures(openai_published=None)["OpenAI plugin directory"])
+        self.assertIn("names 2.8.0", self.failures(openai_published="2.8.0")["OpenAI plugin directory"])
+
+    def test_the_cli_takes_the_openai_confirmation_only_after_the_version(self) -> None:
+        self.assertEqual(2, channels.main(["2.9.0", "--openai-published"]))
+        self.assertEqual(2, channels.main(["--openai-published", "2.9.0"]))
+        self.assertEqual(2, channels.main(["2.9.0", "--openai-published", "latest"]))
 
     def test_every_channel_passes_when_it_carries_the_version(self) -> None:
         self.assertEqual({}, self.failures())
@@ -91,8 +101,9 @@ class ReleaseChannelTests(unittest.TestCase):
     def test_an_unreadable_channel_is_a_failure(self) -> None:
         def broken(url, body, headers):
             raise OSError("offline")
-        results = channels.check("2.9.0", broken, NOW)
-        self.assertTrue(all(problem and "read failed" in problem for _, problem in results))
+        results = channels.check("2.9.0", broken, NOW, openai_published="2.9.0")
+        fetched = [problem for name, problem in results if name != "OpenAI plugin directory"]
+        self.assertTrue(all(problem and "read failed" in problem for problem in fetched))
 
 
 if __name__ == "__main__":
