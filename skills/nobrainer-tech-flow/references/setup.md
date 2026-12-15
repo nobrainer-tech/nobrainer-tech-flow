@@ -48,7 +48,11 @@ delegation and repeated verification. A model upgrade does not authorize a
 global rewrite; use Flow's instruction hierarchy and pause explanation.
 
 Preserve existing content and managed blocks. Add or update exactly one marked
-block only when equivalent durable routing is missing. Replace project-specific
+block only when equivalent durable routing is missing. Add no block, and remove
+an existing one, where the project instruction file contains
+`<!-- NOBRAINER-WORKFLOW:NONE -->`: such a project's agents get their process
+from a harness or runner brief, and a second process in the always-loaded file
+contradicts it. Replace project-specific
 placeholders with verified paths/commands and remove duplicate lines:
 
 ```markdown
