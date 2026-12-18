@@ -76,7 +76,8 @@ previous action, claim, assumption or process was wrong.
    money or a secret also gets a guard (a deny rule, a hook or a CI check), with
    one plain sentence left in the instructions so a blocked agent knows why: a
    "never" in prose is still the model's call, and a limit given only in chat
-   can be lost at compaction.
+   can be lost at compaction. A style or preference correction gets no new
+   guard: there a check only slows the agent down.
 5. When persistence is allowed by step 3, capture a durable fact or explicit
    reusable preference in the wiki only when its destination and confidentiality
    permit it. Never write a secret, raw sensitive transcript or an inferred
