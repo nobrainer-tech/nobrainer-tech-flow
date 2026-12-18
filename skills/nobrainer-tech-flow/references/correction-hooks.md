@@ -72,7 +72,11 @@ previous action, claim, assumption or process was wrong.
    deterministic code defect instead receives a regression test through
    `nobrainer-build`. If the failure is deterministic and a native check (test,
    lint, hook, CI) can catch it, propose that check as the prevention. Write a
-   prose rule only when no mechanism fits.
+   prose rule only when no mechanism fits. A rule whose breach loses work, data,
+   money or a secret also gets a guard (a deny rule, a hook or a CI check), with
+   one plain sentence left in the instructions so a blocked agent knows why: a
+   "never" in prose is still the model's call, and a limit given only in chat
+   can be lost at compaction.
 5. When persistence is allowed by step 3, capture a durable fact or explicit
    reusable preference in the wiki only when its destination and confidentiality
    permit it. Never write a secret, raw sensitive transcript or an inferred
