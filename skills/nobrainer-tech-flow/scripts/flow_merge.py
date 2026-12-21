@@ -42,7 +42,7 @@ from flow_config import state_dir  # noqa: E402
 from flow_reviews import review_state  # noqa: E402
 
 FIELDS = ("number,url,state,isDraft,baseRefName,headRefOid,mergeStateStatus,reviewDecision,reviewRequests,"
-          "body,closingIssuesReferences,statusCheckRollup,author,comments,reviews,commits")  # closingIssuesReferences: each issue's repository
+          "body,closingIssuesReferences,statusCheckRollup,author,comments,reviews")  # closingIssuesReferences: each issue's repository
 TASK_FILE = re.compile(r"\.nobrainer/tasks/([^`'\"\n/]+?)\.md")  # spaces allowed, as task files allow them
 TASK_CODE = re.compile(r"`\.nobrainer/tasks/([^`\n/]+?)\.md`")  # in backticks, as the runner writes it: ' allowed
 TASK_LOOSE = re.compile(r"\.nobrainer/tasks/([^`\"\n/]+?)\.md")  # ' allowed: finds bare paths TASK_FILE cannot read

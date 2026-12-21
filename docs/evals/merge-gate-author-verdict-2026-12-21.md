@@ -14,10 +14,11 @@ author's verdict that can meet it.
 ## Scenarios (`tests/test_flow_reviews.py`)
 
 1. Codex reviewed the previous head and the author posted finding lines with
-   `DECISION: PUBLISH`, with a full, short or no SHA: ready, and the output lists the lines.
+   `DECISION: PUBLISH`, with the full or short SHA of the head: ready, and the output lists the lines.
 2. The same comment from someone else, from an author without write access, or posted before the
    review: not ready. With no automatic review at all it changes nothing.
-3. A verdict older than the head commit, or one that names another commit: not ready.
+3. A verdict that names no commit, or another one: not ready. A comment's time cannot prove which
+   head was pushed when it was written.
 4. `RE_REVIEW`, no decision, or a `RE_REVIEW` after a `PUBLISH`: not ready until the head is reviewed.
 5. Three reviewed heads and no cover: not ready, and the reason tells the author not to start a
    fourth round.

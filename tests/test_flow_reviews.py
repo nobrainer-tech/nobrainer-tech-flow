@@ -38,7 +38,13 @@ def comment(body: str, minute: int, login: str = "writer", role: str = "MEMBER")
 def facts(reviews: list[dict], comments: list[dict], **changes) -> dict:
     return {"url": "https://github.com/owner/repo/pull/5", "state": "OPEN", "headRefOid": HEAD,
             "baseRefName": "main", "mergeStateStatus": "CLEAN", "author": {"login": "writer"},
-            "commits": [{"oid": HEAD, "committedDate": at(20)}], "reviews": reviews, "comments": comments, **changes}
+            "reviews": reviews, "comments": comments, **changes}
+
+
+def setUpModule() -> None:
+    patcher = mock.patch.object(flow_reviews, "can_write", side_effect=lambda cwd, login, repo: login != "reader")
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
 
 
 def blocker(reviews: list[dict], comments: list[dict], **changes) -> str | None:
@@ -47,7 +53,7 @@ def blocker(reviews: list[dict], comments: list[dict], **changes) -> str | None:
 
 class VerdictTests(unittest.TestCase):
     def test_the_authors_publish_covers_the_fixed_head_and_the_output_lists_the_verdicts(self) -> None:
-        for decision in ("DECISION: PUBLISH", f"DECISION: PUBLISH {HEAD}", f"**DECISION: PUBLISH {HEAD[:7]}**"):
+        for decision in (f"DECISION: PUBLISH {HEAD}", f"**DECISION: PUBLISH {HEAD[:7]}**"):
             with self.subTest(decision):
                 pr = facts([codex(OLD, 10)], [comment(FINDINGS + decision, 30)])
                 self.assertEqual((None, FINDINGS.strip().splitlines()), flow_reviews.review_state(None, pr))
@@ -60,22 +66,23 @@ class VerdictTests(unittest.TestCase):
         self.assertIn("author's verdict: NOT_VALID finding 2: the path cannot be empty", out.getvalue())
 
     def test_only_the_author_with_write_access_after_a_review_may_publish(self) -> None:
-        publish = FINDINGS + "DECISION: PUBLISH"
+        publish = f"{FINDINGS}DECISION: PUBLISH {HEAD}"
         reviewed = [codex(OLD, 10)]
         self.assertIn("no review covers", blocker(reviewed, [comment(publish, 30, login="someone")]))
         self.assertIn("no review covers", blocker(reviewed, [comment(publish, 30, role="CONTRIBUTOR")]))
+        self.assertIn("no review covers", blocker(reviewed, [comment(publish, 30, login="reader")],
+                                                  author={"login": "reader"}))  # a member who can only read
         self.assertIn("no review covers", blocker([codex(OLD, 40)], [comment(publish, 30)]))  # before the review
         self.assertEqual((None, []), flow_reviews.review_state(None, facts([], [comment(publish, 30)])))  # no review
 
-    def test_a_verdict_never_covers_a_later_push(self) -> None:
-        reviewed = [codex(OLD, 10)]
-        self.assertIn("no review covers", blocker(reviewed, [comment("DECISION: PUBLISH", 15)]))  # pushed at 20
-        self.assertIn("no review covers", blocker(reviewed, [comment(f"DECISION: PUBLISH {'c' * 40}", 30)]))
-        self.assertIn("no review covers", blocker(reviewed, [comment("DECISION: PUBLISH", 30)], commits=[]))
+    def test_a_verdict_covers_only_the_head_it_names(self) -> None:
+        for decision in ("DECISION: PUBLISH", f"DECISION: PUBLISH {'c' * 40}"):
+            with self.subTest(decision):  # without a SHA, a commit made earlier and pushed later would pass
+                self.assertIn("no review covers", blocker([codex(OLD, 10)], [comment(decision, 30)]))
 
     def test_re_review_or_no_decision_needs_a_review_of_the_head(self) -> None:
         for comments in ([], [comment(FINDINGS, 30)], [comment("DECISION: RE_REVIEW", 30)],
-                         [comment("DECISION: PUBLISH", 30), comment("DECISION: RE_REVIEW", 31)],
+                         [comment(f"DECISION: PUBLISH {HEAD}", 30), comment("DECISION: RE_REVIEW", 31)],
                          [comment("should this be DECISION: PUBLISH?", 30)]):
             with self.subTest(comments):
                 self.assertIn("no review covers", blocker([codex(OLD, 10)], comments))
@@ -85,7 +92,7 @@ class VerdictTests(unittest.TestCase):
         three = [codex(sha * 40, minute) for sha, minute in (("c", 5), ("d", 7), (OLD[0], 10))]
         self.assertIn("get a review of this head", blocker(three[1:], []))
         self.assertIn("3 review rounds are used up", blocker(three, []))
-        self.assertIsNone(blocker(three, [comment("DECISION: PUBLISH", 30)]))
+        self.assertIsNone(blocker(three, [comment(f"DECISION: PUBLISH {HEAD}", 30)]))
 
 
 class ReviewSourceTests(unittest.TestCase):
@@ -105,6 +112,7 @@ class ReviewSourceTests(unittest.TestCase):
                            f"verdict={verdict} -->", 25, role=role)
         self.assertIsNone(blocker([codex(OLD, 10)], [marked(HEAD, "approve")]))
         self.assertIn("no review covers", blocker([codex(OLD, 10)], [marked(HEAD, "approve", "NONE")]))
+        self.assertIn("no review covers", blocker([codex(OLD, 10)], [{**marked(HEAD, "approve"), "author": {"login": "reader"}}]))
         self.assertIn("no review covers", blocker([], [marked(HEAD, "approve"), marked(HEAD, "changes")]))
 
     def test_a_persons_approval_of_the_head_counts(self) -> None:

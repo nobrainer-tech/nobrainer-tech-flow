@@ -9,8 +9,8 @@ answers on the PR with one line per finding, `VALID finding <n>: <reason>` or
     DECISION: RE_REVIEW <head sha>   the fixes change behaviour: review the new head
 
 `PUBLISH` counts as the review of that head when the PR's author posted it, can write to the
-repository, and an automatic review of an earlier head came before it (#299). Without a SHA it
-must be newer than the head commit. A head that only took its base branch in, with a clean
+repository, and an automatic review of an earlier head came before it (#299). It must name the
+head: a comment's time cannot show which head was pushed when it was written. A head that only took its base branch in, with a clean
 automatic merge, keeps the earlier head's review. A PR no automatic reviewer has touched is not
 held here: a pending review request and open threads still hold it in flow_merge.py.
 """
@@ -20,12 +20,15 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
+from flow_dod import TRUSTED, can_write
+
 MAX_ROUNDS = 3
 CODEX = "chatgpt-codex-connector"
-TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")  # an outside author cannot approve their own PR
+PR_REPO = re.compile(r"/([^/]+/[^/]+)/pull/")
 CODEX_STATE = re.compile(r"codex-review-state:v1 (\{.*?\}) -->", re.S)
 CODEX_TIME = re.compile(r'datetime="([^"]+)"')
 FALLBACK = re.compile(r"<!-- nb-fallback-review head=([0-9a-f]{40}) [^>]*?verdict=(approve|changes) -->")
@@ -46,7 +49,23 @@ def _time(value: object) -> datetime:
     return found if found.tzinfo else found.replace(tzinfo=timezone.utc)
 
 
-def automatic_reviews(facts: dict) -> list[tuple[datetime, str, str]]:
+def _writers(cwd: Path | str | None, facts: dict) -> Callable[[dict], bool]:
+    """Whether a comment's author can write to the PR's repository. The association alone is not
+    enough, since an organization member can be read-only, but it saves the call for outsiders."""
+    repo = PR_REPO.search(facts.get("url") or "")
+    known: dict[str, bool] = {}
+
+    def writes(comment: dict) -> bool:
+        login = _login(comment)
+        if comment.get("authorAssociation") not in TRUSTED or not repo:
+            return False
+        if login not in known:
+            known[login] = can_write(cwd, login, repo[1])
+        return known[login]
+    return writes
+
+
+def automatic_reviews(facts: dict, writes: Callable[[dict], bool]) -> list[tuple[datetime, str, str]]:
     """(when, head sha, outcome) of each finished automatic review: the Codex connector's, and
     the marked fallback review (references/fallback-review.md) a repository writer posted."""
     found = []
@@ -65,24 +84,25 @@ def automatic_reviews(facts: dict) -> list[tuple[datetime, str, str]]:
             if state.get("status") == "completed" and state.get("commit_sha"):
                 edited = CODEX_TIME.search(body)  # Codex edits one comment for every round
                 found.append((_time(edited[1]) if edited else when, state["commit_sha"], "reviewed"))
-        elif comment.get("authorAssociation") in TRUSTED:
-            found += [(when, sha, verdict) for sha, verdict in FALLBACK.findall(body)]
+        else:
+            marks = FALLBACK.findall(body)
+            if marks and writes(comment):
+                found += [(when, sha, verdict) for sha, verdict in marks]
     return sorted(found)
 
 
-def _decision(facts: dict, head: str, after: datetime) -> tuple[str | None, list[str]]:
+def _decision(facts: dict, head: str, after: datetime, writes: Callable[[dict], bool]) -> tuple[str | None, list[str]]:
     """The author's newest decision posted later than AFTER that speaks about HEAD, and its verdict lines."""
     author = _login(facts)
-    pushed = next((_time(c.get("committedDate")) for c in facts.get("commits") or [] if c.get("oid") == head), None)
     newest: tuple[str | None, list[str]] = (None, [])
     for comment in sorted(facts.get("comments") or [], key=lambda c: _time(c.get("createdAt"))):
         when, body = _time(comment.get("createdAt")), comment.get("body") or ""
         decisions = DECISION.findall(body)
-        if not decisions or not author or _login(comment) != author or when <= after \
-                or comment.get("authorAssociation") not in TRUSTED:
+        if not decisions or not author or _login(comment) != author or when <= after:
             continue
         word, sha = decisions[-1]
-        if head.startswith(sha) if sha else (pushed is not None and when >= pushed):
+        # A PUBLISH without a SHA covers nothing; a RE_REVIEW without one still withdraws an earlier PUBLISH.
+        if (head.startswith(sha) if sha else word == "RE_REVIEW") and writes(comment):
             newest = (word, [line.strip() for line in VERDICT.findall(body)])
     return newest
 
@@ -107,7 +127,8 @@ def before_base_merge(cwd: Path | str | None, head: str, base: str) -> str | Non
 
 def review_state(cwd: Path | str | None, facts: dict) -> tuple[str | None, list[str]]:
     """(blocker or None, the author's verdict lines that stand in for the review)."""
-    reviews = automatic_reviews(facts)
+    writes = _writers(cwd, facts)
+    reviews = automatic_reviews(facts, writes)
     if not reviews:
         return None, []
     head = facts.get("headRefOid") or ""
@@ -116,7 +137,7 @@ def review_state(cwd: Path | str | None, facts: dict) -> tuple[str | None, list[
     seen, at = head, head
     for _ in range(20):  # base merges stacked on the reviewed head
         outcomes = {outcome for _, sha, outcome in reviews if sha == at}
-        word, lines = _decision(facts, at, reviews[-1][0])
+        word, lines = _decision(facts, at, reviews[-1][0], writes)
         if word == "PUBLISH":
             return None, lines or ["DECISION: PUBLISH (no finding lines)"]
         if at in approvals or (outcomes and "changes" not in outcomes and word != "RE_REVIEW"):

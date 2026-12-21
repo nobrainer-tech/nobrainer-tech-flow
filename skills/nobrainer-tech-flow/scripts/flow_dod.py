@@ -67,15 +67,15 @@ def parse(text: str) -> list[dict]:
     return items
 
 
-def can_write(cwd: Path, login: str | None) -> bool:
-    """True only when GitHub says LOGIN has write access to the repository.
+def can_write(cwd: Path | str | None, login: str | None, repo: str = "{owner}/{repo}") -> bool:
+    """True only when GitHub says LOGIN has write access to REPO, by default the checkout's repository.
 
     An author association such as MEMBER is not enough: an organization member can
     have read-only access. Any error counts as no access.
     """
     if not login or not re.match(r"^[A-Za-z0-9-]{1,39}(\[bot\])?$", login):
         return False
-    done = subprocess.run(["gh", "api", f"repos/{{owner}}/{{repo}}/collaborators/{login}/permission"], cwd=cwd,
+    done = subprocess.run(["gh", "api", f"repos/{repo}/collaborators/{login}/permission"], cwd=cwd,
                           capture_output=True, text=True, check=False)
     if done.returncode != 0:
         return False
