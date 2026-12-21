@@ -1852,9 +1852,10 @@ class ShellInstallerTests(unittest.TestCase):
                 self.assertIn(b"NOBRAINER-TECH-FLOW:START", instructions.read_bytes())
                 self.assertEqual(0o444, instructions.stat().st_mode & 0o777)
                 text = instructions.read_bytes()
-                start = text.index(b"NOBRAINER-TECH-FLOW:START")
+                aged = text.replace(DEFAULT_BLOCK.encode(), STALE_BLOCK.encode())
+                self.assertNotEqual(text, aged)
                 instructions.chmod(0o644)
-                instructions.write_bytes(text[:start] + text[start:].replace(b"task entrypoint", b"entry", 1))
+                instructions.write_bytes(aged)
                 instructions.chmod(0o444)
 
                 refreshed = install_step(installer, *flags, home=home)
