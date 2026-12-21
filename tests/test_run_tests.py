@@ -105,6 +105,16 @@ class ParallelRunnerTests(unittest.TestCase):
         self.assertEqual(1, result.returncode)
         self.assertIn("setup broke", result.stdout)
 
+    def test_the_parts_cover_every_test_once(self) -> None:
+        counts = []
+        for part in (1, 2):
+            result = self.run_suite("--shard", f"{part}/2", test_good=GOOD)
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            counts.append(int(result.stdout.split("Ran ")[1].split()[0]))
+        self.assertEqual(4, sum(counts))
+        for wrong in ("0/2", "3/2", "x"):
+            self.assertEqual(2, self.run_suite("--shard", wrong).returncode)
+
     def test_chosen_names_run_alone(self) -> None:
         result = self.run_suite("tests.test_good.Plain", test_good=GOOD)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)

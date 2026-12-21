@@ -4,6 +4,7 @@
     python3 scripts/run_tests.py                       # every test in tests/
     python3 scripts/run_tests.py tests.test_adapters   # chosen modules, classes or tests
     python3 scripts/run_tests.py --jobs 1              # one worker, for debugging
+    python3 scripts/run_tests.py --shard 2/3           # the second of three parts, one per CI machine
 
 `python3 -m unittest discover -s tests` runs the same tests one after another. This script
 finds the tests in the same way, gives them to worker processes, and exits 0 only when every
@@ -61,6 +62,13 @@ def units(cases: list[unittest.TestCase]) -> list[list[str]]:
     return list(grouped.values())
 
 
+def shard(value: str) -> tuple[int, int]:
+    number, _, count = value.partition("/")
+    if not (number.isdecimal() and count.isdecimal() and 1 <= int(number) <= int(count)):
+        raise argparse.ArgumentTypeError(f"expected K/N with K from 1 to N, not {value!r}")
+    return int(number), int(count)
+
+
 def run_unit(names: list[str]) -> tuple[int, int, bool, float, str]:
     """Run NAMES here: tests run, tests skipped, success, seconds and the captured output."""
 
@@ -90,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the unittest suite in parallel worker processes.")
     parser.add_argument("names", nargs="*", help="modules, classes or tests; default: everything in tests/")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="worker processes (default: CPU count)")
+    parser.add_argument("--shard", type=shard, default=(1, 1), metavar="K/N", help="run only part K of N")
     parser.add_argument("--slowest", type=int, default=10, metavar="N", help="list the N slowest units (default: 10)")
     args = parser.parse_args(argv)
     if args.jobs < 1:
@@ -108,7 +117,12 @@ def main(argv: list[str] | None = None) -> int:
         print("FAILED: no tests found", file=sys.stderr)
         return 1
 
-    work = units(cases)
+    part, parts = args.shard
+    work = units(cases)[part - 1 :: parts]
+    if not work:
+        print(f"FAILED: part {part} of {parts} holds no tests", file=sys.stderr)
+        return 1
+    expected = sum(map(len, work))
     started = time.monotonic()
     ran = skipped = 0
     failed: list[str] = []
@@ -135,12 +149,12 @@ def main(argv: list[str] | None = None) -> int:
 
     for seconds, label in sorted(timings, reverse=True)[: args.slowest]:
         print(f"{seconds:7.1f}s  {label}")
-    print(f"Ran {ran} of {len(cases)} tests in {time.monotonic() - started:.1f}s "
+    print(f"Ran {ran} of {expected} tests in {time.monotonic() - started:.1f}s "
           f"with {args.jobs} workers ({skipped} skipped)")
     if failed:
         print(f"FAILED: {len(failed)}\n  " + "\n  ".join(sorted(failed)))
         return 1
-    if ran != len(cases):
+    if ran != expected:
         print("FAILED: some tests that were found did not run")
         return 1
     print("OK")
