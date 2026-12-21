@@ -120,7 +120,9 @@ flags). The two share the setup record, so either one undoes what the other did.
   Flow itself to a verified stable release; session rotation still needs its own
   opt-in. When the block in the instruction file is the text of an earlier version,
   both scripts replace it with this version's text, keep everything outside the two
-  markers byte for byte and save the file as it was as a `.bak` copy first. Both keep
+  markers byte for byte and save the file as it was as a `.bak` copy first. A block that
+  holds a line no release wrote is left as it is, and both scripts name each such line:
+  move it outside the markers and run the setup again to update the block. Both keep
   the update choice: an existing block updates itself again only when it holds the
   update line as its own line, and a notify-only, edited or unknown update line is
   replaced by the one-line notify-only rule. `install.py` also keeps session-restart
@@ -308,7 +310,7 @@ neither recognized grant becomes the notify-only line: updates are never inferre
 opts into evidence-gated session rotation. A later run without those flags
 writes the default block again; add `--keep-options` to keep the update choice,
 session-restart and wiki-root settings already in the block (the guided setup
-always does). A grant counts
+always does) and to leave a block that holds lines of your own as it is. A grant counts
 only as the exact line the installer writes for it, so wording quoted in a
 `--preferences` value never becomes one, and a preference or wiki path must be
 one printable line. A grant line that was edited is not kept, and the run says so

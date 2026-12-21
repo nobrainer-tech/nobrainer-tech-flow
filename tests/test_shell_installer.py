@@ -49,8 +49,8 @@ PERSONALIZATION_MODULE = load("personalization_for_shell_tests", PERSONALIZATION
 SKILLS = sorted(SKILLS_MODULE.INSTALLED_SKILLS)
 
 DEFAULT_BLOCK = PERSONALIZATION_MODULE.build_block(None, True, False, None)
-# The block an earlier version wrote: the same, with one sentence worded differently.
-STALE_BLOCK = DEFAULT_BLOCK.replace(" Keep coordination in MAIN.", " Keep coordination in MAIN, always.")
+# A block of an earlier release: the same, before the can-do line was added.
+STALE_BLOCK = "\n".join(line for line in DEFAULT_BLOCK.split("\n") if "`can-do`" not in line)
 # The default block 2.3.1 wrote, which also named the private nobrainer-ak skill.
 BLOCK_2_3_1 = DEFAULT_BLOCK.replace(
     "- Use `nobrainer-writing` for material writing when available;",
@@ -1302,8 +1302,8 @@ class ShellInstallerTests(unittest.TestCase):
             lines = preview.stdout.splitlines()
             self.assertIn("UPDATE: nobrainer-tech-flow personalization block", lines)
             self.assertIn("PRESERVED: content outside the managed block", lines)
-            self.assertIn("-" + next(line for line in STALE_BLOCK.splitlines() if "always" in line), lines)
-            self.assertIn("+" + next(line for line in DEFAULT_BLOCK.splitlines() if "MAIN. Never" in line), lines)
+            self.assertIn("-" + STALE_BLOCK.splitlines()[-1], lines)
+            self.assertIn("+" + next(line for line in DEFAULT_BLOCK.splitlines() if "`can-do`" in line), lines)
             self.assertIn("NO_CHANGES:", preview.stdout)
             self.assertEqual(original, target.read_bytes())
             self.assertEqual(before, entries(home))
@@ -1390,6 +1390,37 @@ class ShellInstallerTests(unittest.TestCase):
                 self.assertIn("already has the managed block; left as it is", applied.stdout)
                 self.assertEqual(original, target.read_bytes())
                 self.assertEqual([], [path for path in target.parent.iterdir() if ".bak." in path.name])
+
+    @unittest.skipUnless(symlinks_work(), "this account cannot create symbolic links")
+    def test_a_block_with_a_line_no_release_wrote_is_named_and_left_as_it_is(self) -> None:
+        end = "<!-- NOBRAINER-TECH-FLOW:END -->"
+        own = "- My own rule: never touch the `billing` folder."
+        cases = {
+            "an earlier block with an own line": (STALE_BLOCK.replace(end, f"{own}\n{end}"), own),
+            "this version's block with an own line": (DEFAULT_BLOCK.replace(end, f"{own}\r\n{end}"), own),
+            "a block of unknown origin": (f"{START}\nsome other text\n{end}", "some other text"),
+        }
+        for label, (block, line) in cases.items():
+            original = f"# Mine\n\n{block}\n\nAfter\n".encode()
+            for installer in ("sh", "py"):
+                with self.subTest(case=label, installer=installer), tempfile.TemporaryDirectory() as temp:
+                    home = Path(temp) / "home"
+                    target = home / ".codex" / "AGENTS.md"
+                    target.parent.mkdir(parents=True)
+                    target.write_bytes(original)
+                    flags = ("--client", "codex", "--home", str(home))
+                    for step in (flags, (*flags, "--apply")):
+                        result = install_step(installer, *step, home=home)
+                        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                        self.assertIn(f"NOTE: no release wrote this line of the managed block: {line}", result.stdout)
+                        self.assertIn("HINT: the block is not updated", result.stdout)
+                    self.assertEqual(original, target.read_bytes())
+                    self.assertTrue((home / ".agents" / "skills" / "nobrainer-build").is_symlink())
+                    # The way out the hint names: the line moves outside, and the block updates.
+                    target.write_bytes(f"# Mine\n{line}\n\n{STALE_BLOCK}\n".encode())
+                    result = install_step(installer, *flags, "--apply", home=home)
+                    self.assertIn("managed block updated to this version's text", result.stdout)
+                    self.assertEqual(f"# Mine\n{line}\n\n{DEFAULT_BLOCK}\n".encode(), target.read_bytes())
 
     @unittest.skipUnless(symlinks_work(), "this account cannot create symbolic links")
     def test_a_claude_file_that_is_only_the_codex_import_keeps_a_single_block(self) -> None:
