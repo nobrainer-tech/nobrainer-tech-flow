@@ -28,6 +28,7 @@ from flow_dod import TRUSTED, can_write
 
 MAX_ROUNDS = 3
 CODEX = "chatgpt-codex-connector"
+BOTS = (CODEX, "copilot-pull-request-reviewer")  # as pr_review_state.py knows them
 PR_REPO = re.compile(r"/([^/]+/[^/]+)/pull/")
 CODEX_STATE = re.compile(r"codex-review-state:v1 (\{.*?\}) -->", re.S)
 CODEX_TIME = re.compile(r'datetime="([^"]+)"')
@@ -66,12 +67,12 @@ def _writers(cwd: Path | str | None, facts: dict) -> Callable[[dict], bool]:
 
 
 def automatic_reviews(facts: dict, writes: Callable[[dict], bool]) -> list[tuple[datetime, str, str]]:
-    """(when, head sha, outcome) of each finished automatic review: the Codex connector's, and
+    """(when, head sha, outcome) of each finished automatic review: Codex's or Copilot's, and
     the marked fallback review (references/fallback-review.md) a repository writer posted."""
     found = []
     for review in facts.get("reviews") or []:
         sha = (review.get("commit") or {}).get("oid")
-        if _login(review) == CODEX and sha and review.get("state") != "PENDING":
+        if _login(review) in BOTS and sha and review.get("state") != "PENDING":
             found.append((_time(review.get("submittedAt")), sha, "reviewed"))
     for comment in facts.get("comments") or []:
         body, when = comment.get("body") or "", _time(comment.get("createdAt"))

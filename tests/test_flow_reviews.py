@@ -106,6 +106,12 @@ class ReviewSourceTests(unittest.TestCase):
         self.assertIsNone(blocker([], [state(OLD), comment(f"DECISION: PUBLISH {HEAD}", 26)]))
         self.assertIsNone(blocker([], [state(HEAD, "running")]))  # nothing finished: the pending request holds it
 
+    def test_a_copilot_review_counts_like_a_codex_one(self) -> None:
+        def copilot(sha: str, minute: int) -> dict:
+            return {**codex(sha, minute), "author": {"login": "copilot-pull-request-reviewer"}}
+        self.assertIn("no review covers", blocker([copilot(OLD, 10)], []))
+        self.assertIsNone(blocker([codex(OLD, 10), copilot(HEAD, 20)], []))
+
     def test_the_marked_fallback_review_binds_and_only_a_writer_may_post_it(self) -> None:
         def marked(sha: str, verdict: str, role: str = "OWNER") -> dict:
             return comment(f"Review\n<!-- nb-fallback-review head={sha} base=main diff=0123456789ab reviewer=x "
