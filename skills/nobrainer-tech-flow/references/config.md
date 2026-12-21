@@ -132,7 +132,18 @@ these hold:
   check on the head, required or not, is failing, cancelled or pending (an explicit skip or a
   neutral result, such as CodeRabbit skipping, counts as done; CodeRabbit is never waited for);
 - no requested review is still pending (a review bot counts) and no change request stands;
+- once a review bot has reviewed the PR, the head has a review of its own, a person's approval,
+  or the author's verdict on the last review (below). A head that only merged its base branch in,
+  without a conflict, keeps the review it had;
 - every review thread is resolved (reply to each one first).
+
+**The author's verdict.** The review bot audits and the author judges, so a small fix does not
+need another round. After a review, answer each finding on the PR with `VALID finding <n>: <reason>`
+or `NOT_VALID finding <n>: <reason>` (no `#`, which GitHub links to an old PR), push the fixes and
+end with `DECISION: PUBLISH <head sha>` when nothing valid was left or the fixes are small, or
+`DECISION: RE_REVIEW <head sha>` when they change behaviour. `PUBLISH` counts as the review of that
+head only, and only from the PR's author with write access, after an automatic review. After three
+reviewed heads the gate asks for no fourth round: publish a covered head or make the PR a draft.
 
 The merge gate in the hooks applies the same check to `gh pr merge` in a v2 project, and
 wants the merge pinned to the checked head: `gh pr merge <N> --merge --match-head-commit <sha>`.
