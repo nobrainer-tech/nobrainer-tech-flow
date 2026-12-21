@@ -42,9 +42,15 @@ These source checks do not prove native worker launches, accepted runtime output
 or any speed, token or quality gain. Those require a recorded client run.
 
 ```bash
-python3 -m unittest discover -s tests -v
+python3 scripts/run_tests.py
 python3 -I scripts/check_eval_coverage.py origin/main HEAD
 ```
+
+[`scripts/run_tests.py`](../scripts/run_tests.py) finds the same tests as
+`python3 -m unittest discover -s tests` and runs them in one worker process per CPU. It
+prints the output of failing tests only, lists the slowest ones, and fails when a test it
+found did not run or a worker died. Give it a module, class or test name to run a part, and
+`--jobs 1` to run one at a time.
 
 ### Session-lifetime smoke
 

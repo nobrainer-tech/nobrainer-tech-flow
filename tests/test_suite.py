@@ -2825,7 +2825,7 @@ class SuiteTests(unittest.TestCase):
         )
         for term in (
             "scripts/validate_skills.py --suite",
-            "unittest discover",
+            "scripts/run_tests.py",
             "py_compile",
             "GITLEAKS_VERSION: 8.30.1",
             "GITLEAKS_SHA256:",
@@ -3084,7 +3084,7 @@ class SuiteTests(unittest.TestCase):
                 validator.stdout + validator.stderr,
             )
             suite = subprocess.run(
-                ["python3", "-m", "unittest", "discover", "-s", "tests", "-q"],
+                ["python3", "scripts/run_tests.py"],
                 cwd=archive,
                 env=environment,
                 text=True,
