@@ -75,9 +75,11 @@ This makes the review a cache keyed on (head, base, diff):
 ## The verdict binds
 
 - `approve` with no critical or high finding counts as the one review of that head.
-- `changes`, or any critical or high finding, means fix, push and review the new
-  head. The author does not argue a finding away. A finding judged wrong gets a
-  reply with the evidence. The next head's review then decides it.
+- `changes`, or any critical or high finding, means the author judges each finding
+  with its evidence, fixes the valid ones and pushes. `DECISION: PUBLISH <head>` on the
+  PR closes the review when nothing valid was left or the fixes are small;
+  `DECISION: RE_REVIEW <head>` asks for a review of the new head. `flow_merge.py check`
+  reads that decision (nobrainer-tech-flow `references/config.md`, "The author's verdict").
 - Cap the rounds (for example 3 reviewed heads per PR). At the cap, park the PR with
   a comment and take the next task. Do not loop.
 
