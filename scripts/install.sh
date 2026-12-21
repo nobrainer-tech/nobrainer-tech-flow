@@ -118,6 +118,9 @@ usage_error() {
 # would take it. The setup record must stay readable to them, and a line break or a
 # control character in a path breaks the one-line output both print.
 path_problem() {
+	# Only plain characters: nothing below can apply, and on Windows each program that is
+	# started costs far more than this comparison.
+	case $1 in '' | *[!"$SAFE"]*) ;; *) return 1 ;; esac
 	# tr reads the octal escapes itself, so no control byte ever sits in a pattern
 	# (bash keeps \001 and \177 for its own quoting).
 	if [ "$(printf '%s' "$1" | LC_ALL=C tr -d '\001-\037\177')" != "$1" ]; then
@@ -445,6 +448,8 @@ json_field() {
 }
 
 read_state() {
+	_r_known=
+	for _r_name in $COMPANIONS $SKILLS $RETIRED; do _r_known="$_r_known $_r_name"; done
 	st_dest= st_created= st_target= st_backup= st_hash= st_dirs= st_has_dirs= st_bad_dirs= _r_in=
 	while IFS= read -r _r_line || [ -n "$_r_line" ]; do
 		# Python writes the record with CRLF line breaks on Windows.
@@ -456,7 +461,7 @@ read_state() {
 					*)
 						json_field "\": ${_r_line#    }" || return 1
 						# A record from an earlier release may hold a module since retired.
-						case " $(printf '%s' "$COMPANIONS $SKILLS $RETIRED" | tr '\n' ' ') " in *" $json_value "*) ;; *) return 1 ;; esac
+						case "$_r_known " in *" $json_value "*) ;; *) return 1 ;; esac
 						case " $st_created " in *" $json_value "*) return 1 ;; esac
 						st_created="$st_created $json_value" ;;
 				esac
@@ -467,7 +472,9 @@ read_state() {
 					*)
 						json_field "\": ${_r_line#    }" || return 1
 						# cygpath drops a ".." on Windows, so it is looked for in the path as written.
-						case /$(printf '%s' "$json_value" | tr '\\' /)/ in */../*) st_bad_dirs=1 ;; esac
+						case $json_value in
+							*..*) case /$(printf '%s' "$json_value" | tr '\\' /)/ in */../*) st_bad_dirs=1 ;; esac ;;
+						esac
 						_r_dir=$(to_posix "$json_value")
 						st_dirs="$st_dirs$_r_dir
 " ;;

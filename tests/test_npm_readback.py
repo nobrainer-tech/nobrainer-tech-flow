@@ -1,5 +1,6 @@
 """The npm readback waits out registry lag and never asks for a second publish (#247)."""
 import http.server
+import socketserver
 import json
 import os
 import shutil
@@ -25,6 +26,11 @@ class Registry(http.server.ThreadingHTTPServer):
     def __init__(self, lag, doc, via_package=False):
         super().__init__(("127.0.0.1", 0), Handler)
         self.lag, self.doc, self.via_package, self.hits = lag, doc, via_package, 0
+
+    def server_bind(self):
+        # HTTPServer also looks up the name of the address, which takes 35 seconds on a macOS runner.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
