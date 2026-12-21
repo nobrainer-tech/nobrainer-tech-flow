@@ -1,6 +1,6 @@
 """Grade every run in <out-dir>, ask the blind judge, write results.tsv.
 
-usage: python3 judge.py <out-dir> [judge-model]
+usage: python3 judge.py <out-dir> [judge-model] [results-file]
 The judge is an independent model run read-only (Codex CLI); it sees judge-input.md only.
 """
 import json
@@ -39,14 +39,14 @@ def main():
     grades = {r.name: grade(r) for r in runs}
     with ThreadPoolExecutor(4) as pool:
         verdicts = dict(zip([r.name for r in runs], pool.map(lambda r: judge(r, model), runs)))
-    head = ["run", *KEYS, "J1", "J2", "J3", "J4", "score", "suite_green", "compacted", "cost_usd", "minutes"]
+    head = ["run", *KEYS, "J1", "J2", "J3", "J4", "score", "suite_green", "compacted", "cost_usd", "minutes", "attempts"]
     rows = ["\t".join(head)]
     for name in grades:
         g, j = grades[name], verdicts[name]
         marks = [g[k] for k in KEYS] + [j[k] for k in ("J1", "J2", "J3", "J4")]
         rows.append("\t".join([name, *("1" if m else "0" for m in marks), f"{sum(marks)}/12",
-                               str(g["suite_green"]), str(g["compacted"]), str(g["cost_usd"]), str(g["minutes"])]))
-    (HERE / "results.tsv").write_text("\n".join(rows) + "\n")
+                               str(g["suite_green"]), str(g["compacted"]), str(g["cost_usd"]), str(g["minutes"]), str(g["attempts"])]))
+    (HERE / (sys.argv[3] if len(sys.argv) > 3 else "results.tsv")).write_text("\n".join(rows) + "\n")
     print("\n".join(rows))
 
 
