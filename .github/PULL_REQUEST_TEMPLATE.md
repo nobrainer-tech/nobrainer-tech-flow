@@ -28,7 +28,7 @@ For skill changes: baseline failure, changed behavior, adversarial controls, hol
 ## Verification
 
 - [ ] `python3 scripts/validate_skills.py --suite`
-- [ ] `python3 -m unittest discover -s tests -v`
+- [ ] `python3 scripts/run_tests.py`
 - [ ] Changed scripts ran with their real interpreters
 - [ ] Public-clean and secret scan completed
 - [ ] Complete diff reviewed
