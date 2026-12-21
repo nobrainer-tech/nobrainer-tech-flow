@@ -485,6 +485,13 @@ independent pass before it can report a clean result. Full notes:
 - If this workflow helps with a real task, star the repository and follow
   [@nobrainer_tech](https://x.com/nobrainer_tech) for build notes and practical examples.
 
+## Core contributors
+
+- **Maciej Bugajewski** ([@drhodl-eth](https://github.com/drhodl-eth),
+  [drhodl.work](https://drhodl.work)): AI Workflow Architect & Technical Advisor.
+
+Maintained by [NoBrainer.Tech](https://nobrainer.tech).
+
 Contributions: read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 `nobrainer-autoimprove` and `nobrainer-wiki` adapt Andrej Karpathy's
 [autoresearch](https://github.com/karpathy/autoresearch) loop and

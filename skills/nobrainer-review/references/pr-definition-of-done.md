@@ -48,7 +48,9 @@ Report every DoD check with exactly one status:
 
 Keep three outcomes apart. Never report one as another:
 
-1. **Technically mergeable:** no conflicts, CI green.
+1. **Technically mergeable:** no conflicts, CI green. Green means every required
+   job ran on HEAD: GitHub counts a skipped job as passed, so a required job has no
+   condition that can skip it and is required by its job name.
 2. **Ready for merge:** every applicable check in gates 1 to 8 is `VERIFIED` for the
    reviewed HEAD.
 3. **Done:** merged, with the merge read back, task records updated and the task closed.

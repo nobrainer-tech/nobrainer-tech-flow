@@ -120,12 +120,22 @@ when each channel reads back that version, or the gap is reported:
    publish it to `public_html/flow/changelog/` and read it back at https://nobrainer.tech/flow/changelog/.
    Add any earlier version the page is missing.
 7. Claude directory (claude.ai/directory/manage) picks up the native plugin repository's
-   default branch; OpenAI plugin directory (platform.openai.com/plugins) takes the
-   native ZIP upload. Both submissions and publication clicks are owner-gated.
+   default branch. Its submission is owner-gated.
+8. OpenAI plugin directory (platform.openai.com/plugins): the hosted MCP server's tools
+   reach ChatGPT on their own after step 5 (the directory scans the server daily; the
+   panel's Rescan does it at once), but skills and metadata change only with a new
+   package version. Upload the release asset `nobrainer-tech-flow-X.Y.Z-plugin.zip` from
+   step 1 (its SHA-256 matching) with "Upload new version" on the existing plugin, wait
+   until every skill check passes, submit it for review and, once it reads Approved,
+   publish it. Only one version can be in review at a time, and publishing replaces the
+   live one. Submitting and publishing are the maintainer's clicks. Read back in the panel
+   that the version reads `X.Y.Z`, `Published` and `Listed publicly`. Changing the MCP
+   server's host needs a new plugin, not a new version.
 
-Finish with `python3 scripts/check_release_channels.py X.Y.Z`. It reads back the GitHub
-release, npm, the native plugin release, the MCP server, its MCP Registry entry and the
-website changelog, and
+Finish with `python3 scripts/check_release_channels.py X.Y.Z --openai-published X.Y.Z`,
+adding the flag only after the step 8 readback. It reads back the GitHub release, npm, the
+native plugin release, the MCP server, its MCP Registry entry and the website changelog,
+fails the OpenAI plugin directory until the flag names this version, and
 fails when a pull request in this or the native plugin repository has been open for more
 than a day: merge it, close it with a reason, or report it. It exits 1 on any FAIL. The release is done only when it prints no FAIL; a channel that
 cannot be fixed yet goes into the handoff's `Not checked` with its reason, and the next

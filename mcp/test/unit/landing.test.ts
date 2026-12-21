@@ -66,3 +66,17 @@ test("newsletter script exists and waits for the section to near the viewport", 
   assert.match(js, /IntersectionObserver/);
   assert.match(js, /addEventListener\('load'/);
 });
+
+// nobrainer.tech#263 (nobrainer-harness#832): after "Add it to your AI" the visitor gets one step toward a
+// free proof on nobrainer.tech, tagged so the site can count visits from this page.
+for (const [lang, html] of Object.entries(pages)) {
+  test(`${lang}: one step toward a free proof sits between install and tools`, () => {
+    const install = html.indexOf('<h2 id="install">');
+    const step = html.indexOf('<h2 id="free-proof">');
+    const tools = html.indexOf("<h2>", step + 1);
+    assert.ok(install > 0 && install < step && step < tools, `order install=${install} step=${step} tools=${tools}`);
+    const tag = lang === "pl" ? "mcp-landing-pl" : "mcp-landing";
+    const links = html.match(/href="https:\/\/nobrainer\.tech\/free\/\?nb_from=[^"]+"/g) ?? [];
+    assert.deepEqual(links, [`href="https://nobrainer.tech/free/?nb_from=${tag}"`]);
+  });
+}

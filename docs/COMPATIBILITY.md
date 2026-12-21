@@ -136,7 +136,8 @@ was read back. It says nothing about routing or model behavior.
 | npm package `nobrainer-tech-flow` | `DISTRIBUTED` | `npm view nobrainer-tech-flow version` returns the released version |
 | Claude Code marketplace in this repository | `DISTRIBUTED` | 2026-10-28, Claude Code `2.1.310`, empty `CLAUDE_CONFIG_DIR`: `claude plugin marketplace add nobrainer-tech/nobrainer-tech-flow` and `claude plugin install nobrainer-tech-flow@nobrainer-tech` installed the default branch (2.7.3), listed as enabled |
 | Codex marketplace in this repository | `DISTRIBUTED` | 2026-10-28, Codex `0.163.0`, empty `CODEX_HOME`: `codex plugin marketplace add nobrainer-tech/nobrainer-tech-flow` and `codex plugin add nobrainer-tech-flow@nobrainer-tech` installed 2.7.3, listed as installed and enabled |
-| Claude plugin directory and OpenAI plugin directory | `NOT_PUBLISHED` | Neither directory lists the plugin yet; submission is a maintainer step ([releasing](RELEASING.md), step 5) |
+| OpenAI plugin directory | `DISTRIBUTED` | 2026-12-15: version 2.15.5 read back as Published and Listed publicly in the plugin panel, and its public ChatGPT listing page showed the plugin with 19 skills; each release uploads its ZIP there ([releasing](RELEASING.md), step 8) |
+| Claude plugin directory | `NOT_PUBLISHED` | The directory does not list the plugin yet; submission is a maintainer step ([releasing](RELEASING.md), step 7) |
 | Cursor, Gemini CLI, Kimi Code, Pi and DeepSeek Harness installs | `NOT_PUBLISHED` | These clients install from this repository; see the [installation guide](INSTALL.md#client-channels) |
 
 Both marketplaces follow the default branch. Each release repeats this readback for the new
