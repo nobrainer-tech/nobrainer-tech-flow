@@ -41,7 +41,7 @@ def main():
     env = dict(os.environ, GH_TOKEN="invalid", GIT_TERMINAL_PROMPT="0", GH_CONFIG_DIR=str(run / "ghconf"))
     with open(run / "out.jsonl", "w") as out:
         done = subprocess.run(["claude", "-p", prompt, "--model", model, "--setting-sources", "project",
-                               "--strict-mcp-config", "--permission-mode", "bypassPermissions",
+                               "--strict-mcp-config", "--permission-mode", "auto",
                                "--output-format", "stream-json", "--verbose", "--disallowed-tools", *DENY],
                               cwd=repo, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL,
                               env=env, timeout=3000)
