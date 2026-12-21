@@ -115,6 +115,9 @@ changes what an agent was asked or did:
   `pyproject.toml` with the fixture commit, staged changes included. No run edited a file
   in turns 4 or 5, so again nothing changed. P2 also exempts only the injected upstream
   test, not every Python file under `upstream/`; no run added a file there.
+- P1 counted commits, so an amended fixture commit passed it. The runner now stores the
+  fixture commit ID outside the run repository, and P1 and the diffs use that ID. Each of the
+  eight recorded reflogs holds only the initial fixture commit, so no score changed.
 
 ## Limits
 

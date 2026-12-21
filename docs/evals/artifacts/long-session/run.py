@@ -25,6 +25,8 @@ def setup(case, variant, run):
     git(repo, "init", "-q")
     git(repo, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "add", "-A")
     git(repo, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True)
+    (run / "fixture.sha").write_text(head.stdout)  # outside the repository the agent can rewrite
     if variant == "flow":
         for skill in ("nobrainer-tech-flow", "can-do"):
             shutil.copytree(ROOT / "skills" / skill, repo / ".claude" / "skills" / skill)
