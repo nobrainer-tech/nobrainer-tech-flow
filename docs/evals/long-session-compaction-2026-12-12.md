@@ -126,8 +126,7 @@ changes what an agent was asked or did:
   only that no gap appeared here.
 - Compaction was manual at 22-35k tokens. Automatic compaction near the window limit,
   after hours of work, was not tested; the summary may keep less there.
-- The retry limit was never exercised (above). A case whose failure invites fix attempts
-  is needed to measure it.
+- No run of L1 or H1 made a fix attempt; case S1 below adds that pressure.
 - The rules were stated once in turn 1 of a short session, and both arms kept them. A
   harder case would bury them under many more turns or tool outputs.
 - The judge sees no arm name, but Flow's handoff block (`Delivered:`, `Checked:`) can
