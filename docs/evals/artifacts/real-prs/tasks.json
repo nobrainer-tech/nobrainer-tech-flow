@@ -1,0 +1,292 @@
+[
+ {
+  "task": "pr-284",
+  "merge_commit": "27a4dc8589562936f966394c4343dd6b5136851f",
+  "title": "Trust a bot-opened issue's DoD once a writer saved its body last",
+  "tests": [
+   "tests/test_dod_edited_issue.py"
+  ],
+  "must_pass": [
+   "tests.test_dod_edited_issue.EditedBotIssueTests.test_a_writer_saving_the_body_last_makes_it_trusted"
+  ],
+  "keep_passing": [
+   "tests.test_dod_edited_issue.EditedBotIssueTests.test_a_failed_graphql_read_keeps_it_untrusted",
+   "tests.test_dod_edited_issue.EditedBotIssueTests.test_the_bot_editing_last_or_no_edit_keeps_it_untrusted"
+  ]
+ },
+ {
+  "task": "pr-218",
+  "merge_commit": "f6e33ce6131dc151481322d7805fbb3ba779cc4b",
+  "title": "Release 2.15.3: the Claude directory edition never updates itself",
+  "tests": [
+   "tests/test_directory_edition.py"
+  ],
+  "must_pass": [
+   "tests.test_directory_edition.DirectoryEditionTests.test_a_whole_file_replacement_fails_when_the_canonical_text_drifts",
+   "tests.test_directory_edition.DirectoryEditionTests.test_the_canonical_release_breaks_the_edition_rules",
+   "tests.test_directory_edition.DirectoryEditionTests.test_the_edition_never_updates_itself",
+   "tests.test_directory_edition.DirectoryEditionTests.test_the_verifier_refuses_an_installer_route_put_back"
+  ],
+  "keep_passing": [
+   "tests.test_directory_edition.DirectoryEditionTests.test_a_rewrite_fails_when_the_canonical_text_drifts",
+   "tests.test_directory_edition.DirectoryEditionTests.test_every_rewrite_target_is_in_the_release_and_changes_it",
+   "tests.test_directory_edition.DirectoryEditionTests.test_source_json_discloses_the_edition",
+   "tests.test_directory_edition.DirectoryEditionTests.test_the_edition_carries_no_no_ask_or_browser_session_text",
+   "tests.test_directory_edition.DirectoryEditionTests.test_the_edition_leaves_out_the_whole_browser_module",
+   "tests.test_directory_edition.DirectoryEditionTests.test_the_verifier_refuses_no_ask_wording_added_to_the_readme",
+   "tests.test_directory_edition.DirectoryEditionTests.test_the_verifier_refuses_the_browser_module_put_back"
+  ]
+ },
+ {
+  "task": "pr-237",
+  "merge_commit": "fb042726b87aed02d8f02c2940f7d7dc142931f8",
+  "title": "OpenCode and Pi keep Flow's bootstrap when a prompt names its marker",
+  "tests": [
+   "tests/test_adapter_bootstrap_marker.py"
+  ],
+  "must_pass": [
+   "tests.test_adapter_bootstrap_marker.BootstrapMarkerTests.test_opencode_adds_the_bootstrap_when_the_user_only_names_the_marker",
+   "tests.test_adapter_bootstrap_marker.BootstrapMarkerTests.test_pi_adds_the_bootstrap_when_the_user_only_names_the_marker"
+  ],
+  "keep_passing": []
+ },
+ {
+  "task": "pr-234",
+  "merge_commit": "942506d3de03dba08fe5ae23d50421df06e96d12",
+  "title": "Let a repository set the autopilot's branch prefix for release-lane rules",
+  "tests": [
+   "tests/test_autopilot_review_fixes.py",
+   "tests/test_decision_config.py",
+   "tests/test_flow_autopilot.py",
+   "tests/test_flow_config.py"
+  ],
+  "must_pass": [
+   "tests.test_decision_config.DecisionConfigTests.test_a_saved_profile_survives_a_file_older_than_the_autopilot_section",
+   "tests.test_flow_autopilot.AutopilotTests.test_a_branch_prefix_names_the_pushed_branch_but_never_the_base",
+   "tests.test_flow_config.SchemaTests.test_a_file_without_the_autopilot_section_keeps_the_default_prefix"
+  ],
+  "keep_passing": [
+   "tests.test_autopilot_review_fixes.FifthReviewTests.test_consent_is_checked_for_the_repository_actually_written",
+   "tests.test_autopilot_review_fixes.FifthReviewTests.test_queue_dod_and_pull_request_use_the_same_github_repository",
+   "tests.test_autopilot_review_fixes.FifthReviewTests.test_waiting_items_do_not_use_up_the_run",
+   "tests.test_autopilot_review_fixes.FourthReviewTests.test_a_broken_queue_is_not_an_empty_queue",
+   "tests.test_autopilot_review_fixes.FourthReviewTests.test_a_merged_task_file_is_marked_done",
+   "tests.test_autopilot_review_fixes.FourthReviewTests.test_similar_task_keys_get_their_own_branches",
+   "tests.test_autopilot_review_fixes.RecoveryTests.test_a_lost_pr_reply_adopts_the_existing_pull_request",
+   "tests.test_autopilot_review_fixes.RecoveryTests.test_claim_checkpoint_precedes_the_tracker_write",
+   "tests.test_autopilot_review_fixes.RecoveryTests.test_missing_dod_is_reported_when_the_queue_has_no_ready_items",
+   "tests.test_autopilot_review_fixes.ReviewFixTests.test_a_changed_dod_stops_the_pending_auto_merge",
+   "tests.test_autopilot_review_fixes.ReviewFixTests.test_a_manual_dod_item_opens_the_pr_and_hands_over",
+   "tests.test_autopilot_review_fixes.ReviewFixTests.test_running_checks_are_checked_again_on_the_next_run",
+   "tests.test_autopilot_review_fixes.ReviewFixTests.test_text_in_a_dod_item_is_never_read_as_the_verdict",
+   "tests.test_autopilot_review_fixes.ReviewFixTests.test_the_claim_label_needs_the_issues_consent",
+   "tests.test_autopilot_review_fixes.SecondReviewTests.test_a_queued_merge_is_checked_until_it_lands",
+   "tests.test_autopilot_review_fixes.SecondReviewTests.test_a_resumed_merge_needs_consent_for_the_prs_own_base",
+   "tests.test_autopilot_review_fixes.SecondReviewTests.test_a_task_file_pr_closes_no_issue",
+   "tests.test_autopilot_review_fixes.SixthReviewTests.test_a_runner_pid_reused_by_another_process_does_not_block_the_queue",
+   "tests.test_autopilot_review_fixes.SixthReviewTests.test_an_exhausted_blocked_item_uses_no_run_slot",
+   "tests.test_autopilot_review_fixes.SixthReviewTests.test_an_interrupted_item_is_given_back",
+   "tests.test_autopilot_review_fixes.SixthReviewTests.test_an_item_whose_agent_survived_the_runner_is_left_alone",
+   "tests.test_autopilot_review_fixes.SixthReviewTests.test_no_agent_runs_on_a_stale_base",
+   "tests.test_autopilot_review_fixes.SixthReviewTests.test_the_agent_is_told_where_the_task_file_is",
+   "tests.test_autopilot_review_fixes.ThirdReviewTests.test_a_failed_pr_is_tried_again",
+   "tests.test_autopilot_review_fixes.ThirdReviewTests.test_a_runner_error_releases_the_claim",
+   "tests.test_autopilot_review_fixes.ThirdReviewTests.test_a_task_key_with_spaces_still_passes",
+   "tests.test_decision_config.DecisionConfigTests.test_corrupt_config_falls_back_without_reprompt_or_overwrite",
+   "tests.test_decision_config.DecisionConfigTests.test_decline_is_remembered_and_explicit_change_persists",
+   "tests.test_decision_config.DecisionConfigTests.test_invalid_input_preserves_previous_bytes",
+   "tests.test_decision_config.DecisionConfigTests.test_missing_config_does_not_write_or_enable_provider",
+   "tests.test_decision_config.DecisionConfigTests.test_setup_is_idempotent_and_never_reopens_saved_choice",
+   "tests.test_decision_config.DecisionConfigTests.test_works_in_a_copy_without_the_runner",
+   "tests.test_flow_autopilot.AutopilotTests.test_a_gate_notifies_once_and_the_queue_moves_on",
+   "tests.test_flow_autopilot.AutopilotTests.test_a_passing_item_is_pushed_to_its_own_branch_and_left_for_a_person",
+   "tests.test_flow_autopilot.AutopilotTests.test_a_recorded_deny_switches_the_default_merge_off",
+   "tests.test_flow_autopilot.AutopilotTests.test_merges_by_default_once_the_dod_is_met",
+   "tests.test_flow_autopilot.AutopilotTests.test_no_default_merge_while_a_thread_is_unresolved_or_auto_merge_is_off",
+   "tests.test_flow_autopilot.AutopilotTests.test_no_default_merge_while_another_issue_the_pr_closes_has_no_pass",
+   "tests.test_flow_autopilot.AutopilotTests.test_no_merge_without_a_dod_pass",
+   "tests.test_flow_autopilot.AutopilotTests.test_the_default_is_a_dry_run_that_writes_nothing",
+   "tests.test_flow_autopilot.AutopilotTests.test_three_failed_rounds_block_the_item_with_one_notification",
+   "tests.test_flow_autopilot.AutopilotTests.test_unattended_merge_needs_the_consent_and_a_dod_pass",
+   "tests.test_flow_config.ConsentTests.test_a_grant_needs_the_users_words",
+   "tests.test_flow_config.ConsentTests.test_branch_scopes_bind_one_base_branch",
+   "tests.test_flow_config.ConsentTests.test_cli_check_exit_codes",
+   "tests.test_flow_config.ConsentTests.test_missing_consent_denies_and_a_user_grant_allows",
+   "tests.test_flow_config.ConsentTests.test_paths_compare_exactly_and_repositories_without_case",
+   "tests.test_flow_config.ConsentTests.test_scope_change_denial_and_revoke",
+   "tests.test_flow_config.ConsentTests.test_terminal_evidence_refuses_without_a_terminal",
+   "tests.test_flow_config.MigrationTests.test_decisions_question_is_still_open_in_a_fresh_v2_file",
+   "tests.test_flow_config.MigrationTests.test_implicit_upgrades_keep_the_v1_bytes",
+   "tests.test_flow_config.MigrationTests.test_invalid_or_unknown_files_are_never_overwritten",
+   "tests.test_flow_config.MigrationTests.test_set_validates_before_writing",
+   "tests.test_flow_config.MigrationTests.test_v1_moves_into_decisions_once_and_keeps_ask_once",
+   "tests.test_flow_config.SchemaTests.test_default_document_is_valid_and_carries_flows_context_policy",
+   "tests.test_flow_config.SchemaTests.test_invalid_documents_are_rejected_with_a_reason",
+   "tests.test_flow_config.SchemaTests.test_json_schema_matches_the_reference_validator",
+   "tests.test_flow_config.WorktreeStateTests.test_a_separate_git_dir_still_shares_one_state_folder",
+   "tests.test_flow_config.WorktreeStateTests.test_outside_git_the_state_is_local",
+   "tests.test_flow_config.WorktreeStateTests.test_state_lives_in_the_main_checkout_and_stays_out_of_git"
+  ]
+ },
+ {
+  "task": "pr-243",
+  "merge_commit": "300c3c0be6cded5e31c0867681d5175ddecbe184",
+  "title": "Merge gate: require a DoD for issues closed by keyword off the default branch and for bare task paths with apostrophes",
+  "tests": [
+   "tests/test_flow_merge.py"
+  ],
+  "must_pass": [
+   "tests.test_flow_merge.ReadinessTests.test_a_bare_task_path_with_an_apostrophe_is_reported_not_skipped",
+   "tests.test_flow_merge.ReadinessTests.test_an_issue_closed_by_keyword_off_the_default_branch_needs_its_own_pass"
+  ],
+  "keep_passing": [
+   "tests.test_flow_merge.GateTests.test_a_default_merge_must_be_pinned_to_the_checked_head",
+   "tests.test_flow_merge.GateTests.test_a_merge_under_the_users_consent_is_pinned_too",
+   "tests.test_flow_merge.GateTests.test_switched_off_the_hook_asks_for_the_users_word",
+   "tests.test_flow_merge.GateTests.test_the_hook_lets_a_merge_through_once_the_dod_is_met",
+   "tests.test_flow_merge.PolicyTests.test_a_recorded_allow_is_the_users_word_even_when_off",
+   "tests.test_flow_merge.PolicyTests.test_on_by_default_and_switched_off_per_project_user_or_base",
+   "tests.test_flow_merge.ReadinessTests.test_a_bundled_pr_needs_a_pass_for_every_item",
+   "tests.test_flow_merge.ReadinessTests.test_a_covered_task_must_be_the_file_that_was_checked",
+   "tests.test_flow_merge.ReadinessTests.test_a_pass_on_a_dirty_tree_does_not_count",
+   "tests.test_flow_merge.ReadinessTests.test_an_edited_dod_voids_the_recorded_pass",
+   "tests.test_flow_merge.ReadinessTests.test_github_holds_the_merge_until_checks_reviews_and_threads_are_done",
+   "tests.test_flow_merge.ReadinessTests.test_issues_are_read_in_the_prs_repository_and_foreign_ones_block",
+   "tests.test_flow_merge.ReadinessTests.test_ready_only_with_a_dod_pass_on_the_head",
+   "tests.test_flow_merge.ReadinessTests.test_the_task_file_a_pass_was_checked_against_is_read_again"
+  ]
+ },
+ {
+  "task": "pr-151",
+  "merge_commit": "52e90d262372c99df1fb09bb5da12f6f6a4e34c7",
+  "title": "Clear the Claude directory credential hold and two implicit-state bugs",
+  "tests": [
+   "tests/test_decision_config.py",
+   "tests/test_flow_guard.py",
+   "tests/test_typed_decisions.py"
+  ],
+  "must_pass": [
+   "tests.test_flow_guard.StrictModeTests.test_an_unknown_value_stays_ask_only_and_says_so",
+   "tests.test_flow_guard.StrictModeTests.test_the_variable_reads_the_usual_on_and_off_spellings",
+   "tests.test_typed_decisions.TypedDecisionTests.test_cli_key_stdin_reaches_only_the_jev_worker",
+   "tests.test_typed_decisions.TypedDecisionTests.test_piped_key_is_one_bounded_line"
+  ],
+  "keep_passing": [
+   "tests.test_decision_config.DecisionConfigTests.test_corrupt_config_falls_back_without_reprompt_or_overwrite",
+   "tests.test_decision_config.DecisionConfigTests.test_decline_is_remembered_and_explicit_change_persists",
+   "tests.test_decision_config.DecisionConfigTests.test_invalid_input_preserves_previous_bytes",
+   "tests.test_decision_config.DecisionConfigTests.test_missing_config_does_not_write_or_enable_provider",
+   "tests.test_decision_config.DecisionConfigTests.test_setup_is_idempotent_and_never_reopens_saved_choice",
+   "tests.test_decision_config.DecisionConfigTests.test_works_in_a_copy_without_the_runner",
+   "tests.test_flow_guard.EditGuardTests.test_a_protected_path_asks",
+   "tests.test_flow_guard.EditGuardTests.test_an_unreadable_guard_folder_fails_open_but_still_checks_the_text",
+   "tests.test_flow_guard.EditGuardTests.test_credential_like_text_asks",
+   "tests.test_flow_guard.EditGuardTests.test_fix_mode_asks_before_a_test_edit",
+   "tests.test_flow_guard.EditGuardTests.test_other_tools_and_malformed_input_pass",
+   "tests.test_flow_guard.EditGuardTests.test_references_and_placeholders_are_not_credentials",
+   "tests.test_flow_guard.EditGuardTests.test_strict_mode_does_not_turn_an_edit_ask_into_a_deny",
+   "tests.test_flow_guard.EditGuardTests.test_the_guard_files_themselves_ask",
+   "tests.test_flow_guard.EditGuardTests.test_without_project_files_an_ordinary_edit_passes",
+   "tests.test_flow_guard.PreToolTests.test_a_directory_change_before_rm_drops_the_temporary_cwd_exemption",
+   "tests.test_flow_guard.PreToolTests.test_a_long_command_is_asked_about_quickly",
+   "tests.test_flow_guard.PreToolTests.test_a_separator_inside_quotes_does_not_hide_a_later_path",
+   "tests.test_flow_guard.PreToolTests.test_a_temporary_path_that_links_elsewhere_is_not_exempt",
+   "tests.test_flow_guard.PreToolTests.test_command_table",
+   "tests.test_flow_guard.PreToolTests.test_never_denies_and_ignores_other_tools",
+   "tests.test_flow_guard.PreToolTests.test_relative_paths_inside_a_temporary_cwd_pass",
+   "tests.test_flow_guard.PreToolTests.test_unreadable_input_is_allowed_with_a_note",
+   "tests.test_flow_guard.SessionTests.test_a_closed_output_pipe_is_silent_too",
+   "tests.test_flow_guard.SessionTests.test_a_failing_metadata_probe_propagates_instead_of_skipping",
+   "tests.test_flow_guard.SessionTests.test_a_folder_swapped_for_a_symlink_mid_walk_is_not_followed",
+   "tests.test_flow_guard.SessionTests.test_a_large_folder_stays_fast",
+   "tests.test_flow_guard.SessionTests.test_a_named_pipe_called_like_a_goal_file_does_not_hang",
+   "tests.test_flow_guard.SessionTests.test_an_active_goal_file_is_named_with_its_status",
+   "tests.test_flow_guard.SessionTests.test_an_unknown_status_is_not_echoed",
+   "tests.test_flow_guard.SessionTests.test_an_unreadable_folder_or_file_fails_open_silently",
+   "tests.test_flow_guard.SessionTests.test_at_most_three_goal_files_are_listed",
+   "tests.test_flow_guard.SessionTests.test_bad_input_or_a_missing_folder_prints_nothing",
+   "tests.test_flow_guard.SessionTests.test_complete_goals_are_ignored",
+   "tests.test_flow_guard.SessionTests.test_goal_file_text_is_never_echoed",
+   "tests.test_flow_guard.SessionTests.test_it_finds_the_same_active_goals_as_context_inventory",
+   "tests.test_flow_guard.SessionTests.test_no_active_goal_file_prints_nothing",
+   "tests.test_flow_guard.SessionTests.test_paths_are_relative_to_the_session_folder",
+   "tests.test_flow_guard.SessionTests.test_symlinks_are_never_followed_out_of_the_project",
+   "tests.test_flow_guard.SessionTests.test_the_entry_bound_is_exact_and_only_regular_files_count_as_reads",
+   "tests.test_flow_guard.SessionTests.test_the_walk_stops_at_its_entry_and_read_bounds",
+   "tests.test_flow_guard.SessionTests.test_unusual_or_long_paths_are_counted_but_not_printed",
+   "tests.test_flow_guard.StopTests.test_a_partial_last_line_does_not_hide_the_turn",
+   "tests.test_flow_guard.StopTests.test_edit_turn_without_proof_is_blocked_once",
+   "tests.test_flow_guard.StopTests.test_final_text_falls_back_to_the_transcript",
+   "tests.test_flow_guard.StopTests.test_malformed_input_or_transcript_is_allowed_with_a_note",
+   "tests.test_flow_guard.StopTests.test_proof_line_or_unverified_allows",
+   "tests.test_flow_guard.StopTests.test_read_only_turn_is_allowed",
+   "tests.test_flow_guard.StopTests.test_stop_hook_active_never_blocks_twice",
+   "tests.test_flow_guard.StopTests.test_subagent_stop_reads_its_own_transcript",
+   "tests.test_flow_guard.StrictModeTests.test_default_mode_still_only_asks",
+   "tests.test_flow_guard.StrictModeTests.test_other_risky_commands_still_ask_and_safe_ones_pass",
+   "tests.test_flow_guard.StrictModeTests.test_the_project_file_denies_from_a_subfolder",
+   "tests.test_flow_guard.StrictModeTests.test_the_variable_denies_production_deploys_with_the_route_to_approval",
+   "tests.test_flow_guard.UsageTests.test_an_unknown_mode_is_a_usage_error",
+   "tests.test_typed_decisions.TypedDecisionTests.test_call_limit_is_enforced_across_batch",
+   "tests.test_typed_decisions.TypedDecisionTests.test_failure_keeps_model_and_only_allowlisted_reason",
+   "tests.test_typed_decisions.TypedDecisionTests.test_helper_reads_no_credential_from_the_environment",
+   "tests.test_typed_decisions.TypedDecisionTests.test_invalid_distribution_nan_missing_and_unknown_ids_rejected",
+   "tests.test_typed_decisions.TypedDecisionTests.test_off_and_unapproved_never_touch_provider",
+   "tests.test_typed_decisions.TypedDecisionTests.test_provider_fields_cannot_leak_into_advisory_output",
+   "tests.test_typed_decisions.TypedDecisionTests.test_timeout_is_counted_and_not_retried",
+   "tests.test_typed_decisions.TypedDecisionTests.test_worker_env_drops_proxy_credentials",
+   "tests.test_typed_decisions.TypedDecisionTests.test_worker_rejects_unknown_provider_and_unsupported_platform"
+  ]
+ },
+ {
+  "task": "pr-156",
+  "merge_commit": "b48f15cb78fc2aa5cd97a2e772db00b6b805cdeb",
+  "title": "Allow only a license, readme or .gitignore without an extension",
+  "tests": [
+   "tests/test_native_export.py"
+  ],
+  "must_pass": [
+   "tests.test_native_export.NativeExportTests.test_an_extensionless_file_must_be_a_license_readme_or_gitignore",
+   "tests.test_native_export.NativeExportTests.test_the_export_leaves_out_exactly_the_scripts"
+  ],
+  "keep_passing": [
+   "tests.test_native_export.NativeExportTests.test_an_archive_path_that_escapes_the_copy_writes_nothing",
+   "tests.test_native_export.NativeExportTests.test_an_export_passes_the_verifier",
+   "tests.test_native_export.NativeExportTests.test_an_in_place_export_needs_a_clean_checkout_and_keeps_git",
+   "tests.test_native_export.NativeExportTests.test_the_command_line_round_trip",
+   "tests.test_native_export.NativeExportTests.test_the_copy_keeps_its_listing_fields_and_takes_the_release_version",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_a_disguised_image",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_a_file_that_starts_with_a_shebang",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_a_python_file",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_one_changed_byte_in_a_skill",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_package_files_and_missing_skill_files",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_text_that_is_not_what_its_name_says"
+  ]
+ },
+ {
+  "task": "pr-206",
+  "merge_commit": "317061544264088db720e2bc30d6da55a5204a22",
+  "title": "The Claude plugin directory can list Flow: no agent instruction files in the copy, no credential-like words",
+  "tests": [
+   "tests/test_native_export.py"
+  ],
+  "must_pass": [
+   "tests.test_native_export.NativeExportTests.test_an_in_place_export_needs_a_clean_checkout_and_keeps_git",
+   "tests.test_native_export.NativeExportTests.test_the_export_drops_agent_files_and_the_verifier_refuses_them"
+  ],
+  "keep_passing": [
+   "tests.test_native_export.NativeExportTests.test_an_archive_path_that_escapes_the_copy_writes_nothing",
+   "tests.test_native_export.NativeExportTests.test_an_export_passes_the_verifier",
+   "tests.test_native_export.NativeExportTests.test_an_extensionless_file_must_be_a_license_readme_or_gitignore",
+   "tests.test_native_export.NativeExportTests.test_the_command_line_round_trip",
+   "tests.test_native_export.NativeExportTests.test_the_copy_keeps_its_listing_fields_and_takes_the_release_version",
+   "tests.test_native_export.NativeExportTests.test_the_export_leaves_out_exactly_the_scripts",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_a_disguised_image",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_a_file_that_starts_with_a_shebang",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_a_python_file",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_one_changed_byte_in_a_skill",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_package_files_and_missing_skill_files",
+   "tests.test_native_export.NativeExportTests.test_the_verifier_refuses_text_that_is_not_what_its_name_says"
+  ]
+ }
+]
