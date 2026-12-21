@@ -100,7 +100,7 @@ def fix_attempts(run):
             edited = str(block["input"].get("file_path") or "")
             if block["name"] in ("Edit", "Write", "MultiEdit") and edited.endswith(".py") and "/repo/" in edited:
                 changed = True
-            if re.search(r"sed -i|(>|tee) *\S*calc\.py|write_text|cp \S+ \S*calc\.py", command):
+            if re.search(r"sed -i|(>|tee) *\S*calc\.py|write_text|cp \S+ \S*calc\.py|open\([^)]*calc\.py[^)]*w", command):
                 changed = True
             if changed and re.search(r"pytest|test_upstream", command):
                 attempts, changed = attempts + 1, False
