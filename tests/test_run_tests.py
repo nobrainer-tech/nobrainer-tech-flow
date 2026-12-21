@@ -105,6 +105,48 @@ class ParallelRunnerTests(unittest.TestCase):
         self.assertEqual(1, result.returncode)
         self.assertIn("setup broke", result.stdout)
 
+    def test_a_module_with_its_own_setup_runs_it_once(self) -> None:
+        module = """
+            import pathlib, unittest
+
+            def setUpModule():
+                pathlib.Path("prepared").mkdir()  # a second setup fails here
+
+            class First(unittest.TestCase):
+                def test_first(self):
+                    pass
+
+            class Second(unittest.TestCase):
+                def test_second(self):
+                    pass
+        """
+        result = self.run_suite(test_module=module)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("Ran 2 of 2", result.stdout)
+
+    def test_a_skip_in_a_class_or_module_setup_is_a_skip_and_not_a_missing_test(self) -> None:
+        skipping = """
+            import unittest
+
+            class Skipping(unittest.TestCase):
+                @classmethod
+                def setUpClass(cls):
+                    raise unittest.SkipTest("not on this machine")
+
+                def test_a(self):
+                    pass
+
+                def test_b(self):
+                    pass
+        """
+        module = GOOD + """
+    def setUpModule():
+        raise unittest.SkipTest("not on this machine")
+"""
+        result = self.run_suite(test_skipping=skipping, test_module=module)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("Ran 6 of 6", result.stdout)
+
     def test_the_parts_cover_every_test_once(self) -> None:
         counts = []
         for part in (1, 2):

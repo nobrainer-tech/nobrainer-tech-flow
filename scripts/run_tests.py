@@ -44,22 +44,32 @@ def flatten(suite: unittest.TestSuite) -> list[unittest.TestCase]:
     return cases
 
 
-def shares_setup(case: unittest.TestCase) -> bool:
-    """The class or its module prepares something once for all of its tests."""
+def unit_key(case: unittest.TestCase) -> str:
+    """The module or the class when it prepares something once for all of its tests, else the test."""
 
-    module = sys.modules[type(case).__module__]
-    return (type(case).setUpClass.__func__ is not unittest.TestCase.setUpClass.__func__
-            or hasattr(module, "setUpModule"))
+    kind = type(case)
+    if hasattr(sys.modules[kind.__module__], "setUpModule"):
+        return kind.__module__
+    if kind.setUpClass.__func__ is not unittest.TestCase.setUpClass.__func__:
+        return f"{kind.__module__}.{kind.__qualname__}"
+    return case.id()
 
 
 def units(cases: list[unittest.TestCase]) -> list[list[str]]:
-    """What one worker takes at a time: a single test, or a class whose tests share a setup."""
+    """What one worker takes at a time: a single test, or all tests that share a setup."""
 
     grouped: dict[str, list[str]] = {}
     for case in cases:
-        key = f"{type(case).__module__}.{type(case).__qualname__}" if shares_setup(case) else case.id()
-        grouped.setdefault(key, []).append(case.id())
+        grouped.setdefault(unit_key(case), []).append(case.id())
     return list(grouped.values())
+
+
+def skipped_by_setup(names: list[str], result: unittest.TestResult) -> int:
+    """Tests of NAMES that a skip in setUpClass or setUpModule left out; unittest does not count them."""
+
+    owners = [test.id().partition("(")[2].rstrip(")") + "." for test, _ in result.skipped
+              if test.id().startswith(("setUpClass (", "setUpModule ("))]
+    return sum(name.startswith(tuple(owners)) for name in names)
 
 
 def shard(value: str) -> tuple[int, int]:
@@ -70,7 +80,7 @@ def shard(value: str) -> tuple[int, int]:
 
 
 def run_unit(names: list[str]) -> tuple[int, int, bool, float, str]:
-    """Run NAMES here: tests run, tests skipped, success, seconds and the captured output."""
+    """Run NAMES here: tests accounted for, skips, success, seconds and the captured output."""
 
     started = time.monotonic()
     sys.stdout.flush()
@@ -91,7 +101,8 @@ def run_unit(names: list[str]) -> tuple[int, int, bool, float, str]:
             os.close(kept[1])
         output.seek(0)
         text = output.read().decode("utf-8", "replace")
-    return result.testsRun, len(result.skipped), result.wasSuccessful(), time.monotonic() - started, text
+    left_out = skipped_by_setup(names, result)
+    return result.testsRun + left_out, len(result.skipped), result.wasSuccessful(), time.monotonic() - started, text
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -134,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         waiting = {pool.submit(run_unit, names): names for names in work}
         for future in concurrent.futures.as_completed(waiting):
             names = waiting[future]
-            label = names[0] if len(names) == 1 else f"{names[0].rpartition('.')[0]} ({len(names)} tests)"
+            label = names[0] if len(names) == 1 else f"{os.path.commonprefix(names).rpartition('.')[0]} ({len(names)} tests)"
             try:
                 count, omitted, passed, seconds, text = future.result()
             except BrokenProcessPool:
