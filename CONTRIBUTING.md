@@ -47,7 +47,7 @@ not ordinary prose.
 ```bash
 python3 scripts/validate_skills.py
 python3 scripts/validate_skills.py --suite
-python3 -m unittest discover -s tests -v
+python3 scripts/run_tests.py
 gitleaks git --pre-commit --staged --redact --no-banner --ignore-gitleaks-allow
 ```
 
