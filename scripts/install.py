@@ -93,9 +93,9 @@ def quote(value: str) -> str:
 
 
 def script(name: str) -> str:
-    """A command for one of these scripts that works from any folder."""
+    """A command for one of these scripts that works from any folder, in Git Bash on Windows too."""
 
-    return f"{PYTHON} {quote(str(ROOT / 'scripts' / name))}"
+    return f"{PYTHON} {quote((ROOT / 'scripts' / name).as_posix())}"
 
 
 def setup_command() -> str:
