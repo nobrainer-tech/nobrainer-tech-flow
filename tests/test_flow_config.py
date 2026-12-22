@@ -81,6 +81,8 @@ class SchemaTests(unittest.TestCase):
                                                "large_task_window_tokens": 300000}},
             "context key missing": {"context": {"compact_after_task_tokens": None, "safety_window_tokens": None}},
             "consent in the repository": {"consents": {"auto_merge": {"decision": "allow"}}},
+            "optional checks as text": {"pr": {"open": "ask", "auto_merge": True, "optional_checks": "review"}},
+            "optional check without a name": {"pr": {"open": "ask", "auto_merge": True, "optional_checks": [None]}},
             "too many workers": {"workers": {"series": "reuse", "max_parallel": 99}},
             "empty branch prefix": {"autopilot": {"branch_prefix": ""}},
             "branch prefix with dots": {"autopilot": {"branch_prefix": "release/../main-"}},
@@ -106,6 +108,15 @@ class SchemaTests(unittest.TestCase):
             self.assertEqual({"branch_prefix": "autopilot/"}, loaded["autopilot"])
             flow_config.set_values(path, ["autopilot.branch_prefix=release/autopilot-"])
             self.assertEqual("release/autopilot-", flow_config.load(path)[1]["autopilot"]["branch_prefix"])
+
+    def test_a_file_without_optional_checks_stays_valid_and_every_check_counts(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            path = Path(raw) / "flow.json"
+            document = json.loads(json.dumps(flow_config.DEFAULT))
+            del document["pr"]["optional_checks"]
+            path.write_text(json.dumps(document), encoding="utf-8")
+            status, loaded = flow_config.load(path)
+            self.assertEqual(("V2", []), (status, loaded["pr"]["optional_checks"]))
 
 
 class MigrationTests(unittest.TestCase):
