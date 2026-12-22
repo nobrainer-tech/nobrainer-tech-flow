@@ -10,6 +10,15 @@
   also in GitHub Actions and GitLab CI. `requires_flow` names the oldest Flow a pack works with,
   so an older one says "update Flow" instead of failing on a key it does not know. Guide:
   `skills/nobrainer-tech-flow/references/packs.md`.
+- **The undo command printed after `npx` works.** It named `scripts/install.py`, a file an npm user
+  does not have. It now reads `npx nobrainer-tech-flow@<version> --client <client> --undo --apply`,
+  and every command and document the installers print works from any folder.
+- **The model advisor answers from an old snapshot.** Two weeks after its fetch date
+  `recommend_flow_model` returned an empty list. It now ranks the models it has and marks the answer
+  `expired: true` with the date. The snapshot is from 2026-12-22, and a measured model stays listed
+  until its successor has scores.
+- **One command installs the Claude Code plugin**: `claude plugin install nobrainer-tech-flow
+  --marketplace nobrainer-tech/nobrainer-tech-flow` (Claude Code 2.1.292 or later).
 - **Shorter writing and decision skills.** `nobrainer-writing` says what good text does instead of
   prescribing six passes and an eight-line form. `decide` asks two questions about its leading option;
   the blind attack and three mechanisms stay for `deep decide`. In paired runs both kept their results.

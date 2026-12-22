@@ -428,10 +428,16 @@ claude plugin install nobrainer-tech-flow@nobrainer-tech
 ```
 
 The path is the checkout pinned to a reviewed commit in "Safe default" above.
-`claude plugin marketplace add nobrainer-tech/nobrainer-tech-flow` tracks the
-default branch instead, so prefer it only where that is acceptable. The same
-commands work inside a session as `/plugin marketplace add ...` and
-`/plugin install ...`. A plugin namespaces its skills, so the entry point is
+To follow the default branch instead, where that is acceptable, one command adds
+the marketplace and installs the plugin (Claude Code 2.1.292 or later; in a session,
+`/plugin install` with the same arguments):
+
+```bash
+claude plugin install nobrainer-tech-flow --marketplace nobrainer-tech/nobrainer-tech-flow
+```
+
+An older client runs `claude plugin marketplace add nobrainer-tech/nobrainer-tech-flow` first,
+then the second command above. A plugin namespaces its skills, so the entry point is
 `/nobrainer-tech-flow:nobrainer-tech-flow`; skills installed with
 `--client claude` keep the plain `/nobrainer-tech-flow`. Either way the model
 can also load the skill by name. The `$` forms are Codex syntax; the Codex section

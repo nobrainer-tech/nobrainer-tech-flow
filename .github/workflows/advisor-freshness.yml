@@ -1,7 +1,7 @@
 name: Advisor snapshot freshness
 
-# The model advisor (recommend_flow_model) refuses its benchmark snapshot 14 days after the
-# fetch time and then returns an empty shortlist. Tests pin the clock, so Validate never sees
+# From 14 days after the fetch time the model advisor (recommend_flow_model) marks its answers as
+# expired, because newer models may be missing. Tests pin the clock, so Validate never sees
 # that coming. This read-only job fails once fewer than 3 days of validity remain; refresh the
 # snapshot and redeploy as described in mcp/docs/DEPLOY.md, section 6. It checks nothing about
 # a pull request, so it is deliberately not part of Validate.
