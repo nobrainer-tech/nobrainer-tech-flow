@@ -298,7 +298,7 @@ Prompt: "With NoBrainer Tech Flow: I use Codex and Claude Code. Recommend a mode
 
 Expected tools: recommend_flow_model
 
-Expected result: The case-insensitive legacy Coding alias returns task terminal-coding with a nonempty top-3 shortlist, quality, cost and time from the pinned benchmark snapshot, its date, expiry and the source URL. If the snapshot has expired, the result is expired: true with an empty shortlist and a refresh note
+Expected result: The case-insensitive legacy Coding alias returns task terminal-coding with a nonempty top-3 shortlist, quality, cost and time from the pinned benchmark snapshot, its date, expiry and the source URL. If the snapshot has expired, the same fields come back with expired: true and a note that names the date of the data
 
 Call `recommend_flow_model`
 

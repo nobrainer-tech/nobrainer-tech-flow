@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The hosted model advisor keeps answering when its data is late.** `recommend_flow_model`
+  returned an empty shortlist from the 14th day after a benchmark snapshot. It now answers from
+  that snapshot, marked `expired: true` with the date of the data. The snapshot itself is from
+  2026-12-22, knows the OpenCode Go plan and keeps a measured model until its successor has scores.
 - **The merge gate waits for every check.** `flow_merge.py check` printed `MERGE_READY` while a
   test still ran or had failed, in any repository whose branch rules require no check by name.
   Now every check on the head must finish and pass. Name a helper job that tests nothing, such

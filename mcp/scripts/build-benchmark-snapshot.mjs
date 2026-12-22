@@ -62,13 +62,14 @@ export function build(source) {
   const roleOk = (m, list) => !list.some(x => modelKey(m).toLowerCase().includes(x));
   // Mirrors successorFor in task-router-core.js: an explicit successor wins, following its lineage
   // to the version the recency policy allows (currentKey); otherwise newer dated releases of the
-  // same lineage, newest first. Availability is checked per request.
+  // same lineage, newest first, except a pending one: it has no scores of its own yet, so it does
+  // not demote the measured version before it. Availability is checked per request.
   function successors(m) {
     const named = AP.successors[modelKey(m)];
     const explicit = named && P.currentKey(named, D.models);
     if (explicit) return D.models.filter(x => x.id !== m.id && modelKey(x).toLowerCase() === explicit).map(x => x.id);
     if (!dated(m)) return [];
-    return D.models.filter(x => x.id !== m.id && lineageKey(x) === lineageKey(m) && dated(x) && x.releaseDate > m.releaseDate)
+    return D.models.filter(x => x.id !== m.id && !P.isPending(x) && lineageKey(x) === lineageKey(m) && dated(x) && x.releaseDate > m.releaseDate)
       .sort((a, b) => b.releaseDate.localeCompare(a.releaseDate)).map(x => x.id);
   }
   const reachable = new Map(D.models.map(m => [m.id, routesOf(m)]).filter(([, r]) => Object.keys(r).length));

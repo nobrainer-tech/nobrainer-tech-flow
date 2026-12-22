@@ -216,7 +216,7 @@ test("finding 7: a qualified route ID keeps its provider restriction", () => {
   for (const e of out.shortlist) assert.doesNotMatch(e.model, /^openai\//, JSON.stringify(out.shortlist));
 });
 
-test("findings 8 and 11: past the website's 14-day expiry the advisor refuses, in fields trimming cannot remove", () => {
+test("findings 8 and 11: past the 14-day expiry the advisor answers, marked expired in fields trimming cannot remove", () => {
   const fetched = Date.parse(SNAPSHOT.fetched_at);
   const okay = recommendFlowModel({ task: "writing" }, new Date(fetched + 13 * 86400_000)) as Record<string, any>;
   assert.equal(okay.expired, false);
@@ -226,7 +226,8 @@ test("findings 8 and 11: past the website's 14-day expiry the advisor refuses, i
   for (const input of [{ task: "writing" }, { task: "writing", have: many }]) {
     const out = recommendFlowModel(input, late) as Record<string, any>;
     assert.equal(out.expired, true);
-    assert.deepEqual(out.shortlist, []);
+    assert.ok(out.shortlist.length > 0);
+    assert.equal(out.snapshot, SNAPSHOT.as_of);
     assert.equal(out.expires, new Date(fetched + 14 * 86400_000).toISOString().slice(0, 10));
     assert.ok(Buffer.byteLength(JSON.stringify(out)) <= 1500);
   }

@@ -7,10 +7,10 @@ const SHORTLIST = 3;
 const API_ROUTES = ['xai', 'google', 'meta', 'deepseek'];
 // The site's free OpenCode Zen plan: the zen route limited to -free model IDs.
 const FREE_ZEN = 'zenfree';
-const EXPIRED_NOTE = 'Snapshot expired. Refresh the released sources before generating a routing policy.';
+const EXPIRED_NOTE = `Data from ${S.as_of} is past its refresh date; newer models or prices may be missing.`;
 const QUALITY_FIRST = 'Quality first: highest quality lower bound; cost and time do not decide.';
 // Common names for the site's provider ids (task-app-defaults.js ROUTES) and client apps (ROUTE_META clients).
-const PROVIDER_ALIASES: Record<string, string> = { chatgpt: 'openai', 'z.ai': 'zai', glm: 'zai', grok: 'xai', gemini: 'google', 'opencode-zen': 'zen' };
+const PROVIDER_ALIASES: Record<string, string> = { chatgpt: 'openai', 'z.ai': 'zai', glm: 'zai', grok: 'xai', gemini: 'google', 'opencode-zen': 'zen', 'opencode-go': 'go' };
 const APP_ALIASES: Record<string, string> = { 'claude-code': 'claude', 'github-copilot': 'copilot', cursor: 'other', windsurf: 'other', gemini_cli: 'other', 'gemini-cli': 'other' };
 
 const keyOf = (id: string) => id.split('/').pop()?.toLowerCase() ?? '';
@@ -58,14 +58,12 @@ export function recommendFlowModel(input: unknown, now: Date = new Date()): Reco
   const task = S.jobs[req.task] ?? req.task;
   const priority = req.priority ?? 'balanced';
   const role = req.role ?? 'worker';
-  // The website refuses an expired snapshot (rank(), fetchedAt + 14 days); so does the advisor.
+  // The website refuses an expired snapshot (rank(), fetchedAt + 14 days). The advisor still
+  // answers, so a late refresh costs accuracy and not the tool, and marks the answer as expired.
   // Freshness lives in structured fields, which the note trimming in fit() never touches.
   const expiry = expiresAt();
   const fresh = { expired: !expiry || now.getTime() > expiry.getTime(), expires: expiry?.toISOString().slice(0, 10) ?? null };
-  if (fresh.expired) {
-    return { task, priority, role, ...fresh, shortlist: [], note: EXPIRED_NOTE, snapshot: S.as_of, snapshot_sha: S.sha.slice(0, 8), source: S.source };
-  }
-  const notes: string[] = [];
+  const notes: string[] = fresh.expired ? [EXPIRED_NOTE] : [];
   // Each "have" entry is a provider id (or common alias); anything else is matched as a model.
   const providers: string[] = [];
   const apps: string[] = [];

@@ -1,6 +1,6 @@
 // Read-only check: how many days of validity are left on the benchmark snapshot that
-// recommend_flow_model ships with. The advisor refuses a snapshot 14 days after its fetch
-// time (empty shortlist, `expired: true`), and the tests pin the clock, so CI never warns.
+// recommend_flow_model ships with. The advisor marks its answers `expired: true` 14 days after
+// the fetch time, and the tests pin the clock, so CI never warns.
 // Reads the same file and the same expiry rule as the server (src/advisor/snapshot.ts).
 //
 // Usage: node scripts/check-freshness.mjs [--now <ISO 8601>]
