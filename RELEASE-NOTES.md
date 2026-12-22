@@ -19,6 +19,11 @@
   until its successor has scores.
 - **One command installs the Claude Code plugin**: `claude plugin install nobrainer-tech-flow
   --marketplace nobrainer-tech/nobrainer-tech-flow` (Claude Code 2.1.292 or later).
+- **Shorter writing and decision skills.** `nobrainer-writing` says what good text does instead of
+  prescribing six passes and an eight-line form. `decide` asks two questions about its leading option;
+  the blind attack and three mechanisms stay for `deep decide`. In paired runs both kept their results.
+  The same treatment of the build and review skills did not pass its comparison, so those stay as they
+  were: `docs/evals/leaner-skills-2026-12-22.md`.
 - **The merge gate waits for every check.** `flow_merge.py check` printed `MERGE_READY` while a
   test still ran or had failed, in any repository whose branch rules require no check by name.
   Now every check on the head must finish and pass. Name a helper job that tests nothing, such

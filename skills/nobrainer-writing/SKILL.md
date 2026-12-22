@@ -94,27 +94,20 @@ caveat and call to action. Never add a source, experience, opinion, metric or
 detail that the input does not support. Route a material knowledge gap to
 `nobrainer-research`; do not cover it with fluent prose.
 
-## Write in six passes
+## What good text does
 
-1. **Outcome:** state the answer, decision, result or requested action in the
-   first useful sentence. Keep background only when the reader needs it to
-   interpret that outcome.
-2. **Structure:** group each idea once. Put decision-relevant information first.
-   Use headings, bullets or a table only when they make a real relationship
-   easier to scan than short prose.
-3. **Compression:** remove throat-clearing, repeated points, self-reference,
-   empty transitions, generic summaries and decorative detail. Merge sentences
-   only while the result remains easier to understand.
-4. **Precision:** prefer concrete nouns and precise verbs. Name the actor when it
-   clarifies responsibility. Use one term per concept and define necessary
-   jargon for the actual audience.
-5. **Voice:** match an authentic supplied sample or project guide when one
-   exists. Otherwise use a direct, calm and natural neutral voice. Adapt tone to
-   the reader's situation; technical, legal, error and safety text should not be
-   made casual for entertainment.
-6. **Integrity:** compare the final text with the meaning ledger and the user's
-   requested action. Restore anything materially lost, and remove anything that
-   cannot be traced to the input or a cited source.
+- **Outcome first:** the first useful sentence states the answer, decision, result or
+  requested action. Background stays only when the reader needs it.
+- **Each idea once,** decision-relevant information first. Headings, bullets or a table only
+  when they show a real relationship better than short prose.
+- **Nothing decorative:** no throat-clearing, self-reference, empty transitions or generic
+  summaries. Merge sentences only while the result stays easier to understand.
+- **Exact words:** concrete nouns, precise verbs, one term per concept, jargon defined for
+  the actual audience, and the actor named when it clarifies responsibility.
+- **The right voice:** an authentic sample or project guide when one exists, else direct,
+  calm and natural. Technical, legal, error and safety text is never made casual.
+- **Nothing lost or invented:** the final text matches the meaning ledger and the requested
+  action, and everything in it traces to the input or a cited source.
 
 Compress structure before swapping vocabulary. A shorter synonym cannot repair
 a paragraph with no clear purpose.
@@ -238,23 +231,11 @@ detector or claim that a person wrote the result.
 
 ## Quality gate
 
-Before returning the text, require:
-
-```text
-PURPOSE_CLEAR: PASS | FAIL
-ANSWER_OR_ACTION_FRONT_LOADED: PASS | NOT_APPLICABLE | FAIL
-MEANING_PRESERVED: PASS | NOT_APPLICABLE | FAIL
-CLAIMS_TRACEABLE: PASS | NOT_APPLICABLE | FAIL
-CAVEATS_AND_CONDITIONS_PRESERVED: PASS | NOT_APPLICABLE | FAIL
-VOICE_AND_AUDIENCE_FIT: PASS | FAIL
-VALUE_DENSITY: PASS | FAIL
-SCAN_AND_ACCESSIBILITY: PASS | NOT_APPLICABLE | FAIL
-```
-
-`VALUE_DENSITY` passes when every sentence adds a distinct fact, implication,
-instruction, decision, transition or intentional voice effect. Ask of each
-sentence: if it disappears, does meaning, evidence, tone or action materially
-change? If not, cut it.
+Check the finished text once: its purpose is clear, the answer or action comes first,
+meaning, caveats and conditions are preserved, claims are traceable, voice fits the
+audience, and it is easy to scan and accessible. Every sentence adds a distinct fact,
+implication, instruction, decision, transition or intentional voice effect; cut one whose
+loss changes nothing.
 
 A lower word count is diagnostic, not acceptance. Do not over-compress a short
 source, remove a necessary example, collapse separate conditions or hide risk.

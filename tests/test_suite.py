@@ -628,8 +628,6 @@ class SuiteTests(unittest.TestCase):
             "BRIEF",
             "references/brief-artifacts.md",
             "meaning ledger",
-            "VALUE_DENSITY",
-            "CAVEATS_AND_CONDITIONS_PRESERVED",
             "nobrainer-research",
         ):
             self.assertIn(term, text)
