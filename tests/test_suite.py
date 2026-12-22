@@ -494,7 +494,6 @@ class SuiteTests(unittest.TestCase):
             "context budget",
             "unread required surface",
             "before the first tool call, say in one line what you are about to do",
-            "give a one-line update every few tool calls",
             "never repeat the plan, unchanged state or already reported proof",
             "preserve exact commands, errors, numbers and negations",
             "persisted code, docs, commits and third-party messages",

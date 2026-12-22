@@ -98,18 +98,11 @@ Before substantial work, show the user what done means and set
 it as the host-native goal where supported. Choose the least complex capable method;
 new dependencies, abstractions, workers, skills and tests need an acceptance reason.
 Do not add a repetitive skill/mode preamble or invent unseen schemas.
-One canonical TODO owner stays visible: the host's plan or todo tool, else the Progress checklist:
-
-```text
-Progress
-- [x] Scope and acceptance are clear
-- [>] Inspecting the current caller and tests
-- [ ] Implement and verify
-Next: open the named caller and its existing test
-```
+One canonical TODO owner stays visible: the host's plan or todo tool, else the Progress checklist
+(what is done, what is in progress, what is next).
 
 Before the first tool call, say in one line what you are about to do; on longer
-runs give a one-line update every few tool calls.
+runs say what changed when it matters to the user.
 Never repeat the plan, unchanged state or already reported proof. Preserve exact
 commands, errors, numbers and negations. Persisted code, docs, commits and
 third-party messages use normal complete prose. A stale summary never authorizes a successor.
