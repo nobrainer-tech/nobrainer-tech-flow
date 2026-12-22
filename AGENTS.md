@@ -12,15 +12,17 @@ Respect host hierarchy; user instructions override skill guidelines. Apply [deli
 - Product name: nobrainer-tech-flow; repository and skill ID: `nobrainer-tech-flow`. No ritual preamble. X: `#NoBrainerTechFlow`.
 <!-- NOBRAINER-WORKFLOW:END -->
 
-`CLAUDE.md` must remain a byte-identical copy of this file.
+This file is the only source of project instructions. `CLAUDE.md` imports it and adds what
+only Claude Code needs; never copy a rule there.
 
 ## Repository map
 
 - `skills/<name>/SKILL.md` — the exact active skill portfolio.
 - `adapters/bootstrap.md` — small shared routing context, not a skill.
-- Client manifests, hooks and `.github/` — thin adapters and CI only.
-- `scripts/validate_skills.py` — portable structure and suite validator.
-- `tests/` — deterministic and behavioral regression gates.
+- `adapters/<client>/`, client manifests, `hooks/` and `.github/` — thin adapters and CI only.
+- `scripts/` — installers, validators, release checks and `run_tests.py`; `bin/` is the npm entry.
+- `mcp/` — the remote MCP server (Node 22). It ships text generated from `skills/`.
+- `tests/` — deterministic and behavioral regression gates; `docs/evals/` — scenario records.
 - `docs/COMPATIBILITY.md` and `docs/TESTING.md` — proof boundaries.
 - `docs/SKILL_CURATION.md` — admission, ownership and retirement decisions.
 - `docs/RELEASING.md`: releases and channel readback.
@@ -41,7 +43,8 @@ The name is lowercase kebab-case, no longer than 64 characters, and equals its d
 Keep bodies operational and client-neutral. Use relative links. Put long detail
 in focused `references/` files and deterministic helpers in `scripts/`.
 Never depend on a user's filesystem, account, private host or current model name.
-Canonical public templates and examples use English; task-shaped `BRIEF` artifacts expose explicit `Description` and `Definition of Done (DoD)` fields, and `Acceptance` criteria use sequential IDs such as `AC01` and `AC02`; bug reports and `COMMENT`s use one composite `ENV:` block with `Name` (`QA`, `DEV`, `TEST`, `PROD`, `PREPROD`, `BETA` or `UNKNOWN`), `URL` and `User`, while bug reports keep `Description`, `Steps to reproduce`, `Current behavior` and `Expected behavior` as separate fields and omit speculative workaround/root-cause fields; surface proof is separate: API uses a copyable `curl` request (method, URL, headers and body) plus response, DB uses separate read-only `Query`/`Result` code blocks, and UI uses `Evidence` for a screenshot or MP4 plus an optional HAR when the page-load/request chain matters; missing required proof returns `INPUT_REQUIRED`.
+Canonical public templates and examples use English; briefs, bug reports and comments follow
+`skills/nobrainer-writing/references/brief-artifacts.md`.
 The active portfolio is exactly eighteen `nobrainer-*` skills (plus pinned companion `can-do`). A permanent skill must own a recurring cross-project boundary that no current skill or maintained native capability owns. Popularity alone never justifies one.
 
 ## Delivery workflow
@@ -129,7 +132,7 @@ Load a specialist only when its boundary is active:
 - Writing owns material user-facing prose; tiny clear answers stay direct.
 
 MAIN coordinates, integrates and verifies scoped worker edits. Visible conversations require explicit request or authorized MAIN restart; workers cannot spawn successors.
-On Flow entry, date the title from verified creation time, preserve it on resume and assess context. Health benefit can qualify restart without economic payback; verify takeover by ID and never resume a retired writer. See Sessions for ` | started DD-MM` formatting and timezone.
+On Flow entry, date the title from verified creation time, preserve it on resume and assess context. Never resume a retired writer. Sessions owns restart, takeover and title format.
 
 ## Problems and research
 
@@ -178,11 +181,18 @@ Required baseline commands:
 ```bash
 python3 scripts/validate_skills.py
 python3 scripts/validate_skills.py --suite
-python3 -m unittest discover -s tests -v
+python3 scripts/run_tests.py
 gitleaks git --pre-commit --staged --redact --no-banner --ignore-gitleaks-allow
 ```
 
-Run changed scripts directly, syntax-check them and inspect `git diff --check`.
+`run_tests.py tests.test_x` runs one module. Run changed scripts directly, syntax-check them
+and inspect `git diff --check`. CI also needs:
+
+- a new or updated record in `docs/evals/` when `skills/`, `adapters/`, `references/`, this
+  file or `CLAUDE.md` changes: `python3 scripts/check_eval_coverage.py origin/main HEAD`
+  (after the commit);
+- in `mcp/`, after a change there or in `skills/`: `npm ci`, `npm run build:content`,
+  `npm run build:skills` and `npm test`, with the generated files committed.
 
 ## Public-clean and Git
 
@@ -199,7 +209,9 @@ identities and backup paths.
 Never silently publish, spend, contact people, delete data, alter credentials,
 deploy or mutate production. Preserve unrelated dirty work.
 
-Never commit directly to `main`. Use a focused `codex/` branch and PR.
-Commit, push, PR and merge (after a `Ready` DoD) need
-current-task authority; tag and release require their own owner gate. Before
-handoff report the scoped diff, checks, runtime limits, rollback and one next action.
+Never commit directly to `main`. Use a focused `fix/`, `docs/` or `codex/` branch and a
+PR; the repository autopilot uses `autopilot/`. Commit, push, PR and merge need current-task
+authority. A PR merges once its DoD is met on the head commit: `flow_dod.py check`, then
+`flow_merge.py check <PR>` (`skills/nobrainer-tech-flow/scripts/`). Tags, releases, npm
+and directory publication wait for the owner. Before handoff report the scoped diff, checks,
+runtime limits, rollback and one next action.

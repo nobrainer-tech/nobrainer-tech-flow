@@ -145,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         waiting = {pool.submit(run_unit, names): names for names in work}
         for future in concurrent.futures.as_completed(waiting):
             names = waiting[future]
-            label = names[0] if len(names) == 1 else f"{os.path.commonprefix(names).rpartition('.')[0]} ({len(names)} tests)"
+            label = names[0] if len(names) == 1 else f"{names[0].rpartition('.')[0]} and its shared setup ({len(names)} tests)"
             try:
                 count, omitted, passed, seconds, text = future.result()
             except BrokenProcessPool:
