@@ -59,6 +59,7 @@ def main():
     final = next((e for e in reversed(events) if e.get("type") == "result"), {})
     if done.returncode or not final or final.get("is_error"):
         raise SystemExit(f"RUN_FAILED {run.name}: exit {done.returncode} {str(final.get('result'))[:200]}")
+    parts = [e for e in events if e.get("type") == "result"]  # one per wake-up; only the cost is cumulative
     skills = [b["input"].get("skill") for e in events if e.get("type") == "assistant"
               for b in e["message"].get("content", []) if b.get("type") == "tool_use" and b["name"] == "Skill"]
     if arm == "flow":
@@ -67,11 +68,11 @@ def main():
     seen = outcomes(repo, task["tests"])
     missing = [t for t in task["must_pass"] if not seen.get(t)]
     broken = [t for t in task["keep_passing"] if not seen.get(t)]
-    (run / "final.md").write_text(final.get("result", ""))
+    (run / "final.md").write_text("\n\n".join(p.get("result", "") for p in parts))
     result = {"task": name, "arm": arm, "attempt": int(attempt), "model": model, "solved": not missing and not broken,
               "must_pass": f"{len(task['must_pass']) - len(missing)}/{len(task['must_pass'])}", "missing": missing,
               "broken": broken, "skills": skills, "cost_usd": round(final["total_cost_usd"], 3),
-              "minutes": round(final["duration_ms"] / 60000, 1), "turns": final["num_turns"]}
+              "minutes": round(sum(p["duration_ms"] for p in parts) / 60000, 1), "turns": sum(p["num_turns"] for p in parts)}
     (run / "result.json").write_text(json.dumps(result))
     print(json.dumps(result), flush=True)
 
