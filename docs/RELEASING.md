@@ -115,7 +115,7 @@ when each channel reads back that version, or the gap is reported:
    manifests, to the official MCP Registry as `io.github.nobrainer-tech/nobrainer-tech-flow`
    through GitHub OIDC. It refuses to run until the live server serves the release.
 6. Website changelog: add the `X.Y.Z` entry, written from `RELEASE-NOTES.md`, to
-   `sources/flow-www/site/changelog/index.html` in the website repository and update its
+   `sources/flow/site/changelog/index.html` in the website repository and update its
    assembled copy in `www/flow/changelog/`. Follow the website deployment instructions to
    publish it to `public_html/flow/changelog/` and read it back at https://nobrainer.tech/flow/changelog/.
    Add any earlier version the page is missing.
