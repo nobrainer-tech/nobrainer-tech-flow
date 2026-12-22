@@ -1,3 +1,46 @@
+---
+type: Guide
+title: nobrainer-tech-flow installation
+description: Install, personalize, update or roll back Flow in each supported client.
+tags: [installation, clients]
+sources:
+  - id: npm-entry
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/npm_install.py
+    title: npm setup command
+  - id: installer
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/install.py
+    title: One-command installer
+  - id: guard
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-tech-flow/scripts/flow_guard.py
+    title: Optional Claude Code guards
+  - id: npm-oidc
+    resource: https://docs.npmjs.com/trusted-publishers/
+    title: "npm: trusted publishing"
+  - id: npm-publish
+    resource: https://docs.npmjs.com/cli/v11/commands/npm-publish
+    title: "npm: publish command"
+  - id: codex-skills
+    resource: https://developers.openai.com/codex/skills
+    title: "Codex: where local skills load from"
+  - id: codex-agents
+    resource: https://developers.openai.com/codex/guides/agents-md
+    title: "Codex: AGENTS.md discovery"
+  - id: xdg
+    resource: https://specifications.freedesktop.org/basedir-spec/latest/
+    title: XDG Base Directory Specification
+  - id: claude-install
+    resource: https://code.claude.com/docs/en/plugins/install
+    title: "Claude Code: install plugins"
+  - id: claude-skills
+    resource: https://code.claude.com/docs/en/skills
+    title: "Claude Code: skills and the listing budget"
+  - id: claude-hooks
+    resource: https://code.claude.com/docs/en/hooks
+    title: "Claude Code: hooks reference"
+status: stable
+x-nb-classification: PUBLIC
+---
+
 # nobrainer-tech-flow installation
 
 All clients consume one canonical `skills/` tree. Prefer an immutable reviewed
@@ -57,7 +100,7 @@ rather than the coding-client command.
 The first npm publication requires an authenticated package owner. After the
 package exists, configure its Trusted Publisher with GitHub owner
 `nobrainer-tech`, repository `nobrainer-tech-flow`, workflow `npm-publish.yml`,
-no environment name, and permission to run `npm publish`. A publisher configured
+no environment name, and permission to run `npm publish`.[^npm-oidc] A publisher configured
 for a different package or repository does not authorize this package.
 
 After the release PR's Validate checks pass and its commit is merged, create the
@@ -65,7 +108,7 @@ matching stable tag. Run the manual Publish npm workflow from that tag. It check
 the tag against package.json, verifies the packed installation and publishes
 with OIDC provenance. Its bounded registry readback compares the version and
 tarball integrity before reporting delivery. Inspect the registry before retrying
-a run that fails after publication; npm versions cannot be overwritten.
+a run that fails after publication; npm versions cannot be overwritten.[^npm-publish]
 
 See [npm's trusted publishing documentation](https://docs.npmjs.com/trusted-publishers/).
 
@@ -195,10 +238,10 @@ note once for its whole install set, with the selection ID to add.
 Supported local destinations are `claude`, `codex`, `opencode`, `copilot` and
 the shared `agents` path. `codex` and `agents` both target the current shared
 `~/.agents/skills` location documented by
-[Codex Agent Skills](https://developers.openai.com/codex/skills). Claude Code
+[Codex Agent Skills](https://developers.openai.com/codex/skills).[^codex-skills] Claude Code
 follows `CLAUDE_CONFIG_DIR` and OpenCode follows `XDG_CONFIG_HOME`; the installer
 honours both. An empty `XDG_CONFIG_HOME` (or `CODEX_HOME`) counts as unset, as the
-XDG specification (and Codex) say; any other value is used exactly as written. A
+XDG specification[^xdg] (and Codex) say; any other value is used exactly as written. A
 value that is not an absolute path is an error for the client that reads it,
 spaces-only and an empty `CLAUDE_CONFIG_DIR` included: Claude Code resolves such a
 value against its own working directory and does not expand `~`, so the
@@ -284,7 +327,7 @@ Repeat with `--client claude`, `opencode` or `copilot` as supported. Without
 `XDG_CONFIG_HOME` for OpenCode; an explicit `--home` selects the documented
 default locations under it and ignores them. Codex reads
 `AGENTS.override.md` instead of `AGENTS.md` whenever the override is not
-empty, so the installer refuses to write `AGENTS.md` next to one; remove or
+empty,[^codex-agents] so the installer refuses to write `AGENTS.md` next to one; remove or
 empty the override, or pass `--path` to target it on purpose.
 
 Claude Code may already import the Codex global file with `@~/.codex/AGENTS.md`.
@@ -430,7 +473,7 @@ claude plugin install nobrainer-tech-flow@nobrainer-tech
 The path is the checkout pinned to a reviewed commit in "Safe default" above.
 To follow the default branch instead, where that is acceptable, one command adds
 the marketplace and installs the plugin (Claude Code 2.1.292 or later; in a session,
-`/plugin install` with the same arguments):
+`/plugin install` with the same arguments):[^claude-install]
 
 ```bash
 claude plugin install nobrainer-tech-flow --marketplace nobrainer-tech/nobrainer-tech-flow
@@ -444,7 +487,7 @@ can also load the skill by name. The `$` forms are Codex syntax; the Codex secti
 below says which one to type.
 
 Claude Code lists every skill name but drops the descriptions of the least-used
-skills once the listing passes its budget (1% of the context window by default).
+skills once the listing passes its budget (1% of the context window by default).[^claude-skills]
 In a session that already carries many skills the Flow descriptions may reach
 the model as names only. The bootstrap and the personalization block name the
 entry skill, so it can still be loaded by name; what is lost is routing to the
@@ -529,7 +572,7 @@ supported in this version (`UNSUPPORTED`, exit 3). Removing the skills leaves
 the hooks in place, where they do nothing; remove them with `--guards --undo
 --apply`. Restart Claude Code after a change.
 
-The hooks follow https://code.claude.com/docs/en/hooks (Claude Code 2.1.302):
+The hooks follow the Claude Code hooks reference[^claude-hooks] (Claude Code 2.1.302):
 PreToolUse (matcher `Bash`) reads `tool_name`, `tool_input.command` and `cwd`
 and answers `hookSpecificOutput.permissionDecision: "ask"` (`"deny"` in strict
 mode) with `permissionDecisionReason`; PreToolUse (matcher
@@ -538,7 +581,7 @@ mode) with `permissionDecisionReason`; PreToolUse (matcher
 `new_source`) and `cwd` and answers `"ask"` the same way;
 Stop and SubagentStop read `stop_hook_active`, `last_assistant_message`,
 `transcript_path` and `agent_transcript_path` and answer
-`{"decision": "block", "reason": ...}`; SessionStart (matcher
+`{"systemMessage": ...}`, a note that never blocks the stop; SessionStart (matcher
 `compact|resume|clear`) reads `cwd` and answers
 `hookSpecificOutput.additionalContext`.
 
@@ -639,7 +682,8 @@ The package manifest (`pi.skills` in `package.json`) declares `skills/`, so a pa
 filter such as `"skills": []` or a list of chosen skills decides what loads. The
 extension adds the bootstrap to every model request that lacks it; the host rebuilds
 the messages per request, so it survives compaction, and a marker keeps one request
-from getting it twice. A model request in a real client is still to be read back.
+from getting it twice. Pi 1.11.0 was read back with a local mock model
+([evidence](COMPATIBILITY.md#current-source-readback-2026-09-29)); no provider call was made.
 
 ### Windows
 
@@ -706,3 +750,19 @@ roll back:
 Never remove a shared root recursively. A preserved recovery claim is evidence,
 not garbage: verify its fingerprint and the live client before exact manual
 cleanup. Failed or partial rollback is a blocker, not a warning to ignore.
+
+[^npm-oidc]: [npm: trusted publishing](https://docs.npmjs.com/trusted-publishers/).
+
+[^npm-publish]: [npm: publish command](https://docs.npmjs.com/cli/v11/commands/npm-publish).
+
+[^codex-skills]: [Codex: where local skills load from](https://developers.openai.com/codex/skills).
+
+[^codex-agents]: [Codex: AGENTS.md discovery](https://developers.openai.com/codex/guides/agents-md).
+
+[^xdg]: [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir-spec/latest/).
+
+[^claude-install]: [Claude Code: install plugins](https://code.claude.com/docs/en/plugins/install).
+
+[^claude-skills]: [Claude Code: skills and the listing budget](https://code.claude.com/docs/en/skills).
+
+[^claude-hooks]: [Claude Code: hooks reference](https://code.claude.com/docs/en/hooks).

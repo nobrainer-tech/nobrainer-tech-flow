@@ -1,3 +1,34 @@
+---
+type: Runbook
+title: Releasing nobrainer-tech-flow
+description: Publish one version to every channel and read each one back.
+tags: [release, distribution]
+sources:
+  - id: gates
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/check_release_gates.py
+    title: Release gates
+  - id: channels
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/check_release_channels.py
+    title: Channel readback
+  - id: export
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/export_native.py
+    title: Claude directory export
+  - id: edition
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/directory_edition.py
+    title: Claude directory edition rules
+  - id: claude-submit
+    resource: https://claude.com/docs/plugins/submit
+    title: "Claude: submit a plugin to the directory"
+  - id: openai-submit
+    resource: https://developers.openai.com/plugins/deploy/submission
+    title: "OpenAI: submit and publish a plugin"
+  - id: mcp-registry
+    resource: https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/github-actions.mdx
+    title: "MCP Registry: publish from GitHub Actions"
+status: stable
+x-nb-classification: PUBLIC
+---
+
 # Releasing nobrainer-tech-flow
 
 This repository is the one product to promote: stars, issues and links point here.
@@ -113,24 +144,24 @@ when each channel reads back that version, or the gap is reported:
    `Publish MCP Registry` workflow from the tag (or from `main` while it still carries the
    release): it publishes `mcp/server.json`, whose version is bumped with the other
    manifests, to the official MCP Registry as `io.github.nobrainer-tech/nobrainer-tech-flow`
-   through GitHub OIDC. It refuses to run until the live server serves the release.
+   through GitHub OIDC.[^mcp-registry] It refuses to run until the live server serves the release.
 6. Website changelog: add the `X.Y.Z` entry, written from `RELEASE-NOTES.md`, to
    `sources/flow/site/changelog/index.html` in the website repository and update its
    assembled copy in `www/flow/changelog/`. Follow the website deployment instructions to
    publish it to `public_html/flow/changelog/` and read it back at https://nobrainer.tech/flow/changelog/.
    Add any earlier version the page is missing.
 7. Claude directory (claude.ai/directory/manage) picks up the native plugin repository's
-   default branch. Its submission is owner-gated.
+   default branch.[^claude-submit] Its submission is owner-gated.
 8. OpenAI plugin directory (platform.openai.com/plugins): the hosted MCP server's tools
    reach ChatGPT on their own after step 5 (the directory scans the server daily; the
    panel's Rescan does it at once), but skills and metadata change only with a new
-   package version. Upload the release asset `nobrainer-tech-flow-X.Y.Z-plugin.zip` from
+   package version.[^openai-submit] Upload the release asset `nobrainer-tech-flow-X.Y.Z-plugin.zip` from
    step 1 (its SHA-256 matching) with "Upload new version" on the existing plugin, wait
    until every skill check passes, submit it for review and, once it reads Approved,
    publish it. Only one version can be in review at a time, and publishing replaces the
    live one. Submitting and publishing are the maintainer's clicks. Read back in the panel
-   that the version reads `X.Y.Z`, `Published` and `Listed publicly`. Changing the MCP
-   server's host needs a new plugin, not a new version.
+   that the version reads `X.Y.Z`, `Published` and `Listed publicly`. OpenAI's
+   update flow does not support a changed MCP server URL.[^openai-submit]
 
 Finish with `python3 scripts/check_release_channels.py X.Y.Z --openai-published X.Y.Z`,
 adding the flag only after the step 8 readback. It reads back the GitHub release, npm, the
@@ -141,3 +172,9 @@ than a day: merge it, close it with a reason, or report it. It exits 1 on any FA
 cannot be fixed yet goes into the handoff's `Not checked` with its reason, and the next
 release adds the missed version too. Skipping a step because it is owner-gated, manual or
 "separate" still leaves it a FAIL here.
+
+[^claude-submit]: [Claude: submit a plugin to the directory](https://claude.com/docs/plugins/submit).
+
+[^openai-submit]: [OpenAI: submit and publish a plugin](https://developers.openai.com/plugins/deploy/submission).
+
+[^mcp-registry]: [MCP Registry: publish from GitHub Actions](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/github-actions.mdx).
