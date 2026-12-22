@@ -53,6 +53,9 @@ describe('recommend_flow_model ranking', () => {
 
   it('treats provider ids and common aliases in have as plans', () => {
     for (const e of run({ task: 'writing', have: ['ChatGPT'] }).shortlist) assert.match(e.model, /^openai\//);
+    const go = run({ task: 'terminal-coding', have: ['OpenCode Go'] }).shortlist;
+    assert.ok(go.length > 0);
+    for (const e of go) assert.match(e.model, /^opencode-go\//);
   });
 
   it('flags fill rows outside the pick pool as not eligible', () => {

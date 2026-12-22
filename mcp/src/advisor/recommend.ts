@@ -10,7 +10,7 @@ const FREE_ZEN = 'zenfree';
 const EXPIRED_NOTE = 'Snapshot expired: newer models, prices and scores may be missing. Check the source before a costly choice.';
 const QUALITY_FIRST = 'Quality first: highest quality lower bound; cost and time do not decide.';
 // Common names for the site's provider ids (task-app-defaults.js ROUTES) and client apps (ROUTE_META clients).
-const PROVIDER_ALIASES: Record<string, string> = { chatgpt: 'openai', 'z.ai': 'zai', glm: 'zai', grok: 'xai', gemini: 'google', 'opencode-zen': 'zen' };
+const PROVIDER_ALIASES: Record<string, string> = { chatgpt: 'openai', 'z.ai': 'zai', glm: 'zai', grok: 'xai', gemini: 'google', 'opencode-zen': 'zen', 'opencode-go': 'go' };
 const APP_ALIASES: Record<string, string> = { 'claude-code': 'claude', 'github-copilot': 'copilot', cursor: 'other', windsurf: 'other', gemini_cli: 'other', 'gemini-cli': 'other' };
 
 const keyOf = (id: string) => id.split('/').pop()?.toLowerCase() ?? '';

@@ -1,5 +1,10 @@
 # nobrainer-tech-flow release notes
 
+## Unreleased
+
+- **The model advisor knows the OpenCode Go plan by its name.** `recommend_flow_model` read "OpenCode Go"
+  as an unknown model; it now ranks the models of that plan.
+
 ## v2.16.0 - 2026-12-22
 
 - **The merge gate waits for every check and for a review.** `flow_merge.py check` printed
