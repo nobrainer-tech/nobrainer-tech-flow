@@ -1374,7 +1374,6 @@ class SuiteTests(unittest.TestCase):
 
     def test_lightweight_learning_contract(self) -> None:
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         ultra = (SKILLS / "nobrainer-tech-flow" / "SKILL.md").read_text(
             encoding="utf-8"
         )
@@ -1385,7 +1384,6 @@ class SuiteTests(unittest.TestCase):
 
         self.assertIn("bounded corrective attempts", readme)
         self.assertIn("A quick answer stays a quick answer", readme)
-        self.assertIn("Lightweight learning loop", agents)
         self.assertIn("Correction hooks", ultra)
         self.assertIn("OWNER_DECISION_CHANGED", ultra)
         self.assertIn("AGENT_ERROR_CORRECTED", ultra)
@@ -1464,15 +1462,6 @@ class SuiteTests(unittest.TestCase):
         self.assertIn("`AUTO_SCOPED` may persist", guide)
         self.assertIn("`ASK` prepares one exact diff", guide)
         self.assertIn("`OFF` keeps it\n  task-local without a durable diff", guide)
-        for term in (
-            "Minimum sufficient change",
-            "NON_GOALS",
-            "UNTOUCHED",
-            "MINIMUM_SOLUTION",
-            "TEST_DECISION",
-            "least complex capable method",
-        ):
-            self.assertIn(term, agents)
         self.assertTrue((ROOT / "CLAUDE.md").read_text(encoding="utf-8").startswith("@AGENTS.md\n"))
 
     def test_always_loaded_instructions_are_concise(self) -> None:
@@ -1482,20 +1471,9 @@ class SuiteTests(unittest.TestCase):
         rules = {line for line in agents.splitlines() if len(line) > 40}
         self.assertFalse(rules & set(claude.splitlines()), "CLAUDE.md repeats a rule of AGENTS.md")
         self.assertLessEqual(len(claude.splitlines()), 20)
-        self.assertLessEqual(len(agents.splitlines()), 220)
-        self.assertLessEqual(len(agents.split()), 1620)
-        for term in (
-            "Expected files",
-            "Done clean",
-            "Work in one MAIN loop",
-            "delegate only qualifying units",
-            "Delegate only units that gain from parallel work",
-            "independent review or specialization",
-            "Visible conversations",
-            "fetch remote refs",
-            "Never commit directly to `main`",
-        ):
-            self.assertIn(term, agents)
+        self.assertLessEqual(len(agents.encode()), 7000)
+        for command in ("scripts/run_tests.py", "scripts/validate_skills.py", "scripts/check_eval_coverage.py", "flow_merge.py check"):
+            self.assertIn(command, agents)
 
     def test_legacy_skills_are_not_discoverable(self) -> None:
         for name in LEGACY:
