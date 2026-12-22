@@ -248,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         pack_prompt = None
         if args.kind not in MARKERS:  # a role pack's routine: its prompt, run by the agent under the same caps
-            pack = flow_packs.routine(args.kind)
+            pack = flow_packs.routine(args.kind, repo)
             if not args.agent:
                 raise ValueError(f"{args.kind} is a role pack's routine; it runs only with --agent")
             if not pack["text"].strip():  # never fall back to Flow's own review prompt

@@ -326,6 +326,7 @@ Earlier versions: [release notes](RELEASE-NOTES.md).
 | [Testing](docs/TESTING.md) | Acceptance evidence and how to run the checks |
 | [How it works](docs/HOW_IT_WORKS.md) | Workflow, skills, learning loop, quality rules |
 | [Release notes](RELEASE-NOTES.md) and [verification records](docs/releases/) | What changed and how each release was checked |
+| [Role packs](skills/nobrainer-tech-flow/references/packs.md) | Add your own role to Flow without a fork |
 | [MCP server](mcp/README.md) | Remote server tools and per-client setup |
 | [Chat plugins](docs/CHAT_PLUGINS.md) | Plugin ZIP for Claude and ChatGPT |
 | [Migration](docs/MIGRATION_TO_FLOW.md) and [naming](docs/NAMING.md) | Moving from the previous `nobrainer-tech-skills` ID |

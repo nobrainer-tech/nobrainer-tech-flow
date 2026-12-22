@@ -48,26 +48,27 @@ class PackSectionTests(unittest.TestCase):
 
     def test_a_pack_section_is_bound_to_head_and_shown_in_the_report(self) -> None:
         self.assertEqual(0, self.cli("record", "--name", "tests", "--", sys.executable, "-c", "pass").returncode)
-        done = self.cli("record", "--name", "smoke", "--section", "qa", "--", sys.executable, "-c", "pass")
+        done = self.cli("record", "--name", "skipped-tests", "--section", "qa", "--", sys.executable, "-c", "pass")
         self.assertEqual(0, done.returncode, done.stderr)
         shown = self.cli("section", "--role", "qa")
         self.assertEqual(0, shown.returncode, shown.stderr)
         card = json.loads(shown.stdout)
         self.assertEqual(("qa", self.git("rev-parse", "HEAD")), (card["role"], card["commit"]))
-        self.assertEqual(["smoke"], [item["name"] for item in card["records"]])
+        self.assertEqual(["skipped-tests"], [item["name"] for item in card["records"]])
         report = self.cli("report").stdout
         self.assertIn("- section qa:", report)
         self.assertLess(report.index("-c pass` -> exit 0"), report.index("- section qa:"))
         self.assertIn("STATUS: done", report)
 
     def test_a_section_from_an_older_commit_is_refused(self) -> None:
-        self.cli("record", "--name", "smoke", "--section", "qa", "--", sys.executable, "-c", "pass")
+        self.cli("record", "--name", "skipped-tests", "--section", "qa", "--", sys.executable, "-c", "pass")
         self.commit("next.py")
         stale = self.cli("section", "--role", "qa")
         self.assertEqual(1, stale.returncode)
         self.assertIn("SECTION_STALE: qa was last recorded at", stale.stderr)
-        self.assertNotIn("section qa", self.cli("report").stdout, "the old section does not count for the new head")
-        self.cli("record", "--name", "smoke", "--section", "qa", "--", sys.executable, "-c", "pass")
+        self.assertIn("- section qa: not run at this commit: skipped-tests", self.cli("report").stdout,
+                      "the old section does not count for the new head")
+        self.cli("record", "--name", "skipped-tests", "--section", "qa", "--", sys.executable, "-c", "pass")
         self.assertEqual(0, self.cli("section", "--role", "qa").returncode)
 
     def test_a_later_record_at_an_older_commit_does_not_hide_the_section_at_head(self) -> None:

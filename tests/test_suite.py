@@ -223,7 +223,8 @@ class SuiteTests(unittest.TestCase):
             if ".git" not in path.parts and path.relative_to(ROOT).parts[:2] != (".claude", "worktrees")
         }
         expected = {Path("skills") / name / "SKILL.md" for name in ACTIVE | COMPANIONS}
-        self.assertEqual(expected, actual)
+        example = Path("tests/fixtures/packs/example-qa-pack/SKILL.md")  # the guide's role pack, never installed
+        self.assertEqual(expected | {example}, actual)
 
     def test_all_active_frontmatter_is_portable(self) -> None:
         for skill in sorted(SKILLS.glob("*/SKILL.md")):
