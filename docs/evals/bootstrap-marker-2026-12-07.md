@@ -43,7 +43,32 @@ bootstrap; Pi exit 11) and pass with the change.
 ```text
 TESTS: tests/test_adapter_bootstrap_marker.py (new), tests/test_adapters.py
 ADAPTER_FUNCTIONS: run directly with Node, as the existing adapter tests do
-REAL_CLIENT: NOT_RUN (a real run means loading the plugin into an installed client and
-       calling a model; check OpenCode and Pi separately, as the issue asks)
+REAL_CLIENT: OpenCode 2.2.5 and 1.19.6 (opencode-v2-plugin-2026-12-11.md); Pi 1.11.0 (below)
 MODEL_RUN: NONE (the change is in adapter code, not in skill wording)
 ```
+
+## Pi in a real client (2026-12-22)
+
+Pi `1.11.0` (`@earendil-works/pi-coding-agent`) ran over RPC in an isolated home with this checkout
+as a package, against a local mock model: no provider and no paid call. The
+[readback script](artifacts/pi-readback/readback.mjs) prints what each request carried.
+
+| Request | Bootstrap blocks | Position |
+| --- | --- | --- |
+| 1: "What does NOBRAINER_BOOTSTRAP_V1 mean?" | 1 | first |
+| 2: next prompt | 1 | first |
+| 3: first after a compaction, naming the marker again | 1 | after the summary |
+| 4: next prompt | 1 | after the summary |
+
+The run also showed a fault. The extension gave the added message a new timestamp for every
+request. With a second extension that writes timestamps into the text, the start of request 1 was
+not the start of request 2, so a provider could not match its cache. The added message now takes
+the timestamp of the message it stands before:
+
+| Start of the earlier request kept in the next one | Before | After |
+| --- | --- | --- |
+| Requests 1 and 2 | no | yes |
+| Requests 3 and 4, after the compaction | no | yes |
+
+Without an extension that reads timestamps the requests were already stable, so this is no claim
+about saved tokens. `tests/test_adapters.py` holds the case.
