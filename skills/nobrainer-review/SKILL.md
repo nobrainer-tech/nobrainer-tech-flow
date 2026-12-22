@@ -69,20 +69,6 @@ instead of another round. A reviewer always finds something, and every fixed
 nit is another commit and another review: Anthropic reported one pull request
 that ran more than fifty rounds overnight (claude.dev, 2026-12-16).
 
-## Pre-read predictions and name/path audit
-
-Before reading implementation details, record two or three falsifiable defect
-hypotheses from the acceptance, changed boundary and risk. Include the trigger
-and expected impact, but do not report a hypothesis as a finding. At the end,
-mark each `HIT`, `MISS` or `UNTESTED` with its evidence. This counters
-confirmation bias without inventing bugs.
-
-Before the verdict, run an explicit `NAME_PATH_AUDIT` for every new or renamed
-symbol, import, export, configuration key and migration reference. Use a literal
-`rg` or project-native checker and retain the command/result or evidence path.
-If the scope has none, record `NOT_APPLICABLE`; a green test does not replace
-this identity check.
-
 ## Pass 1: acceptance and backward trace
 
 Read current files from disk, not remembered implementation context. For each
@@ -93,7 +79,7 @@ changed behavior:
 - inspect the full changed function plus its callers/consumers, not only added
   lines;
 - verify renamed/moved symbols, imports, exports, configuration and migrations
-  against actual references with the recorded `NAME_PATH_AUDIT`;
+  against every reference, with a literal search; a green test does not replace it;
 - compare public types/contracts and all affected call sites;
 - run concrete values through risky conditions, boundaries and error paths;
 - compare implemented behavior with acceptance, including negative cases and
@@ -123,10 +109,7 @@ before reporting it. Check the classes relevant to the scope:
 - error suppression, false success, timeout treated as completion;
 - tests that assert a fixture or mock but miss the real integration path.
 
-For `BUG_HUNT`, repeat with a different defect class or data-flow direction
-after the first pass. Stop when the bounded scope has been covered and a second
-independent pass produces no new verified candidate; never loop merely to invent
-findings.
+Stop when the stated scope is covered, and name the classes and paths you did not check.
 
 ## Independent reviewer
 
@@ -216,7 +199,7 @@ scope:
 1. route the smallest accepted fix through `nobrainer-build`;
 2. run the focused regression plus affected baseline tests;
 3. reread the final diff and recheck the original failure path;
-4. rerun the relevant review pass once.
+4. review the changed path once more.
 
 A changed fix invalidates earlier test/review evidence for that path. Do not
 silently self-approve a consequential release; preserve the owner gate.
@@ -230,8 +213,6 @@ gate fields and keep the location tight. Then report:
 MODE: CLOSEOUT | BUG_HUNT | RELEASE_GATE
 SCOPE:
 ACCEPTANCE_CHECKED:
-PREDICTIONS: <HIT | MISS | UNTESTED with evidence>
-NAME_PATH_AUDIT: PASS | NOT_APPLICABLE | PARTIAL | BLOCKED; <command/evidence>
 TESTS_AND_RUNTIME:
 INDEPENDENT_REVIEW: USED | NOT_JUSTIFIED | UNAVAILABLE
 REJECTED_CANDIDATES:

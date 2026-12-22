@@ -111,26 +111,20 @@ artifact merely to make the change look substantial.
 3. Make the smallest coherent patch. Keep one behavioral concern per change and
    update the expected file set for routine changes within the approved outcome;
    stop only when the actual approved scope or consequences change.
-4. Run the focused proof, then affected baseline tests and the repository's
-   required verifier/build/runtime in increasing cost order.
-   Once acceptance and required checks pass, broaden or repeat only for a new
-   change, failure or unresolved concern.
+4. While you work, run the tests for what you changed. When the work is finished, run the
+   affected baseline and the repository's required verifier once. Repeat a check only after
+   a change, a failure or an unresolved concern.
    Before changing shared fixtures, runners, mocks, defaults or test
    infrastructure, inventory all consumers and run at least one representative
    suite per affected behavior class. A test-helper cleanup must not silently
    change unrelated projects' defaults.
-5. Re-read the final diff and run an acceptance trace from promised outcome back
-   through output, state, caller, validation and source data.
-   Perform a behavior-preserving simplification pass: remove unused indirection,
-   duplicate state and needless fallback layers only when references and tests
-   prove the simpler path. Do not compress readable code merely to reduce lines.
+5. Check the finished work once against acceptance: each promised outcome has its proof, each
+   changed file belongs to the scope, and nothing the change does not need is left in it.
    For a behavior-preserving rewrite, prove the tests would notice a change:
    seed one deliberate fault per changed behavior class in a disposable copy (or
    revert it at once), confirm a test fails, revert, and confirm a clean diff.
    Report `TEST_SENSITIVITY: PROVEN | PARTLY_PROVEN | NOT_PROVEN` (all, some or no
    classes caught); `NOT_PROVEN` leaves the preservation claim `UNVERIFIED`.
-   Check `Done clean`: actual files match the expected scope, no unexpected
-   status entry remains, and no placeholder or speculative layer survived.
    If a pull request is part of the authorized delivery, bind its reported checks
    and review state to the exact current head SHA; evidence from a replaced head is
    stale. Before the merge, report the `nobrainer-review` PR Definition of Done;
