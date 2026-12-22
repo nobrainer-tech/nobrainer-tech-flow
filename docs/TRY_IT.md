@@ -1,3 +1,31 @@
+---
+type: Guide
+title: Try nobrainer-tech-flow on one task
+description: Choose a small task and check the result against explicit acceptance criteria.
+tags: [evaluation, delivery]
+sources:
+  - id: install
+    resource: INSTALL.md
+    title: Installation and client discovery
+  - id: delivery
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-tech-flow/references/delivery.md
+    title: Delivery and acceptance criteria
+  - id: autopilot
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-tech-flow/references/autopilot.md
+    title: Autopilot decisions
+  - id: writing
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-writing/SKILL.md
+    title: Technical writing modes
+  - id: communication
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-tech-flow/references/communication.md
+    title: Language and delegation
+generated: { by: "codex/gpt-6", at: "2026-12-16T09:06:32Z" }
+verified:
+  - { by: "codex/gpt-6", at: "2026-12-16T09:06:32Z" }
+status: stable
+x-nb-classification: PUBLIC
+---
+
 # Try nobrainer-tech-flow on one task
 
 Install from the [reviewed source and dry-run](INSTALL.md), restart your client,
@@ -54,7 +82,7 @@ With no other mode selected, English technical artifacts use TECHNICAL by
 default. Accept when the instructions are easier to follow and no material
 meaning has changed. Test conditions and exceptions, not just sentence length. This mode
 uses selected clarity principles informed by ASD-STE100, not a full compliance
-checker. It does not replace qualified review of safety-critical instructions.
+checker. It does not replace qualified review of safety-critical instructions.[^writing]
 
 ## Carry an approved plan through autopilot
 
@@ -107,3 +135,5 @@ feedback, not evidence of universal superiority or cheaper-model equivalence.
 
 If a task hangs or floods output, see the optional [bounded command runner](BOUNDED_RUNNER.md).
 It controls a command's execution; the task's acceptance still needs inspection.
+
+[^writing]: [Technical writing modes](https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-writing/SKILL.md).
