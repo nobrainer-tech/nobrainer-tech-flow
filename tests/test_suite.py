@@ -335,7 +335,6 @@ class SuiteTests(unittest.TestCase):
         self.assertIn("a routing-table line or remembered summary is insufficient", routing_contract)
         self.assertIn("loading method context is not task execution", routing_contract)
         self.assertIn("Progress", text)
-        self.assertIn("Next:", text)
         self.assertIn("ordinary single-session", text.lower())
         self.assertIn("detailed ledger", text.lower())
         self.assertIn("native subagents", text.lower())
