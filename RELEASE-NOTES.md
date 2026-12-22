@@ -4,6 +4,8 @@
 
 - **The model advisor knows the OpenCode Go plan by its name.** `recommend_flow_model` read "OpenCode Go"
   as an unknown model; it now ranks the models of that plan.
+- **A Definition of Done item runs all its commands.** `flow_dod.py check` ran only the first command of an
+  item and reported the item as passed, so a failing second command could go unseen. Now each one must pass.
 - **Progress updates when something changed.** The entry skill no longer asks for a line every few tool calls or
   draws a checklist. Paired runs solved the same 20 of 20 tasks at level cost, with longer silences between
   updates: `docs/evals/leaner-skills-2026-12-22.md`.
