@@ -118,6 +118,9 @@ usage_error() {
 # would take it. The setup record must stay readable to them, and a line break or a
 # control character in a path breaks the one-line output both print.
 path_problem() {
+	# Only plain characters: nothing below can apply, and on Windows each program that is
+	# started costs far more than this comparison.
+	case $1 in '' | *[!"$SAFE"]*) ;; *) return 1 ;; esac
 	# tr reads the octal escapes itself, so no control byte ever sits in a pattern
 	# (bash keeps \001 and \177 for its own quoting).
 	if [ "$(printf '%s' "$1" | LC_ALL=C tr -d '\001-\037\177')" != "$1" ]; then
@@ -445,6 +448,8 @@ json_field() {
 }
 
 read_state() {
+	_r_known=
+	for _r_name in $COMPANIONS $SKILLS $RETIRED; do _r_known="$_r_known $_r_name"; done
 	st_dest= st_created= st_target= st_backup= st_hash= st_dirs= st_has_dirs= st_bad_dirs= _r_in=
 	while IFS= read -r _r_line || [ -n "$_r_line" ]; do
 		# Python writes the record with CRLF line breaks on Windows.
@@ -456,7 +461,7 @@ read_state() {
 					*)
 						json_field "\": ${_r_line#    }" || return 1
 						# A record from an earlier release may hold a module since retired.
-						case " $(printf '%s' "$COMPANIONS $SKILLS $RETIRED" | tr '\n' ' ') " in *" $json_value "*) ;; *) return 1 ;; esac
+						case "$_r_known " in *" $json_value "*) ;; *) return 1 ;; esac
 						case " $st_created " in *" $json_value "*) return 1 ;; esac
 						st_created="$st_created $json_value" ;;
 				esac
@@ -467,7 +472,9 @@ read_state() {
 					*)
 						json_field "\": ${_r_line#    }" || return 1
 						# cygpath drops a ".." on Windows, so it is looked for in the path as written.
-						case /$(printf '%s' "$json_value" | tr '\\' /)/ in */../*) st_bad_dirs=1 ;; esac
+						case $json_value in
+							*..*) case /$(printf '%s' "$json_value" | tr '\\' /)/ in */../*) st_bad_dirs=1 ;; esac ;;
+						esac
 						_r_dir=$(to_posix "$json_value")
 						st_dirs="$st_dirs$_r_dir
 " ;;
@@ -790,7 +797,7 @@ LEGACY: $_p_name: $_p_target"
 }
 
 plan_instructions() {
-	file_status=
+	file_status= own_lines=
 	if [ "$client" = codex ]; then
 		_i_override=${target%/*}/AGENTS.override.md
 		if [ -f "$_i_override" ] && grep -q '[^[:space:]]' "$_i_override" 2>/dev/null; then
@@ -831,8 +838,26 @@ plan_instructions() {
 	# A block of an earlier version is brought up to date, but only one that can be replaced
 	# without losing anything: its markers stand on lines of their own, and it holds no option.
 	if ! block_is_default && block_lines "$target" && ! block_has_options; then
-		file_status=refresh
+		own_lines=$(block_own_lines)
+		if [ -z "$own_lines" ]; then file_status=refresh; fi
 	fi
+}
+
+# block_own_lines: the lines of the block block_lines found in $target that no release
+# wrote. The update line is left out: an edited one becomes the notify-only rule. A released
+# line that a formatter wrapped still counts as released, piece by piece.
+block_own_lines() {
+	head -n "$block_to" "$target" | tail -n "+$block_from" | LC_ALL=C sed 's/[[:space:]]*$//' |
+		grep -a -v -x -F -f "$root/scripts/released_block_lines.txt" |
+		grep -a -v -e '^$' -e '^- Once a day on first use, ' -e '^- On the first `nobrainer-tech-flow` use each calendar day, ' |
+		while read -r _i_line; do
+			grep -q -F -e "$_i_line" "$root/scripts/released_block_lines.txt" || printf '%s\n' "$_i_line"
+		done
+}
+
+own_lines_note() {
+	printf '%s\n' "$own_lines" | sed 's/^/NOTE: no release wrote this line of the managed block: /'
+	say "HINT: the block is not updated, so nothing you wrote is lost. Move your lines outside its two markers and run the setup again to update it."
 }
 
 # line_of MARKER FILE: the numbers of the lines that hold MARKER and nothing else.
@@ -893,7 +918,9 @@ preview() {
 		say "TARGET: $target"
 		if [ "$file_status" = present ]; then
 			say "PRESENT: the managed block is already there and is left as it is"
-			if ! block_is_default; then
+			if [ -n "$own_lines" ]; then
+				own_lines_note
+			elif ! block_is_default; then
 				say "NOTE: it differs from this version's default block but holds an option, or its markers do not stand on lines of their own, so it is not replaced here; scripts/install_personalization.py --keep-options updates it and keeps its options"
 			fi
 		elif [ "$file_status" = refresh ]; then
@@ -1169,6 +1196,7 @@ install() {
 		say "INSTRUCTIONS: $target"
 	else
 		say "INSTRUCTIONS: $target already has the managed block; left as it is"
+		if [ -n "$own_lines" ]; then own_lines_note; fi
 	fi
 	if [ "$changed" = 0 ] && [ "$record" = 1 ] && [ -n "$new_hash" ] && [ "$new_hash" != "$st_hash" ]; then
 		say "RECORD: updated to the instruction file as it is now, so an undo keeps your edits outside the block"

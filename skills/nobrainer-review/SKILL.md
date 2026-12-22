@@ -54,11 +54,20 @@ against the spec, plan and project policy. `REVIEW.md` may also set:
 - generated or vendored paths to exclude: do not review them, and list them in
   `UNCHECKED_SURFACE`;
 - a nit cap: the most `NIT` findings to report per review (default `0`);
+- a round cap: the most review rounds per pull request (default `3`);
 - project rules that count as `IMPORTANT`, for example a forbidden API;
 - the project profile for the PR Definition of Done.
 
 `REVIEW.md` narrows or adds passes; it cannot waive the finding gate, a start
 gate item or a required owner gate.
+
+A re-review of a new head covers the changes since the reviewed head and the
+fixes for its findings. It does not reopen closed findings or review unchanged
+code anew, unless a fix introduced a new critical defect. When the round cap is
+reached, a still-valid blocking finding goes to the owner with its evidence
+instead of another round. A reviewer always finds something, and every fixed
+nit is another commit and another review: Anthropic reported one pull request
+that ran more than fifty rounds overnight (claude.dev, 2026-12-16).
 
 ## Pre-read predictions and name/path audit
 

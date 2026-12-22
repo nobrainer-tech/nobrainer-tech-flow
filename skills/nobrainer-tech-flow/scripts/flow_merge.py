@@ -10,8 +10,11 @@ of done is met on the current head commit. That means all of:
 - GitHub reports it open, not a draft, and mergeable with the required checks green
   (merge state `CLEAN`, `HAS_HOOKS` or `UNSTABLE`), and no check on the head, required or
   not, is failing, cancelled or still pending; an explicit skip or a neutral result counts
-  as done (a repository with no required checks once passed a cancelled CI run, #295);
+  as done (a repository with no required checks once passed a cancelled CI run, #295), and
+  a helper job named in `pr.optional_checks` does not count;
 - no requested review is still pending (a review bot counts) and no change request stands;
+- once a review bot has reviewed the PR, the head has a review too, or the author's
+  `DECISION: PUBLISH` verdict stands in for it (flow_reviews.py, three rounds at most);
 - every review thread is resolved.
 
 Auto-merge can be switched off per project (`pr.auto_merge=false`), per user and project
@@ -35,11 +38,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flow_dod  # noqa: E402
-from flow_checks import check_blockers  # noqa: E402
+from flow_checks import check_blockers, optional_checks  # noqa: E402
 from flow_config import state_dir  # noqa: E402
+from flow_reviews import review_state  # noqa: E402
 
 FIELDS = ("number,url,state,isDraft,baseRefName,headRefOid,mergeStateStatus,reviewDecision,reviewRequests,"
-          "body,closingIssuesReferences,statusCheckRollup")  # closingIssuesReferences: each issue's repository
+          "body,closingIssuesReferences,statusCheckRollup,author,comments,reviews")  # closingIssuesReferences: each issue's repository
 TASK_FILE = re.compile(r"\.nobrainer/tasks/([^`'\"\n/]+?)\.md")  # spaces allowed, as task files allow them
 TASK_CODE = re.compile(r"`\.nobrainer/tasks/([^`\n/]+?)\.md`")  # in backticks, as the runner writes it: ' allowed
 TASK_LOOSE = re.compile(r"\.nobrainer/tasks/([^`\"\n/]+?)\.md")  # ' allowed: finds bare paths TASK_FILE cannot read
@@ -66,7 +70,7 @@ def _gh(cwd: Path | str | None, *args: str, timeout: float = 8) -> str | None:
 def pr_facts(cwd: Path | str | None, selector: list[str]) -> dict | None:
     """The fields in FIELDS for the PR that SELECTOR names (number, branch or URL and an
     optional `-R owner/name`), or None when GitHub cannot be read."""
-    raw = _gh(cwd, "pr", "view", *selector, "--json", FIELDS)
+    raw = _gh(cwd, "pr", "view", *selector, "--json", FIELDS, timeout=20)
     try:
         data = json.loads(raw) if raw else None
     except ValueError:
@@ -103,11 +107,14 @@ def github_blockers(cwd: Path | str | None, facts: dict) -> list[str]:
     if status not in MERGEABLE:
         blockers.append(f"GitHub merge state is {status or 'unknown'} (required checks, reviews, "
                         "conflicts or an out-of-date branch)")
-    blockers += check_blockers(facts.get("statusCheckRollup"))
+    blockers += check_blockers(facts.get("statusCheckRollup"), optional_checks(cwd, pr_repo(facts)))
     if facts.get("reviewDecision") == "CHANGES_REQUESTED":
         blockers.append("a reviewer requested changes")
     if facts.get("reviewRequests"):
         blockers.append("a requested review (a review bot counts) has not arrived for this head")
+    unreviewed, _ = review_state(cwd, facts)
+    if unreviewed:
+        blockers.append(unreviewed)
     threads = unresolved_threads(cwd, facts.get("url", ""))
     if threads is None:
         blockers.append("the review threads could not be read")
@@ -270,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
         print("MERGE_NOT_READY: " + "; ".join(blockers))
         return 1
     print(f"MERGE_READY: {facts.get('url')} at {str(facts.get('headRefOid'))[:12]}")
+    for line in review_state(args.cwd, facts)[1]:
+        print(f"  author's verdict: {line}")
     return 0
 
 

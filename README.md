@@ -94,7 +94,7 @@ Evidence was reported by the agent; the server checked consistency, not truth.
 
 | Channel | Where |
 |---|---|
-| Coding agents, all 18 modules | [Claude Code](docs/INSTALL.md#claude-code) · [Codex](docs/INSTALL.md#codex) · [Cursor](docs/INSTALL.md#cursor) · [GitHub Copilot CLI](docs/INSTALL.md#github-copilot-cli-and-shared-agent-skills) · [Gemini CLI](docs/INSTALL.md#gemini-cli) · [OpenCode](docs/INSTALL.md#opencode) · [Kimi Code](docs/INSTALL.md#kimi-code) · [Pi](docs/INSTALL.md#pi) |
+| Coding agents, all 18 modules | [Claude Code](docs/INSTALL.md#claude-code) · [Codex](docs/INSTALL.md#codex) · [Cursor](docs/INSTALL.md#cursor) · [GitHub Copilot CLI](docs/INSTALL.md#github-copilot-cli-and-shared-agent-skills) · [Gemini CLI](docs/INSTALL.md#gemini-cli) · [OpenCode](docs/INSTALL.md#opencode) · [Kimi Code](docs/INSTALL.md#kimi-code) · [Pi](docs/INSTALL.md#pi) · [DeepSeek Harness](docs/INSTALL.md#deepseek-harness) |
 | Packages | [npm: `npx nobrainer-tech-flow`](https://www.npmjs.com/package/nobrainer-tech-flow) · [Claude and ChatGPT plugin ZIP](docs/CHAT_PLUGINS.md) · [Git install with preview and undo](#install-safely) |
 | No install | [Free remote MCP server `mcp.nobrainer.tech/mcp`](mcp/README.md#install), any MCP client |
 
@@ -121,7 +121,12 @@ and tested in each coding agent is in the [compatibility evidence](docs/COMPATIB
   through to the whole goal.
 
 Free, MIT. The Git install previews every change and has undo. Your coding client's usage
-costs still apply.
+costs still apply, and Flow adds to them: 1.24 times the cost of plain Claude Code per finished
+fix in our [40-run eval](docs/evals/slim-entry-2026-11-26.md).
+
+**Want the finished setup instead of building your own?** The paid
+[AI engineering path](https://nobrainer.tech/paths/ai-engineering/?nb_from=github-readme) is a
+ready workflow built on Flow, from requirement to CI.
 
 Only want the working rules? [NoBrainer Can-Do Approach](https://github.com/nobrainer-tech/can-do)
 is one guide you can give any agent: complete the requested work, make routine decisions,
@@ -310,159 +315,7 @@ directory can list it. The merge gate now checks every issue a pull request clos
 report says `MISMATCH` when a host ran another model than the one requested, and the npm
 release readback waits out registry lag. See the [release notes](RELEASE-NOTES.md).
 
-## What's new in 2.15.4
-
-The plugin ZIP declares that its MCP server needs no sign-in, as OpenAI's plugin directory
-now asks of a new submission, and the model advisor understands app names as people write
-them ("Claude Code"). Every issue carries four standard labels, and an autopilot works the
-issues of one area in one pull request. See the [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.15.3
-
-The Claude directory edition never updates itself: your plugin manager installs every new
-version, and the agent only tells you when one exists. GitHub, npm, the plugin ZIP and the
-MCP server work exactly as in 2.15.2. See the [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.15.2
-
-The Claude directory gets its own edition of Flow. It leaves out the browser module and
-waits for your yes before every merge, because the directory does not list plugins that
-drive your signed-in browser or merge without asking. GitHub, npm, the plugin ZIP and the
-MCP server keep the full product, unchanged. See the [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.15.1
-
-The Claude directory copy now fits the directory's 500 KiB text limit for an unverified
-organization, and the export repins the copy's CI verifier by itself, so a release's first
-export passes CI. See the [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.15.0
-
-A pull request now merges on its own once its definition of done is met on the current
-head commit, with the merge pinned to that commit; every issue carries a priority and an
-area, and items of one area can share one PR. Agents wait for CI and reviews without a
-model in every client (`wait_for.py`, `pr_review_state.py`). Any MCP client that supports
-the Skills extension, mcpfs included, can load the Flow skills from the MCP server.
-Scheduled site testers get one exploratory testing method, PR descriptions keep checked,
-observed and unknown proof apart, and the Claude directory copy no longer ships the files
-the directory refused. See the [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.14.0
-
-Flow installs can-do as its working method with one precedence order, keeps project
-settings in a v2 config with consents stored outside the repository, and moves the rules
-that have no exceptions (next task, definition of done, worktree cleanup, commit and
-consent gates, wiki tidy) into scripts and hooks. A shared init works in chat and in the
-terminal with every consent off by default. Choose a wiki location, set a context window
-at launch, and opt into repository review routines or unattended queue work. The runner
-requires a current DoD `PASS`, green checks and consent before requesting an unattended
-merge. See the [release notes and evidence](RELEASE-NOTES.md).
-
-## What's new in 2.13.1
-
-The MCP done gate refuses a "done" that rests on cut output or partial data (`TRUNCATED_OUTPUT`,
-`INCOMPLETE` when fewer items arrived than expected), and an item the agent can no longer
-vouch for after a resume drops out of the proof. `nobrainer-security` checks tool arguments
-against your request, not against what a tool's description asks for. Details:
-[release notes](RELEASE-NOTES.md).
-
-## What's new in 2.13.0
-
-Flow on request costs 16% less per finished task than 2.12, with the same completion:
-20 of 20 tasks passed on the first turn in a 40-run rerun of the
-[done-gap eval](docs/evals/slim-entry-2026-11-26.md). The entry skill is a quarter
-shorter, the full scope contract loads only for multi-session, delegated or
-public-contract work, and Flow now works in the checkout you opened instead of a separate
-worktree unless there is a reason for one. In Claude Code, `/ship` and `/steward` own the
-pull-request loop when you run them. Plain Claude Code is still cheaper on these tasks
-(Flow costs 1.24 times as much per fix, down from 1.47). Details:
-[release notes](RELEASE-NOTES.md).
-
-## What's new in 2.12.0
-
-Ask "find the implicit state machines in this module" and the review maps the fields that
-together mean one state, proves each state nobody designed with a call sequence, and says
-what to fix first; the fix goes to Build with a failing test first
-([reference](skills/nobrainer-review/references/implicit-state.md)).
-
-Also in this release: the copy tracked by the Claude plugin directory ships no script, as
-the directory now requires (git and npm installs keep them), the plugin manifests pass the OpenAI
-portal, `NOBRAINER_GUARD_STRICT=true` now turns strict mode on, and the MCP server sends a
-stale check back for a rerun instead of to root-cause analysis and is described for the
-official MCP Registry. Details: [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.11.0
-
-Ask "give me the DoD for this PR" or "is this PR ready?" and Flow reports a pull request
-Definition of Done: nine gates, one `VERIFIED`, `GAP`, `UNKNOWN` or `N/A` status per
-check, one verdict and one next action, so green CI alone never counts as ready. Writing
-adds formats for the task, PR description, commit and PR comments. Details:
-[release notes](RELEASE-NOTES.md) and the
-[gates](skills/nobrainer-review/references/pr-definition-of-done.md).
-
-## What's new in 2.10.2
-
-The MCP done gate now rejects PHPUnit runs with zero assertions when every test is marked risky.
-
-## What's new in 2.10.1
-
-The MCP done gate rejects a recognised failed test summary even if a later summary passes.
-Submit a clean rerun separately to complete the criterion.
-
-## What's new in 2.10.0
-
-Flow now covers every stage of the AI-native SDLC playbook inside the same eighteen
-skills: a committed intent record and a spec with `INTENT_REF` and policy owners;
-`Risks:` in the scope block; guards that also watch edits to protected paths,
-credential-looking content and test files during a fix, with a strict mode for
-production deploys; a standing scenario set with an eval-coverage check in CI;
-Review with `REVIEW.md` passes and `IMPORTANT`/`NIT` labels; autonomy tiers by
-environment; and a closing-the-loop reference that turns one baseline metric into
-diagnosis or a proposed PR. Sessions gains a transport contract and short-lived CLI
-workers. Details: [release notes](RELEASE-NOTES.md) and the
-[gap map](docs/evals/ai-native-sdlc-gap-map-2026-11-02.md).
-
-## What's new in 2.9.3
-
-The MCP done gate no longer counts Python unittest expected failures as passing tests.
-
-## What's new in 2.9.2
-
-The MCP done gate no longer treats shared-network IP addresses or reserved
-`.invalid`, `.test` and `.example` names as production evidence.
-
-## What's new in 2.9.1
-
-The MCP done gate now reopens a test when a re-run fails without output. A later
-passing result can mark the item done again.
-
-## What's new in 2.9.0
-
-Flow now carries a short work-to-done contract in its entry skill. A request to do
-something is done, not answered with a plan; a question gets an answer and no unrequested
-edits. The agent keeps every requirement you add mid-task, decides routine reversible
-details itself, reuses permission you already gave, keeps working on independent parts
-while one item waits, and prepares everything allowed before it asks for an approval.
-Before it hands over, a finish check makes it perform any action its reply would only
-promise, and forbids calling a partial result done. See the
-[2.9.0 verification record](docs/releases/v2.9.0.md).
-
-## What's new in 2.8.0
-
-Every finished task now ends with the same three-part handoff: `Delivered`, `Checked`
-(each command with its result) and `Not checked` (each gap with its reason). A validator
-keeps that block in the skill. The done gate also asks the agent to list each place where
-docs and code disagree. Each module description now starts with the situation it handles,
-so you can find the right module by what you need. See the
-[2.8.0 verification record](docs/releases/v2.8.0.md).
-
-## What's new in 2.7.0
-
-Before substantial work the agent shows what done means and sets it as the host's native
-goal where one exists. Flow delegates only where it pays, records each of your requests in the
-goal file as it arrives so compaction cannot drop it, and a security review needs a second
-independent pass before it can report a clean result. Full notes:
-[RELEASE-NOTES.md](RELEASE-NOTES.md) and the [2.7.0 verification record](docs/releases/v2.7.0.md).
+Earlier versions: [release notes](RELEASE-NOTES.md).
 
 ## Documentation
 
@@ -479,11 +332,16 @@ independent pass before it can report a clean result. Full notes:
 
 ## Community
 
-- [Run this as a ready workflow](https://nobrainer.tech/paths/ai-engineering/?nb_from=github-readme):
-  from requirement to CI with a ready AI engineering workflow built on nobrainer-tech-flow.
 - [New to AI? Start the free course](https://nobrainer.tech/edu/ai-basics/?nb_from=github-readme).
 - If this workflow helps with a real task, star the repository and follow
   [@nobrainer_tech](https://x.com/nobrainer_tech) for build notes and practical examples.
+
+## Core contributors
+
+- **Maciej Bugajewski** ([@drhodl-eth](https://github.com/drhodl-eth),
+  [drhodl.work](https://drhodl.work)): AI Workflow Architect & Technical Advisor.
+
+Maintained by [NoBrainer.Tech](https://nobrainer.tech).
 
 Contributions: read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 `nobrainer-autoimprove` and `nobrainer-wiki` adapt Andrej Karpathy's
