@@ -29,7 +29,9 @@ class EntryTests(unittest.TestCase):
         self.repo = self.tmp / "repo"
         self.repo.mkdir()
         self.git("init", "-q", "-b", "main")
-        patcher = mock.patch.dict(os.environ, {flow_packs.PATH_ENV: str(FIXTURE)})
+        # The job that runs these tests may itself be a pull request; the entry reads those variables.
+        env = {key: value for key, value in os.environ.items() if key != "CI" and not key.startswith(("CI_", "GITHUB_"))}
+        patcher = mock.patch.dict(os.environ, {**env, flow_packs.PATH_ENV: str(FIXTURE)}, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
 

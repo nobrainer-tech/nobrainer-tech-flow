@@ -67,15 +67,16 @@ def write_crontab(lines: list[str]) -> None:
         raise RuntimeError(done.stderr.strip() or "crontab - failed")
 
 
-def pack_kinds() -> dict[str, Path]:
+def pack_kinds(repo: Path | None = None) -> dict[str, Path]:
     """Routine kinds the installed role packs register (`flow_packs.py list`), each with the
     folder that holds its pack."""
-    return {entry["kind"]: Path(pack["path"]).parent for pack in flow_packs.discover()[0] for entry in pack["routines"]}
+    return {entry["kind"]: Path(pack["path"]).parent for pack in flow_packs.discover(repo)[0]
+            for entry in pack["routines"]}
 
 
 def existing(repo: Path, project: str) -> list[dict]:
     """Every Flow routine already set up for this repository: workflows and crontab lines."""
-    found, kinds = [], (*templates.KINDS, *pack_kinds())
+    found, kinds = [], (*templates.KINDS, *pack_kinds(repo))
     folder = repo / ".github" / "workflows"
     for path in sorted(folder.glob("*.y*ml")) if folder.is_dir() else ():
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -103,7 +104,7 @@ def desired(kind: str, target: str, agent: str, repo: Path, project: str) -> tup
     log = flow_config.state_dir(repo) / "routines" / f"{kind}.log"
     runner_agent = target if target in ("claude-code", "codex") else "none"
     return "crontab", templates.cron_line(kind, project, repo, runner_agent, HERE / "routine_run.py", log,
-                                          pack_kinds().get(kind))
+                                          pack_kinds(repo).get(kind))
 
 
 def plan(cwd: Path, target: str, kinds: list[str], agent: str) -> dict:
@@ -201,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command is None:  # no subcommand: the dry run
         args = parser.parse_args([*(argv if argv is not None else sys.argv[1:]), "plan"])
-    known = [*templates.KINDS, *pack_kinds()]
+    known = [*templates.KINDS, *pack_kinds(args.cwd)]
     if args.kind != "all" and args.kind not in known:
         parser.error(f"--kind must be one of {', '.join(known)} or all")
     kinds = known if args.kind == "all" else [args.kind]
