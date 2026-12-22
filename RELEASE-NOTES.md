@@ -1,7 +1,13 @@
 # nobrainer-tech-flow release notes
 
-## Unreleased
+## v2.16.0 - 2026-12-22
 
+- **The merge gate waits for every check and for a review.** `flow_merge.py check` printed
+  `MERGE_READY` while a test still ran, had failed or was cancelled, in any repository whose branch
+  rules require no check by name. Now every check on the head must finish and pass. Name a helper job
+  that tests nothing, such as one that posts a comment, in the new `pr.optional_checks`. Once a review
+  bot has reviewed the pull request, the head also needs a review, a person's approval or the author's
+  written verdict on the last findings (nobrainer-tech-flow#295, #299).
 - **Role packs: extend Flow without a fork.** A skill folder with a `flow-pack.json` adds a role
   to Flow: items in every task's definition of done, checks that must run at the current commit
   before the report says done, its own section of the evidence, and routines. `flow_packs.py add`
@@ -24,14 +30,6 @@
   the blind attack and three mechanisms stay for `deep decide`. In paired runs both kept their results.
   The same treatment of the build and review skills did not pass its comparison, so those stay as they
   were: `docs/evals/leaner-skills-2026-12-22.md`.
-- **The merge gate waits for every check.** `flow_merge.py check` printed `MERGE_READY` while a
-  test still ran or had failed, in any repository whose branch rules require no check by name.
-  Now every check on the head must finish and pass. Name a helper job that tests nothing, such
-  as one that posts a comment, in the new `pr.optional_checks`.
-- **Pi keeps the skills you choose.** The Pi extension no longer adds the whole `skills/`
-  folder through `resources_discover`, which Pi applies outside package filters: with
-  `"skills": []` Pi loaded all 19 skills instead of none. Skills now come only from the
-  package manifest; Pi `1.9.0`'s loader loads 0, 1 or 19 as the filter says.
 - **Skill doctor checks for structure written for older models.** A new reference,
   `nobrainer-skill-doctor/references/unhobbling.md`, carries Anthropic's latest harness
   guidance ("Unhobbling agent harnesses", 2026-12-08): verification rituals, per-step
@@ -40,6 +38,26 @@
   doctor also runs the host's native audit where one exists (Claude Code
   `/doctor prompt-audit`, the `claude-api` prompt and harness audits), and each applied
   change needs a before/after measurement.
+- **Review rounds end.** `nobrainer-review` stops after three rounds unless `REVIEW.md` says
+  otherwise, and a new round reads only what changed since the last one.
+- **Your lines in Flow's block stay.** An update used to replace a rule you had written inside the
+  managed block without a word. It now leaves such a block as it is, names the line and says how to
+  update. A project can also opt out of the block for good (nobrainer-tech-flow#297).
+- **OpenCode 2.x loads Flow.** The plugin's export was refused there and the session started without
+  Flow. One package now works in 1.x and 2.x (nobrainer-tech-flow#277).
+- **Pi keeps the skills you choose.** The Pi extension no longer adds the whole `skills/`
+  folder through `resources_discover`, which Pi applies outside package filters: with
+  `"skills": []` Pi loaded all 19 skills instead of none. Skills now come only from the
+  package manifest; Pi `1.9.0`'s loader loads 0, 1 or 19 as the filter says.
+- **Pi keeps its cache.** Flow's bootstrap no longer gets a new timestamp for every request.
+- **Upgrade plan for a copied install.** `upgrade_plan.py` compares each file in three states, so an
+  edit of yours is no longer mistaken for an upstream change. It only reads.
+- **Safer unattended runs.** The issue autopilot waits for checks that have not started, takes in a
+  moved base before a merge and trusts a bot-opened issue once a maintainer saved its text. Closing a
+  task stops before it deletes anything when an archive with that name exists.
+- **`deep decide` ranks its options,** states what it may decide and says what to do when an earlier
+  attempt's outcome is unknown. A spec can opt in to `spec_lint.py`, which flags acceptance criteria
+  without a stimulus or a result.
 
 ## v2.15.5 - 2026-12-09
 

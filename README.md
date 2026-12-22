@@ -180,9 +180,9 @@ Then start with `$nobrainer-tech-flow:nobrainer-tech-flow` or say "Use nobrainer
 **npm** (Node 18+ and Python 3.11+); `--client` is `codex`, `claude`, `opencode` or `copilot`:
 
 ```sh
-npx nobrainer-tech-flow@2.15.5 --client codex            # preview: changes nothing
-npx nobrainer-tech-flow@2.15.5 --client codex --apply    # install
-npx nobrainer-tech-flow@2.15.5 --client codex --undo --apply
+npx nobrainer-tech-flow@2.16.0 --client codex            # preview: changes nothing
+npx nobrainer-tech-flow@2.16.0 --client codex --apply    # install
+npx nobrainer-tech-flow@2.16.0 --client codex --undo --apply
 ```
 
 **Any coding agent** (Git install with preview and undo; macOS, Linux and Windows, no
@@ -308,14 +308,17 @@ flowchart TD
 What each one owns and its trigger aliases:
 [skill table](docs/HOW_IT_WORKS.md#eighteen-skills-distinct-ownership).
 
-## What's new in 2.15.5
+## What's new in 2.16.0
 
-The Claude directory edition no longer mentions an MCP server it does not declare, so the
-directory can list it. The merge gate now checks every issue a pull request closes, a worker
-report says `MISMATCH` when a host ran another model than the one requested, and the npm
-release readback waits out registry lag. See the [release notes](RELEASE-NOTES.md).
+- **The merge gate holds until everything is checked.** `MERGE_READY` now needs every check on the
+  commit finished and passed, and a review that covers that commit.
+- **Role packs extend Flow without a fork.** A pack adds its own definition-of-done items, required
+  checks, evidence section and routines, from a repository of its own.
+- **Easier to try and to leave.** One command installs the Claude Code plugin, the printed undo command
+  works after `npx`, and an update leaves your own lines in Flow's block alone.
+- **OpenCode 2.x loads Flow,** and Pi loads only the skills you choose.
 
-Earlier versions: [release notes](RELEASE-NOTES.md).
+All changes, with the measurements that did not pass: [release notes](RELEASE-NOTES.md).
 
 ## Documentation
 
