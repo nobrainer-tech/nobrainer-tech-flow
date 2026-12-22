@@ -28,6 +28,8 @@ def main() -> int:
         return 2
     metadata = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     version = metadata["version"]
+    # The commands the installer prints must work for someone who has only npx.
+    os.environ["NB_FLOW_NPX"] = f"npx nobrainer-tech-flow@{version}"
     # --home chooses storage and the client profile without changing the caller's HOME.
     home = (args.home or Path.home()).expanduser().resolve()
     # Beside ~/.nobrainer-tech-flow, not in it: that is where the README suggests a Git

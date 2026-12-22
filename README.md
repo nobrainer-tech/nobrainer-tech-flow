@@ -162,10 +162,10 @@ pinned to a reviewed commit ([companion skills](docs/SKILL_CURATION.md#companion
 **Claude Code** (plugin):
 
 ```sh
-claude plugin marketplace add nobrainer-tech/nobrainer-tech-flow
-claude plugin install nobrainer-tech-flow@nobrainer-tech
+claude plugin install nobrainer-tech-flow --marketplace nobrainer-tech/nobrainer-tech-flow
 ```
 
+Claude Code older than 2.1.292 needs two commands ([install guide](docs/INSTALL.md#claude-code)).
 Then start with `/nobrainer-tech-flow:nobrainer-tech-flow` or say "Use nobrainer-tech-flow".
 
 **Codex** (plugin):

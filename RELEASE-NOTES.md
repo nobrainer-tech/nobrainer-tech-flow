@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **The undo command printed after `npx` works.** It named `scripts/install.py`, a file an npm user
+  does not have. It now reads `npx nobrainer-tech-flow@<version> --client <client> --undo --apply`,
+  and every command and document the installers print works from any folder.
+- **The model advisor answers from an old snapshot.** Two weeks after its fetch date
+  `recommend_flow_model` returned an empty list. It now ranks the models it has and marks the answer
+  `expired: true` with the date. The snapshot is from 2026-12-22, and a measured model stays listed
+  until its successor has scores.
+- **One command installs the Claude Code plugin**: `claude plugin install nobrainer-tech-flow
+  --marketplace nobrainer-tech/nobrainer-tech-flow` (Claude Code 2.1.292 or later).
+
 - **The merge gate waits for every check.** `flow_merge.py check` printed `MERGE_READY` while a
   test still ran or had failed, in any repository whose branch rules require no check by name.
   Now every check on the head must finish and pass. Name a helper job that tests nothing, such

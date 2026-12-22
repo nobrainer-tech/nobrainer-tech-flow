@@ -52,16 +52,7 @@ TRANSLATIONS = (
     ("--rollback --apply", "--undo --apply"),
     ("rerun with --migrate-legacy --apply", "migrate it first, as the hint below says"),
 )
-CONFLICT_HINT = (
-    "a target above exists and is not a link to this checkout. Inspect it and move it away if "
-    f"it is yours to remove, or install the other skills one by one with {PYTHON} "
-    "scripts/install_skills.py --skill (docs/INSTALL.md)."
-)
-OVERRIDE_HINT = (
-    "Codex reads AGENTS.override.md instead of AGENTS.md; remove or empty that file and rerun, "
-    f"or write to it on purpose with {PYTHON} scripts/install_personalization.py --client codex "
-    "--path <file>."
-)
+DOCS = "https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs"
 
 
 class Refused(Exception):
@@ -86,7 +77,7 @@ class Context:
     def command(self, *flags: str) -> str:
         """The command that continues this run, keeping an explicit --home."""
 
-        parts = [PYTHON, "scripts/install.py", "--client", self.client, *flags]
+        parts = [setup_command(), "--client", self.client, *flags]
         if self.home_args:
             parts += ["--home", quote(self.home_args[1])]
         return " ".join(parts)
@@ -99,6 +90,30 @@ class Context:
 
 def quote(value: str) -> str:
     return subprocess.list2cmdline([value]) if os.name == "nt" else shlex.quote(value)
+
+
+def script(name: str) -> str:
+    """A command for one of these scripts that works from any folder."""
+
+    return f"{PYTHON} {quote(str(ROOT / 'scripts' / name))}"
+
+
+def setup_command() -> str:
+    """This installer as its user started it: npm_install.py names the npx command."""
+
+    return os.environ.get("NB_FLOW_NPX") or script("install.py")
+
+
+CONFLICT_HINT = (
+    "a target above exists and is not a link to this checkout. Inspect it and move it away if "
+    "it is yours to remove, or install the other skills one by one with "
+    f"{script('install_skills.py')} --skill ({DOCS}/INSTALL.md)."
+)
+OVERRIDE_HINT = (
+    "Codex reads AGENTS.override.md instead of AGENTS.md; remove or empty that file and rerun, "
+    f"or write to it on purpose with {script('install_personalization.py')} --client codex "
+    "--path <file>."
+)
 
 
 def unique(lines: list[str]) -> list[str]:
@@ -139,7 +154,7 @@ def guards(args: argparse.Namespace) -> int:
         return 3
     module = load_module("_flow_install_guards", GUARDS)
     home = Path(os.path.abspath(args.home.expanduser())) if args.home is not None else None
-    rerun = f"{PYTHON} scripts/install.py --client claude --guards {{flags}}"
+    rerun = f"{setup_command()} --client claude --guards {{flags}}"
     if home is not None:
         rerun += f" --home {quote(str(home))}"
     try:
@@ -263,8 +278,8 @@ def plan_skills(ctx: Context) -> tuple[int, int, list[str], list[str]]:
         if code == 3 and "legacy symlink detected" in err:
             hint = (
                 "an entry above comes from an earlier layout of these skills. Migrate it with "
-                f"{PYTHON} scripts/install_skills.py --client {ctx.client} --dest "
-                f"{quote(str(ctx.skills))} --migrate-legacy --apply (docs/INSTALL.md, Conflict "
+                f"{script('install_skills.py')} --client {ctx.client} --dest "
+                f"{quote(str(ctx.skills))} --migrate-legacy --apply ({DOCS}/INSTALL.md, Conflict "
                 "and migration behavior), then run this again."
             )
         elif code == 3:
@@ -444,7 +459,7 @@ def install(ctx: Context) -> int:
     if changed:
         print(
             f"NEXT: restart {ctx.label}, then give it one small task with a checkable result "
-            "(docs/TRY_IT.md)."
+            f"({DOCS}/TRY_IT.md)."
         )
     return 0
 

@@ -83,7 +83,7 @@ describe('recommend_flow_model notes', () => {
     assert.doesNotMatch(run({ task: 'writing', have: ['openai'] }).note ?? '', /assumed site defaults/);
   });
 
-  it('refuses after the website expiry (fetched_at + 14 days), like the site router', () => {
+  it('still answers after the website expiry (fetched_at + 14 days), marked and dated', () => {
     const fresh = run({ task: 'writing', have: ['openai'] });
     assert.equal(fresh.expired, false);
     const fetched = Date.parse(SNAPSHOT_FETCHED);
@@ -91,8 +91,9 @@ describe('recommend_flow_model notes', () => {
     assert.ok(edge.shortlist.length > 0, 'still valid at the boundary');
     const late = run({ task: 'writing', have: ['openai'] }, new Date(fetched + EXPIRES_AFTER_DAYS * 86400000 + 1));
     assert.equal(late.expired, true);
-    assert.deepEqual(late.shortlist, []);
-    assert.match(late.note ?? '', /Snapshot expired/);
+    assert.deepEqual(late.shortlist, edge.shortlist);
+    assert.match(late.note ?? '', /^Snapshot expired/);
+    assert.equal(late.snapshot, SNAPSHOT_FETCHED.slice(0, 10));
   });
 
   it('reads app names as people write them and ignores an unknown entry next to known ones', () => {

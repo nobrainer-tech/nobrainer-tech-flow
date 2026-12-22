@@ -1,15 +1,15 @@
 {
   "source_url": "https://nobrainer.tech/ai/benchmark/",
-  "source_path": null,
-  "website_commit": null,
-  "website_dirty": null,
-  "snapshot_date": "2026-12-06",
-  "snapshot_sha256": "b9f79a1495deec67ce5c9152e3ce939d06594787666fc53ada1a81efb4863bf0",
+  "source_path": "www/ai/benchmark",
+  "website_commit": "b1239f6a80af4828083e9ea7658e87711c438599",
+  "website_dirty": false,
+  "snapshot_date": "2026-12-22",
+  "snapshot_sha256": "0bdd3978a932215828bdba4ada7f7a87984f636f6eeec9d8530a4b5d3b23ac96",
   "inputs": {
-    "task-data.json": "3481cc037d924678b0032aceab931a304634f91538e2e96a04c702eb5868bf62",
-    "task-router-core.js": "3c3eceae6384851a00597831df94613afea459c1bd97a8b2156f819e24110329",
-    "task-app-defaults.js": "b4a80e2a442b7d2b3cba0f86ef616f2d8147032bedf9839c7d3abcd7b630dd14",
-    "task-model-policy.js": "91334e94da6473639fec514696060518c72917a58fb960747fb6b1e58812feca",
+    "task-data.json": "e490b24774578faf02885a4143453057cb70b9080b9e6c0ce0efa623d6d8881c",
+    "task-router-core.js": "ffc1c3027a62b0374ff471f5b1196783240c4269d52573da41ca728574663555",
+    "task-app-defaults.js": "7b4a01b1beb8ed03cea06bf4fa1dd2398c71ed491aa85d24b8bf875f1ad70ee0",
+    "task-model-policy.js": "8ffb844292aa083cce63e049187b04d535ddda8057dfa71d20610c16a6128d09",
     "terminal-bench-LICENSE.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
     "terminal-bench-2-1-LICENSE.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
   }
