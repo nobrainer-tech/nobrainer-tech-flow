@@ -11,7 +11,7 @@ sources:
     resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/tests/test_adapter_manifests.py
     title: Test that no manifest claims more than this page
   - id: pi
-    resource: evals/bootstrap-marker-2026-12-07.md
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs/evals/bootstrap-marker-2026-12-07.md
     title: Bootstrap readback in OpenCode and Pi
   - id: releasing
     resource: RELEASING.md

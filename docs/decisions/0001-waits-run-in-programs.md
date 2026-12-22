@@ -14,7 +14,7 @@ sources:
     resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/tests/test_background_wait.py
     title: Waiter tests
   - id: scenario
-    resource: ../evals/background-wait-2026-12-05.md
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs/evals/background-wait-2026-12-05.md
     title: Pressure scenario before and after
   - id: adapters
     resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/adapters/README.md
@@ -77,8 +77,9 @@ the work writes it to a file, and the agent reads the part it needs.
 
 ## Consequences
 
-- A wait costs one wake-up, whatever its length. This follows from the design; Flow has not
-  measured the saving.
+- The waiter wakes the session once, whatever the length of the wait. This follows from the
+  design; Flow has not measured the saving. A client can add turns of its own: with an active
+  goal, Claude Code checks in after 30 minutes of background work, then less often.[^claude-background]
 - The check must be a command with a clear one-word answer. Flow ships one for bot reviews,
   `pr_review_state.py`, which counts only a review of the current head commit.[^contract]
 - Every wait has a limit, so a lost job ends as `TIMEOUT` and does not hang.[^waiter-tests]
@@ -107,7 +108,7 @@ shows that the wake-up costs more than the polling it replaces.
 
 [^waiter-tests]: [Waiter tests](https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/tests/test_background_wait.py).
 
-[^scenario]: [Pressure scenario before and after](../evals/background-wait-2026-12-05.md).
+[^scenario]: [Pressure scenario before and after](https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs/evals/background-wait-2026-12-05.md).
 
 [^adapters]: [Tool adapters](https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/adapters/README.md).
 

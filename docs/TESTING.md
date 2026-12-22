@@ -8,7 +8,7 @@ sources:
   - { id: workflow, resource: "https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/.github/workflows/validate.yml", title: "Validate workflow" }
   - { id: coverage, resource: "https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/check_eval_coverage.py", title: "Scenario record check" }
   - { id: gates, resource: "https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/check_release_gates.py", title: "Release gates" }
-  - { id: paired, resource: "evals/long-session-compaction-2026-12-12.md", title: "Paired sessions with and without Flow" }
+  - { id: paired, resource: "https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs/evals/long-session-compaction-2026-12-12.md", title: "Paired sessions with and without Flow" }
 status: stable
 x-nb-classification: PUBLIC
 ---
@@ -296,4 +296,4 @@ the exact communication reference and retains synthetic prompts and responses.
 These are explicit-source behavior slices. Host-executed artifact checks do not
 prove automatic discovery or autonomous whole-task execution in either client.
 
-[^paired]: [Paired sessions with and without Flow](evals/long-session-compaction-2026-12-12.md).
+[^paired]: [Paired sessions with and without Flow](https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs/evals/long-session-compaction-2026-12-12.md).

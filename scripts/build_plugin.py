@@ -48,7 +48,7 @@ def build(output: Path) -> None:
             if path.is_symlink():
                 raise ValueError("plugin source must not contain symlinks: " + str(path))
             if path.is_file() and not set(path.parts) & EXCLUDED and path.suffix not in ARCHIVES | {".pyc"}:
-                if directory == "docs" and path.parent not in (ROOT / "docs", ROOT / "docs/releases"):
+                if directory == "docs" and path.parent not in (ROOT / "docs", ROOT / "docs/decisions", ROOT / "docs/releases"):
                     continue
                 if directory == "assets" and path.suffix not in (".svg", ".png"):
                     continue

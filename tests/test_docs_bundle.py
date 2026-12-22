@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,6 +61,19 @@ class DocsBundleTests(unittest.TestCase):
                 used = set(re.findall(r"\[\^([\w-]+)\](?!:)", body))
                 self.assertLessEqual(used, {name for name, _ in sources})
                 self.assertEqual(used, set(re.findall(r"^\[\^([\w-]+)\]:", body, re.MULTILINE)))
+
+    def test_every_page_ships_in_npm_and_in_the_plugin_zip(self) -> None:
+        shipped = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["files"]
+        with tempfile.TemporaryDirectory() as raw:
+            archive = Path(raw) / "plugin.zip"
+            builder = [sys.executable, str(ROOT / "scripts" / "build_plugin.py"), "--output", str(archive)]
+            subprocess.run(builder, check=True, capture_output=True)
+            with zipfile.ZipFile(archive) as package:
+                names = package.namelist()
+        for page in PAGES:
+            with self.subTest(page=page.name):
+                self.assertIn(page.parent.relative_to(ROOT).as_posix() + "/*.md", shipped)
+                self.assertIn(page.relative_to(ROOT).as_posix(), names)
 
     def test_local_links_and_anchors_resolve(self) -> None:
         for page in [*PAGES, DOCS / "index.md", DOCS / "log.md", ROOT / "README.md"]:

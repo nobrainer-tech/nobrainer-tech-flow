@@ -60,6 +60,7 @@
     "CONTRIBUTING.md",
     "GEMINI.md",
     "docs/*.md",
+    "docs/decisions/*.md",
     "docs/releases/*.md",
     "hooks/",
     "assets/*.svg",
