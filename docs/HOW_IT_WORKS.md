@@ -320,6 +320,14 @@ with a task-local specialist brief for a native worker; it never searches for,
 installs or runs third-party skills. Installing anything is the owner's own
 separate decision.
 
+## Extend Flow with a role pack
+
+A role pack adds one role, such as QA, to Flow's stages without a fork. It is a skill folder
+with a small `flow-pack.json`: definition-of-done items for every task, checks the role must
+record at the current commit, and its own routines. Flow keeps the task, the evidence and the
+gates; a pack can never grant itself a permission. [Role packs](../skills/nobrainer-tech-flow/references/packs.md)
+is the guide, with a [worked example](../tests/fixtures/packs/example-qa-pack/) that runs.
+
 ## Adaptive session restart
 
 On explicit task invocation, nobrainer-tech-flow immediately names the conversation

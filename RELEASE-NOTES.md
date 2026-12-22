@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Role packs: extend Flow without a fork.** A skill folder with a `flow-pack.json` adds a role
+  to Flow: items in every task's definition of done, checks that must run at the current commit
+  before the report says done, its own section of the evidence, and routines. `flow_packs.py add`
+  registers a pack that lives outside Flow's own skills, for one project or for all, in the
+  user's settings and never in the repository. `flow_entry.py` tells the pack how it starts,
+  also in GitHub Actions and GitLab CI. `requires_flow` names the oldest Flow a pack works with,
+  so an older one says "update Flow" instead of failing on a key it does not know. Guide:
+  `skills/nobrainer-tech-flow/references/packs.md`.
 - **The merge gate waits for every check.** `flow_merge.py check` printed `MERGE_READY` while a
   test still ran or had failed, in any repository whose branch rules require no check by name.
   Now every check on the head must finish and pass. Name a helper job that tests nothing, such
