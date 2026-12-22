@@ -2,7 +2,8 @@
 """Build a hook-free portable plugin ZIP from the eighteen canonical skills and the companions.
 
 The ZIP, and only the ZIP, declares the optional remote MCP server: OpenAI's plugin
-directory does not accept skills-only submissions. The repository root is also the
+directory did not accept skills-only submissions at the first submission, and a server
+cannot be added to a skills-only plugin later. The repository root is also the
 Git marketplace plugin root, so a root .mcp.json would connect every marketplace
 install to the remote server; the file is therefore written into the archive here.
 """
@@ -47,7 +48,7 @@ def build(output: Path) -> None:
             if path.is_symlink():
                 raise ValueError("plugin source must not contain symlinks: " + str(path))
             if path.is_file() and not set(path.parts) & EXCLUDED and path.suffix not in ARCHIVES | {".pyc"}:
-                if directory == "docs" and path.parent not in (ROOT / "docs", ROOT / "docs/releases"):
+                if directory == "docs" and path.parent not in (ROOT / "docs", ROOT / "docs/decisions", ROOT / "docs/releases"):
                     continue
                 if directory == "assets" and path.suffix not in (".svg", ".png"):
                     continue

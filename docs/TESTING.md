@@ -1,3 +1,18 @@
+---
+type: Guide
+title: Testing and evaluation
+description: Run the checks and learn what a green result does not prove.
+tags: [testing, evidence]
+sources:
+  - { id: runner, resource: "https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/run_tests.py", title: "Parallel test runner" }
+  - { id: workflow, resource: "https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/.github/workflows/validate.yml", title: "Validate workflow" }
+  - { id: coverage, resource: "https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/check_eval_coverage.py", title: "Scenario record check" }
+  - { id: gates, resource: "https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/check_release_gates.py", title: "Release gates" }
+  - { id: paired, resource: "https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs/evals/long-session-compaction-2026-12-12.md", title: "Paired sessions with and without Flow" }
+status: stable
+x-nb-classification: PUBLIC
+---
+
 # Testing and evaluation
 
 The repository uses four evidence layers. A green lower layer never proves a
@@ -210,7 +225,8 @@ repository already measures under four headings (quality, reliability, speed, co
 labels what it does not. `python3 scripts/flow_report.py --write` regenerates it from
 repository data with no model call; `--check` fails when it is stale. It measures Flow as
 software. Whether an agent finishes tasks better or cheaper with Flow needs paired,
-paid runs; they are planned outside this repository and are not approved or run.
+paid runs. A recorded comparison on a small set of long sessions found no measured
+difference in the guarantees and a higher cost with Flow.[^paired]
 
 ## Release gate
 
@@ -264,7 +280,6 @@ session archive readback. Include a competing trigger and interrupted create.
 Measure accepted work and total input/output/compaction/recovery usage before
 and after; deterministic decisions do not establish token or quality gains.
 
-
 ## 2.1.0 idea intake and plain technical English
 
 The [2.1.0 record](releases/v2.1.0.md) separates instruction review, bounded
@@ -274,10 +289,11 @@ this release does not claim a measured behavioral gain from making it explicit.
 A formal ASD-STE100 audit, clean-session client discovery and comparative model
 cost/speed tests remain outside this evidence.
 
-
 ## 2.2.0 presentation and closeout
 
 The [2.2.0 record](releases/v2.2.0.md) binds fresh Codex/Claude print runs to
 the exact communication reference and retains synthetic prompts and responses.
 These are explicit-source behavior slices. Host-executed artifact checks do not
 prove automatic discovery or autonomous whole-task execution in either client.
+
+[^paired]: [Paired sessions with and without Flow](https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs/evals/long-session-compaction-2026-12-12.md).
