@@ -10,6 +10,11 @@
   also in GitHub Actions and GitLab CI. `requires_flow` names the oldest Flow a pack works with,
   so an older one says "update Flow" instead of failing on a key it does not know. Guide:
   `skills/nobrainer-tech-flow/references/packs.md`.
+- **Shorter writing and decision skills.** `nobrainer-writing` says what good text does instead of
+  prescribing six passes and an eight-line form. `decide` asks two questions about its leading option;
+  the blind attack and three mechanisms stay for `deep decide`. In paired runs both kept their results.
+  The same treatment of the build and review skills did not pass its comparison, so those stay as they
+  were: `docs/evals/leaner-skills-2026-12-22.md`.
 - **The merge gate waits for every check.** `flow_merge.py check` printed `MERGE_READY` while a
   test still ran or had failed, in any repository whose branch rules require no check by name.
   Now every check on the head must finish and pass. Name a helper job that tests nothing, such
