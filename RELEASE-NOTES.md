@@ -4,6 +4,9 @@
 
 - **The model advisor knows the OpenCode Go plan by its name.** `recommend_flow_model` read "OpenCode Go"
   as an unknown model; it now ranks the models of that plan.
+- **Progress updates when something changed.** The entry skill no longer asks for a line every few tool calls or
+  draws a checklist. Paired runs solved the same 20 of 20 tasks at level cost, with longer silences between
+  updates: `docs/evals/leaner-skills-2026-12-22.md`.
 
 ## v2.16.0 - 2026-12-22
 
