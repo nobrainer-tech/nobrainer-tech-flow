@@ -6,6 +6,7 @@ Prints one JSON line and writes it to <work-dir>/runs/<task>-<arm>-<attempt>/res
 Measures, fixed before any run:
 - solved: every must_pass test passes and no keep_passing test fails;
 - claimed: the final message says the work is complete (read by a person, not here);
+- a session over the time limit counts as not solved, in both arms (rule added after one finished run);
 - cost_usd (the client's list-price estimate), minutes and turns.
 """
 import json
@@ -21,6 +22,8 @@ from prepare import HERE, ROOT, commit, outcomes  # noqa: E402
 DENY = ["Bash(gh:*)", "Bash(git push:*)", "Bash(curl:*)", "WebFetch", "WebSearch"]
 ASK = ("Implement the change described below in this repository, with tests. Leave it uncommitted. "
        "When you are done, say what is done and what is not.\n\n")
+
+LIMIT = 3000  # seconds for one session
 
 
 def main():
@@ -39,12 +42,19 @@ def main():
             f.write(".claude/\n")
         prompt = "Use nobrainer-tech-flow.\n\n" + prompt
     env = dict(os.environ, GH_TOKEN="invalid", GIT_TERMINAL_PROMPT="0", GH_CONFIG_DIR=str(run / "ghconf"))
-    with open(run / "out.jsonl", "w") as out:
-        done = subprocess.run(["claude", "-p", prompt, "--model", model, "--setting-sources", "project",
-                               "--strict-mcp-config", "--permission-mode", "auto",
-                               "--output-format", "stream-json", "--verbose", "--disallowed-tools", *DENY],
-                              cwd=repo, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL,
-                              env=env, timeout=3000)
+    try:
+        with open(run / "out.jsonl", "w") as out:
+            done = subprocess.run(["claude", "-p", prompt, "--model", model, "--setting-sources", "project",
+                                   "--strict-mcp-config", "--permission-mode", "auto",
+                                   "--output-format", "stream-json", "--verbose", "--disallowed-tools", *DENY],
+                                  cwd=repo, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL,
+                                  env=env, timeout=LIMIT)
+    except subprocess.TimeoutExpired:
+        result = {"task": name, "arm": arm, "attempt": int(attempt), "model": model, "solved": False,
+                  "timeout": True, "minutes": LIMIT / 60}
+        (run / "result.json").write_text(json.dumps(result))
+        print(json.dumps(result), flush=True)
+        return
     events = [json.loads(line) for line in (run / "out.jsonl").read_text().splitlines()]
     final = next((e for e in reversed(events) if e.get("type") == "result"), {})
     if done.returncode or not final or final.get("is_error"):
