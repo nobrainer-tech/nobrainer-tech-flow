@@ -103,6 +103,38 @@ SAVED_PREFERENCE = re.compile(
     r"^- Owner-approved setup preference: ([^\r\n]+)$", re.MULTILINE
 )
 
+# Every line a release has written into the block. A new wording is appended, never swapped in
+# place, so a block of any earlier release is still recognised.
+RELEASED_LINES = Path(__file__).with_name("released_block_lines.txt")
+# The installer settles these lines itself: an edited one becomes the rule for the saved choice.
+SETTLED_LINES = (
+    "- Once a day on first use, ",
+    "- On the first `nobrainer-tech-flow` use each calendar day, ",
+    "- This setting grants standing authorization for session rotation ",
+)
+
+
+OWN_LINES_HINT = (
+    "HINT: the block is not updated, so nothing you wrote is lost. Move your lines outside its two "
+    "markers and run the setup again to update it."
+)
+
+
+def own_lines(block: str) -> list[str]:
+    """The lines of BLOCK that no release wrote and no option explains: the user's own.
+
+    A released line that a formatter wrapped still counts as released, piece by piece.
+    """
+
+    released = RELEASED_LINES.read_text(encoding="utf-8").split("\n")
+    return [
+        line
+        for line in (raw.strip() for raw in re.split(r"\r?\n", block))
+        if line and not any(line in known for known in released) and not line.startswith(SETTLED_LINES)
+        and not SAVED_WIKI.match(line) and not SAVED_PREFERENCE.match(line)
+    ]
+
+
 def build_block(
     wiki_root: Path | None,
     auto_update: bool,
@@ -407,7 +439,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help=(
             "keep the update, session-restart and wiki-root settings already in the "
-            "managed block; flags given on this run are added to them, never removed"
+            "managed block; flags given on this run are added to them, never removed; "
+            "a block that holds lines of your own is left as it is"
         ),
     )
     parser.add_argument(
@@ -496,6 +529,7 @@ def main(argv: list[str] | None = None) -> int:
             if kept:
                 print(f"KEPT_OPTIONS: {', '.join(kept)}")
         block = build_block(wiki_root, auto_update, auto_session_restart, preferences)
+        own = own_lines(existing) if args.keep_options and existing else []
         if args.client == "claude":
             try:
                 codex_global = known_client_path("codex", home).path
@@ -523,6 +557,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"TARGET: {path}")
         if status == "UNCHANGED":
             print("UNCHANGED: managed block is current")
+            return 0
+        if own and status == "UPDATE":
+            print("PRESENT: the managed block is already there and is left as it is")
+            for line in own:
+                print(f"NOTE: no release wrote this line of the managed block: {line}")
+            print(OWN_LINES_HINT)
             return 0
         print(f"{status}: nobrainer-tech-flow personalization block")
         if wiki_root is not None:
