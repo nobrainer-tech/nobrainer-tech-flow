@@ -14,6 +14,7 @@ Both arms install all skills of their commit in the project and differ in nothin
 A part that does not pass keeps the old text.
 """
 import argparse
+import importlib.util
 import json
 import re
 import shutil
@@ -26,7 +27,13 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(HERE.parent / "done-gap"))
 import common  # noqa: E402
-import run as gap  # noqa: E402
+
+sys.path.insert(0, str(HERE.parent / "token-cost"))
+import run  # noqa: E402,F401  (done-gap/run.py imports this one by the same name)
+
+spec = importlib.util.spec_from_file_location("done_gap_run", HERE.parent / "done-gap" / "run.py")
+gap = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gap)
 
 MODEL = "claude-opus-5-6"
 gap.cost_run.FLAGS[gap.cost_run.FLAGS.index("--model") + 1] = MODEL
