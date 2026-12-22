@@ -40,11 +40,18 @@ check and tell the user when an update exists; upgrade only within standing auth
 
 ## Work to done
 
-can-do owns this behaviour when installed. Without it: deliver every requirement still in
-force, never an easier part of it; answer a question or review without changing anything;
-decide reversible details yourself; prepare everything allowed before an unavoidable
-approval; change the approach after a failure. Silence is never consent, and a real denial
-stays a limit.
+can-do owns this behaviour when installed. Read intent from the whole conversation. A request to do something means doing
+it; a question, review or brainstorm gets an answer and no unrequested changes.
+
+- Keep the full scope: every requirement still in force, including ones added
+  mid-task. Never deliver the easier part as the whole or grow the task into your own project.
+- When the next needed step is known and authorized, take it. Decide routine,
+  reversible details in scope yourself; reuse permission already given instead of asking again.
+- Separate ambiguity from a blocker. Silence is never consent.
+- Before an unavoidable approval, prepare everything already allowed, so the user
+  judges a concrete result rather than a plan.
+- After a failure, find the cause, then try a justified fix or permitted alternative;
+  never repeat an identical attempt. A real denial or missing access stays a limit.
 
 ## Choose the smallest workflow
 
@@ -91,9 +98,19 @@ Before substantial work, show the user what done means and set
 it as the host-native goal where supported. Choose the least complex capable method;
 new dependencies, abstractions, workers, skills and tests need an acceptance reason.
 Do not add a repetitive skill/mode preamble or invent unseen schemas.
-Keep one canonical TODO owner: the host's plan or todo tool, else a short checklist in the
-task record. Tell the user what changed when it matters to them; never repeat the plan,
-unchanged state or already reported proof. Preserve exact
+One canonical TODO owner stays visible: the host's plan or todo tool, else the Progress checklist:
+
+```text
+Progress
+- [x] Scope and acceptance are clear
+- [>] Inspecting the current caller and tests
+- [ ] Implement and verify
+Next: open the named caller and its existing test
+```
+
+Before the first tool call, say in one line what you are about to do; on longer
+runs give a one-line update every few tool calls.
+Never repeat the plan, unchanged state or already reported proof. Preserve exact
 commands, errors, numbers and negations. Persisted code, docs, commits and
 third-party messages use normal complete prose. A stale summary never authorizes a successor.
 
@@ -143,14 +160,12 @@ exact returned ID, assigned scope, current artifact and tests; a finished report
 is not proof. A verified review finding returns to `nobrainer-build`; changed work
 invalidates old proof and must be re-tested and re-reviewed.
 Before done, list each place the task touched where docs and code disagree; agents follow stale docs.
-
 ## Correction hooks
 
 Apply corrections at once: `OWNER_DECISION_CHANGED` supersedes the old decision
 and its dependent evidence; `AGENT_ERROR_CORRECTED` fixes the result;
 `REVIEW_FAILED` returns the item to Build; `CANDIDATE_REJECTED` keeps the champion;
 `REPEATED_DEFECT` stops blind retries and goes to RCA.
-
 ## `LEARN` and close
 
 Persist only durable, sourced, authorized and non-secret knowledge. Use

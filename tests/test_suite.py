@@ -335,6 +335,10 @@ class SuiteTests(unittest.TestCase):
         self.assertIn("a routing-table line or remembered summary is insufficient", routing_contract)
         self.assertIn("loading method context is not task execution", routing_contract)
         self.assertIn("Progress", text)
+        self.assertIn("- [x]", text)
+        self.assertIn("- [>]", text)
+        self.assertIn("- [ ]", text)
+        self.assertIn("Next:", text)
         self.assertIn("ordinary single-session", text.lower())
         self.assertIn("detailed ledger", text.lower())
         self.assertIn("native subagents", text.lower())
@@ -481,13 +485,15 @@ class SuiteTests(unittest.TestCase):
             "detailed-ledger decision",
             "show the user what done means",
             "set it as the host-native goal where supported",
-            "one canonical todo owner",
-            "the host's plan or todo tool, else a short checklist",
+            "one canonical todo owner stays visible",
+            "the host's plan or todo tool, else the progress checklist",
             "structure first",
             "selected contracts in full",
             "large documents or data",
             "context budget",
             "unread required surface",
+            "before the first tool call, say in one line what you are about to do",
+            "give a one-line update every few tool calls",
             "never repeat the plan, unchanged state or already reported proof",
             "preserve exact commands, errors, numbers and negations",
             "persisted code, docs, commits and third-party messages",
@@ -538,7 +544,7 @@ class SuiteTests(unittest.TestCase):
             "YAGNI",
             "Anti-slop gate",
             "failing proof",
-            "once against acceptance",
+            "acceptance trace",
             "nobrainer-review",
         ):
             self.assertIn(term, text)
@@ -2972,6 +2978,11 @@ class SuiteTests(unittest.TestCase):
             "Finding gate",
             "reachable input/state/sequence",
             "PARTIAL",
+            "Pre-read predictions",
+            "NAME_PATH_AUDIT",
+            "HIT",
+            "MISS",
+            "UNTESTED",
         ):
             self.assertIn(term, text)
         self.assertIn("filter out speculative AI noise", text)
