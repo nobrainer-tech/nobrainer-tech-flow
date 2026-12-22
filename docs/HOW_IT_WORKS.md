@@ -1,3 +1,37 @@
+---
+type: Guide
+title: How nobrainer-tech-flow works
+description: Follow the workflow from request to checked handoff and see what each of the eighteen skills owns.
+tags: [workflow, skills]
+sources:
+  - id: entry
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-tech-flow/SKILL.md
+    title: Entry skill
+  - id: lifecycle
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-tech-flow/references/full-lifecycle.md
+    title: Full lifecycle
+  - id: delivery
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-tech-flow/references/delivery.md
+    title: Delivery and delegation contract
+  - id: history
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/RELEASE-NOTES.md
+    title: Release history
+  - id: astra
+    resource: https://openai.com/index/gpt-6-astra/
+    title: "OpenAI: GPT-6 Astra announcement"
+  - id: autoresearch
+    resource: https://github.com/karpathy/autoresearch
+    title: "Andrej Karpathy: autoresearch"
+  - id: llm-wiki
+    resource: https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f
+    title: "Andrej Karpathy: LLM wiki"
+  - id: okf
+    resource: https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md
+    title: Open Knowledge Format v0.3
+status: stable
+x-nb-classification: PUBLIC
+---
+
 # How nobrainer-tech-flow works
 
 The detailed product guide moved here from the README, which is now a short landing page.
@@ -107,7 +141,7 @@ The mode is informed by ASD-STE100; it does not claim full standard compliance.
 
 Since version **1.6**, ordinary work has no client-specific prerequisites.
 OpenAI [introduced GPT-6 Astra](https://openai.com/index/gpt-6-astra/) on
-September 3, 2026. The suite keeps the host-selected model and uses the same
+September 3, 2026.[^astra] The suite keeps the host-selected model and uses the same
 plain-text instructions with other models; it does not pin a provider or choose
 an expensive tier automatically.
 
@@ -351,10 +385,18 @@ native transport and all-client savings are not implied. See [session restart](S
 
 - `nobrainer-autoimprove` is an independent adaptation of Andrej Karpathy's
   [autoresearch](https://github.com/karpathy/autoresearch) measure-change-keep
-  loop.
+  loop.[^autoresearch]
 - `nobrainer-wiki` is an independent adaptation of Andrej Karpathy's
-  [LLM wiki concept](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f);
+  [LLM wiki concept](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f);[^llm-wiki]
   its new pages follow the
-  [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md).
+  [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md).[^okf]
 - Other external design sources remain cited inside the exact skill where they
   influenced a behavior contract.
+
+[^astra]: [OpenAI: GPT-6 Astra announcement](https://openai.com/index/gpt-6-astra/).
+
+[^autoresearch]: [Andrej Karpathy: autoresearch](https://github.com/karpathy/autoresearch).
+
+[^llm-wiki]: [Andrej Karpathy: LLM wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f).
+
+[^okf]: [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md).

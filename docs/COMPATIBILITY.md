@@ -1,3 +1,31 @@
+---
+type: Reference
+title: nobrainer-tech-flow compatibility evidence
+description: See what was tested in each client and what is still unverified.
+tags: [compatibility, evidence]
+sources:
+  - id: adapters
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/adapters/README.md
+    title: Tool adapters and their manifests
+  - id: manifest-tests
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/tests/test_adapter_manifests.py
+    title: Test that no manifest claims more than this page
+  - id: pi
+    resource: evals/bootstrap-marker-2026-12-07.md
+    title: Bootstrap readback in OpenCode and Pi
+  - id: releasing
+    resource: RELEASING.md
+    title: Channel readback for each release
+  - id: history
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/RELEASE-NOTES.md
+    title: Release history
+  - id: astra
+    resource: https://openai.com/index/gpt-6-astra/
+    title: "OpenAI: GPT-6 Astra announcement"
+status: stable
+x-nb-classification: PUBLIC
+---
+
 # nobrainer-tech-flow compatibility evidence
 
 nobrainer-tech-flow keeps one portable `skills/` source, but portability is
@@ -64,7 +92,7 @@ policy.
 | Other models / clients | Portable Markdown plus available tools | Unverified until tested in that host |
 
 OpenAI [announced GPT-6 Astra](https://openai.com/index/gpt-6-astra/) on
-2026-09-03. Names and access change; inspect the host's actual model list rather
+2026-09-03.[^astra] Names and access change; inspect the host's actual model list rather
 than treating this document as a model catalogue. No provider is a dependency.
 
 `v1.0.0` remains a separately verified nine-skill rollback anchor with its own
@@ -87,7 +115,7 @@ not mean the external client's parser accepted or loaded the package.
 | Client / harness | Source | Repository contract | Client load | Runtime | Distribution |
 |---|---|---|---|---|---|
 | Claude Code | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: manifest, portable installer and Claude SessionStart output | `CLIENT_LOADED`: CLI `2.1.241`, isolated plugin, namespaced explicit invocation | `RUNTIME_VERIFIED_EXPLICIT`: final nobrainer-tech-flow route reached and read canonical Autoimprove; automatic routing remains unverified | `DISTRIBUTED`: this repository's Git marketplace (see [Distribution channels](#distribution-channels)); not listed in the Claude plugin directory |
-| Codex | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: accepted manifest schema and portable installer | `CLIENT_LOADED`: CLI `0.149.1`, repo-scoped copy, explicit canonical invocation | `RUNTIME_VERIFIED_EXPLICIT`: final Luna cases and isolated implementation passed; automatic and alias-only routing remain unverified | `DISTRIBUTED`: this repository's Git marketplace (see [Distribution channels](#distribution-channels)); not listed in the OpenAI plugin directory |
+| Codex | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: accepted manifest schema and portable installer | `CLIENT_LOADED`: CLI `0.149.1`, repo-scoped copy, explicit canonical invocation | `RUNTIME_VERIFIED_EXPLICIT`: final Luna cases and isolated implementation passed; automatic and alias-only routing remain unverified | `DISTRIBUTED`: this repository's Git marketplace and the OpenAI plugin directory (see [Distribution channels](#distribution-channels)) |
 | Cursor | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: manifest path and Cursor SessionStart output | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | OpenCode | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: one default export for 1.x (`server()`) and 2.x (`setup()`), skills registration plus idempotent first-user transform | `CLIENT_LOADED`: OpenCode `2.2.5` and `1.19.6`, Git package pinned to a commit, isolated home, local mock model; Flow's skills listed and one bootstrap in the agent request (2026-12-11 readback below) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | GitHub Copilot CLI | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: portable installer and repository instructions; no bootstrap | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
@@ -430,3 +458,5 @@ urgency score to the no-deadline fixture. Do not advertise equivalence or
 promote suggestions into hard decisions based on this smoke test. Per-call
 timings include process/model startup and are not warm inference benchmarks.
 No clean-session proof for a new harness is implied by these helper tests.
+
+[^astra]: [OpenAI: GPT-6 Astra announcement](https://openai.com/index/gpt-6-astra/).

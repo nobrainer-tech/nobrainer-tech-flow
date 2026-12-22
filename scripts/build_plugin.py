@@ -2,7 +2,8 @@
 """Build a hook-free portable plugin ZIP from the eighteen canonical skills and the companions.
 
 The ZIP, and only the ZIP, declares the optional remote MCP server: OpenAI's plugin
-directory does not accept skills-only submissions. The repository root is also the
+directory did not accept skills-only submissions at the first submission, and a server
+cannot be added to a skills-only plugin later. The repository root is also the
 Git marketplace plugin root, so a root .mcp.json would connect every marketplace
 install to the remote server; the file is therefore written into the archive here.
 """
