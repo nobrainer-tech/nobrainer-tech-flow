@@ -151,7 +151,8 @@ class DodTests(RepoCase):
 
     def test_inline_dod_line_is_parsed(self) -> None:
         items = flow_dod.parse("DoD: build is green `$ make build`\n")
-        self.assertEqual([{"text": "build is green `$ make build`", "command": "make build"}], items)
+        self.assertEqual([{"text": "build is green `$ make build`", "command": "make build",
+                           "commands": ["make build"]}], items)
 
 
 class QueueTests(RepoCase):

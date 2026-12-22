@@ -336,10 +336,6 @@ class SuiteTests(unittest.TestCase):
         self.assertIn("a routing-table line or remembered summary is insufficient", routing_contract)
         self.assertIn("loading method context is not task execution", routing_contract)
         self.assertIn("Progress", text)
-        self.assertIn("- [x]", text)
-        self.assertIn("- [>]", text)
-        self.assertIn("- [ ]", text)
-        self.assertIn("Next:", text)
         self.assertIn("ordinary single-session", text.lower())
         self.assertIn("detailed ledger", text.lower())
         self.assertIn("native subagents", text.lower())
@@ -494,7 +490,6 @@ class SuiteTests(unittest.TestCase):
             "context budget",
             "unread required surface",
             "before the first tool call, say in one line what you are about to do",
-            "give a one-line update every few tool calls",
             "never repeat the plan, unchanged state or already reported proof",
             "preserve exact commands, errors, numbers and negations",
             "persisted code, docs, commits and third-party messages",

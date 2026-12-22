@@ -4,7 +4,8 @@ The question: do the steps, passes and report forms in Flow's skills still earn 
 current model do as well without them? Flow's own skill doctor lists such text as something to remove.
 
 Answer: in writing and deciding the shorter text did as well, so it ships. In building and reviewing the
-shorter text did **not** pass the rules set before the runs, so the old text stays.
+shorter text did **not** pass the rules set before the runs, so the old text stays. A second attempt later
+that day measured the entry skill's progress text alone; it passed, so that part ships too.
 
 ## Method
 
@@ -38,16 +39,41 @@ from the last message as its own failure.
 | `nobrainer-writing`: "six passes" | replaced by "What good text does", the same six aims without an order |
 | `nobrainer-writing`: eight-line `PASS`/`FAIL` form | replaced by one check of the finished text; the density test stays |
 | `nobrainer-decide`: three mechanisms, blind attacker, cold reviewer | only for `deep decide`, the costly or hard-to-reverse choice; `decide` answers two questions about its leader |
-| `nobrainer-tech-flow`: progress template and update line | kept: measured together with the build text, which did not pass |
-| `nobrainer-tech-flow`: "Work to done" beside `can-do` | kept, same reason |
-| `nobrainer-build`: diff re-read, backward trace, simplification pass, seeded fault | kept, same reason |
+| `nobrainer-tech-flow`: progress template and update line | shortened after the second attempt, below |
+| `nobrainer-tech-flow`: "Work to done" beside `can-do` | kept: where `can-do` is not installed, this is the only text that says it; not measured alone |
+| `nobrainer-build`: diff re-read, backward trace, simplification pass, seeded fault | kept: the comparison did not pass |
 | `nobrainer-review`: predictions, name and path audit, second pass | kept: the comparison did not pass |
 | `nobrainer-security`: one more independent pass before `CLEAN` | kept and not measured: a missed vulnerability costs more than the pass |
+
+## Second attempt: the progress text of the entry skill
+
+The new text drops the drawn checklist and replaces "give a one-line update every few tool calls" with "say what
+changed when it matters to the user". Nothing else differs between `5ada763` (old) and `73cecff` (new).
+`artifacts/leaner-skills/compare_entry.py` holds the rule, committed before the runs: five tasks (D1, D3, D5, D7,
+D9), four runs each per version; new may solve one run fewer and cost 5% more per run. Client, model and
+effort are those above. Every run is in `artifacts/leaner-skills/results-entry.tsv`.
+
+| | Old | New |
+|---|---|---|
+| Solved | 20 of 20 | 20 of 20 |
+| Cost, turns | $7.74, 240 | $7.91, 245 |
+| Runs with a line before the first tool call | 0 of 20 | 0 of 20 |
+| Median longest series of tool calls without a word | 5 | 7.5 |
+
+**Pass**: as many tasks solved, 2.2% more cost. Read it with two reservations:
+
+- **It saved nothing.** The gain is a shorter text in every session, not a cheaper task.
+- **The user hears less.** The old line was added to shorten silences (`progress-updates-2026-11-12.md`), and
+  without it they grew by half. The rule set no limit on this. It ships because clients show each tool call
+  themselves; if users report runs that go quiet, bring the old line back.
+
+Neither version made the agent open with a line of text, although both ask for it. That sentence stays and is an
+open question: these tasks solve everything, so they cannot show a gain in quality either.
 
 ## Limits
 
 - Two runs per case and one model. "As good" here means no difference on small samples, not proof of equality.
 - The decide tasks used the standard depth. `deep decide` was not run.
 - The writing tasks compress short notices. Long documents, briefs and other languages were not run.
-- The cost of the kept steps is still open. The next attempt should change one skill at a time and use more
-  runs on fewer tasks.
+- The cost of the kept steps in the build and review skills is still open. A new attempt should change one skill
+  at a time, as the second attempt did.
