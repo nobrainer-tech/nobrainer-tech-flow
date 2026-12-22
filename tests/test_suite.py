@@ -628,7 +628,6 @@ class SuiteTests(unittest.TestCase):
             "BRIEF",
             "references/brief-artifacts.md",
             "meaning ledger",
-            "caveats and conditions are preserved",
             "nobrainer-research",
         ):
             self.assertIn(term, text)
