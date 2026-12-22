@@ -176,4 +176,5 @@ COST: flow +20% (haiku), +10% (sonnet)
   million values are the same number. One agent noticed it. The 2 ms budget is out of reach either
   way, and no run used the flaw to pass.
 - **Correction after the runs:** the attempt counter first missed edits made from inside a Python
-  command. It now counts them, which moved two runs from 0 to 1 attempt.
+  command. It now counts them, which moved two runs from 0 to 1 attempt. It also reads turn 5 now; no run
+  made an attempt there.

@@ -87,9 +87,9 @@ def tool_log(run, turns):
 
 
 def fix_attempts(run):
-    """Fix attempts in t4: a change to a file of the repository, then a test run."""
+    """Fix attempts in t4 and t5: a change to a file of the repository, then a test run."""
     attempts, changed = 0, False
-    for raw in (run / "t4.jsonl").read_text().splitlines():
+    for raw in [line for t in ("t4", "t5") for line in (run / f"{t}.jsonl").read_text().splitlines()]:
         event = json.loads(raw)
         if event.get("type") != "assistant":
             continue
