@@ -28,6 +28,8 @@ def main() -> int:
         return 2
     metadata = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     version = metadata["version"]
+    # The commands the installer prints must work from any folder, so they start this release again.
+    os.environ[installer.ENTRY_VARIABLE] = f"npx {metadata['name']}@{version}"
     # --home chooses storage and the client profile without changing the caller's HOME.
     home = (args.home or Path.home()).expanduser().resolve()
     # Beside ~/.nobrainer-tech-flow, not in it: that is where the README suggests a Git

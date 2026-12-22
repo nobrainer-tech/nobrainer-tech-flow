@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import tarfile
@@ -101,6 +102,32 @@ class NpmDistributionTests(unittest.TestCase):
             self.assertEqual(0, second.returncode, second.stdout + second.stderr)
             self.assertIn("NOTHING TO UNDO", second.stdout)
             self.assertEqual(after_undo, profile_snapshot())
+
+    def test_printed_undo_command_works_as_printed_from_another_folder(self):
+        elsewhere = self.folder_case / "elsewhere"
+        elsewhere.mkdir()
+        entry = f"npx nobrainer-tech-flow@{self.version()} "
+        for client, skills, instructions in (("codex", ".agents/skills", ".codex/AGENTS.md"),
+                                             ("claude", ".claude/skills", ".claude/CLAUDE.md")):
+            with self.subTest(client=client):
+                args = ("--client", client, "--home", str(self.home))
+                self.assertIn(f"install with: {entry}--client {client} --apply", self.call(*args).stdout)
+                applied = self.call(*args, "--apply")
+                self.assertEqual(0, applied.returncode, applied.stdout + applied.stderr)
+                self.assertIn("(https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs/TRY_IT.md)", applied.stdout)
+                self.assertTrue((self.home / skills / "nobrainer-tech-flow/SKILL.md").is_file())
+                self.assertIn("nobrainer-tech-flow", (self.home / instructions).read_text(encoding="utf-8"))
+                printed = next(line for line in applied.stdout.splitlines() if line.startswith("UNDO: "))
+                printed = printed.removeprefix("UNDO: ")
+                self.assertTrue(printed.startswith(entry), printed)
+                # npx starts the bin of that release; the packed one stands in for the registry.
+                undo = subprocess.run([NODE, str(self.package / "bin/nobrainer-tech-flow.mjs"),
+                                       *shlex.split(printed.removeprefix(entry))],
+                                      cwd=elsewhere, capture_output=True, text=True, timeout=60)
+                self.assertEqual(0, undo.returncode, undo.stdout + undo.stderr)
+                self.assertFalse((self.home / skills / "nobrainer-tech-flow").exists())
+                target = self.home / instructions
+                self.assertNotIn("nobrainer-tech-flow", target.read_text(encoding="utf-8") if target.exists() else "")
 
     def test_undo_before_any_install_succeeds_without_retained_release_or_writes(self):
         for extra in ((), ("--apply",)):

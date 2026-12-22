@@ -40,6 +40,9 @@ LABELS = {
 # The variable each client reads to find its configuration.
 VARIABLES = {"claude": "CLAUDE_CONFIG_DIR", "codex": "CODEX_HOME", "opencode": "XDG_CONFIG_HOME"}
 PYTHON = "py -3" if os.name == "nt" else "python3"
+TRY_IT_URL = f"{REPO_URL}/blob/main/docs/TRY_IT.md"
+# scripts/npm_install.py sets this to the npx command: its user has no checkout to run a script from.
+ENTRY_VARIABLE = "NOBRAINER_FLOW_ENTRY"
 # Lines of a helper's output that explain why it stopped or need the reader's eye.
 PROBLEM = re.compile(
     r"^(ERROR|HINT|PRESERVED|WARNING|NOTE|CONFLICT\w*|LEGACY\w*|UNMAPPED_CONFLICT|"
@@ -86,7 +89,7 @@ class Context:
     def command(self, *flags: str) -> str:
         """The command that continues this run, keeping an explicit --home."""
 
-        parts = [PYTHON, "scripts/install.py", "--client", self.client, *flags]
+        parts = [entry(), "--client", self.client, *flags]
         if self.home_args:
             parts += ["--home", quote(self.home_args[1])]
         return " ".join(parts)
@@ -95,6 +98,12 @@ class Context:
         if not self.variable:
             return None
         return f"NOTE: this setup follows {self.variable}; keep it set when you undo it."
+
+
+def entry() -> str:
+    """How this user starts the installer: npx after an npm install, the script in a checkout."""
+
+    return os.environ.get(ENTRY_VARIABLE) or f"{PYTHON} scripts/install.py"
 
 
 def quote(value: str) -> str:
@@ -139,7 +148,7 @@ def guards(args: argparse.Namespace) -> int:
         return 3
     module = load_module("_flow_install_guards", GUARDS)
     home = Path(os.path.abspath(args.home.expanduser())) if args.home is not None else None
-    rerun = f"{PYTHON} scripts/install.py --client claude --guards {{flags}}"
+    rerun = f"{entry()} --client claude --guards {{flags}}"
     if home is not None:
         rerun += f" --home {quote(str(home))}"
     try:
@@ -444,7 +453,7 @@ def install(ctx: Context) -> int:
     if changed:
         print(
             f"NEXT: restart {ctx.label}, then give it one small task with a checkable result "
-            "(docs/TRY_IT.md)."
+            f"({TRY_IT_URL})."
         )
     return 0
 

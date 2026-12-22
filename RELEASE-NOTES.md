@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The undo command printed after an npm install works as printed.** The installer named
+  `scripts/install.py`, a file an `npx` user does not have. It now prints the `npx` command of the
+  same version, and its `NEXT:` line links the public first-task guide instead of a local path.
 - **The merge gate waits for every check.** `flow_merge.py check` printed `MERGE_READY` while a
   test still ran or had failed, in any repository whose branch rules require no check by name.
   Now every check on the head must finish and pass. Name a helper job that tests nothing, such
