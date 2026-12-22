@@ -37,7 +37,8 @@ DEFAULT = {
              "tidy": {"mode": "audit", "interval_hours": 48}},
     "tracker": {"mode": "files", "priorities": False},
     # Merge when the DoD is met on the head commit (flow_merge.py); false turns it off here.
-    "pr": {"open": "ask", "auto_merge": True},
+    # optional_checks: exact names of helper jobs that never hold a merge.
+    "pr": {"open": "ask", "auto_merge": True, "optional_checks": []},
     # Flow's context policy: a 400k window by default, up to 600k for a large task set by the
     # launcher before the run, and compaction at a task boundary once above about 200k.
     "context": {"compact_after_task_tokens": 200_000, "safety_window_tokens": 400_000,
@@ -193,6 +194,9 @@ def validate(value) -> dict:
             errors.append(f"tracker.{key} must be true or false")
     if type(value["pr"]["auto_merge"]) is not bool:
         errors.append("pr.auto_merge must be true or false")
+    names = value["pr"]["optional_checks"]
+    if not isinstance(names, list) or not all(name is not None and _optional_text(name) for name in names):
+        errors.append("pr.optional_checks must be a list of check names")
     if value["tracker"]["priorities"] and value["tracker"]["mode"] != "issues":
         errors.append("tracker.priorities needs tracker.mode issues")
     context = value["context"]
@@ -273,6 +277,8 @@ def load(path: Path) -> tuple[str, dict | None]:
     if isinstance(raw, dict) and raw.get("schema_version") == SCHEMA_VERSION:
         # Files written before the autopilot section keep the default branch prefix.
         raw.setdefault("autopilot", copy.deepcopy(DEFAULT["autopilot"]))
+        if isinstance(raw.get("pr"), dict):  # written before the list existed: every check counts
+            raw["pr"].setdefault("optional_checks", [])
     try:
         return "V2", validate(raw)
     except ConfigError:

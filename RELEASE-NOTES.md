@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The merge gate waits for every check.** `flow_merge.py check` printed `MERGE_READY` while a
+  test still ran or had failed, in any repository whose branch rules require no check by name.
+  Now every check on the head must finish and pass. Name a helper job that tests nothing, such
+  as one that posts a comment, in the new `pr.optional_checks`.
 - **Pi keeps the skills you choose.** The Pi extension no longer adds the whole `skills/`
   folder through `resources_discover`, which Pi applies outside package filters: with
   `"skills": []` Pi loaded all 19 skills instead of none. Skills now come only from the
