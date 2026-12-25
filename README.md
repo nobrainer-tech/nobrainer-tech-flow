@@ -125,8 +125,9 @@ costs still apply, and Flow adds to them: 1.24 times the cost of plain Claude Co
 fix in our [40-run eval](docs/evals/slim-entry-2026-11-26.md).
 
 **Want the finished setup instead of building your own?** The paid
-[AI engineering path](https://nobrainer.tech/paths/ai-engineering/?nb_from=github-readme) is a
-ready workflow built on Flow, from requirement to CI.
+[AI-Native Engineering Workflow](https://nobrainer.tech/workflows/engineering/?nb_from=github-readme)
+goes from the ticket to a merge you can defend. It comes as an ebook, a video course or a ready
+pack built on top of Flow. The first lesson is free.
 
 Only want the working rules? [NoBrainer Can-Do Approach](https://github.com/nobrainer-tech/can-do)
 is one guide you can give any agent: complete the requested work, make routine decisions,
@@ -353,5 +354,5 @@ Contributions: read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURIT
 [LLM wiki concept](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f).
 
 NoBrainer.Tech builds practical agentic workflows for teams that want speed without
-surrendering control. Learn more at [nobrainer.tech](https://nobrainer.tech) or browse
-ready-to-use workflow products on [Gumroad](https://nobrainertech.gumroad.com).
+surrendering control. Learn more at [nobrainer.tech](https://nobrainer.tech) or see the
+[workflows for quality, engineering and business](https://nobrainer.tech/workflows/?nb_from=github-readme).
