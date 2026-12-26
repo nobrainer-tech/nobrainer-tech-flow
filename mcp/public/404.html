@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found - NoBrainer Tech Flow MCP</title>
+<meta name="robots" content="noindex,follow">
+<!-- Served for any missing address at any depth, so every URL on this page starts with / or https://. -->
+<style>
+  @font-face { font-family: "NoBrainer Sans"; src: url("/fonts/NoBrainerSans-var.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root { --blue: #3B65F0; --orange: #F04A14; --cream: #FFF7EC; --ink: #14161c; --muted: #4a4f5c; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--cream); color: var(--ink); font: 17px/1.55 "NoBrainer Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header, main, footer { width: 100%; max-width: 880px; margin: 0 auto; padding: 16px; }
+  header a { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; color: var(--ink); text-decoration: none; }
+  header img { image-rendering: pixelated; }
+  main { padding-top: 40px; padding-bottom: 40px; }
+  .eyebrow { margin: 0 0 14px; font-weight: 700; font-size: 15px; color: var(--blue); }
+  h1 { margin: 0; font-size: clamp(36px, 7vw, 60px); line-height: 1.04; letter-spacing: -0.03em; }
+  p { margin: 18px 0; max-width: 640px; color: var(--muted); }
+  pre { margin: 0; padding: 14px 16px; background: #fff; border: 2px solid var(--ink); border-radius: 10px; box-shadow: 4px 4px 0 var(--ink); font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
+  .button { padding: 12px 18px; font-weight: 700; color: #fff; background: var(--blue); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 3px 3px 0 var(--ink); text-decoration: none; }
+  .button.ghost { color: var(--ink); background: #fff; }
+  a { color: var(--blue); }
+  a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .scene { margin-top: auto; height: 170px; background: url("/media/horizon-day.png") center bottom / auto 100% repeat-x; image-rendering: pixelated; }
+  .scene div { max-width: 848px; height: 100%; margin: 0 auto; background: url("/media/flo-point-ok.png") 0 100% / 1296px 128px no-repeat; clip-path: inset(0 calc(100% - 162px) 0 0); }
+  footer { font-size: 15px; }
+</style>
+</head>
+<body>
+<header><a href="https://nobrainer.tech/flow/?nb_from=mcp-404"><img src="/media/logo-px.png" alt="" width="28" height="28">nobrainer.tech/flow</a></header>
+<main>
+  <p class="eyebrow">404 · NoBrainer Tech Flow MCP server</p>
+  <h1>Nothing lives at this address.</h1>
+  <p>This is a free MCP server: your AI agent gets a done verdict only when every item has evidence. To connect it, add this URL to Claude, ChatGPT, Cursor, Codex or another MCP client. No sign-in.</p>
+  <pre><code>https://mcp.nobrainer.tech/mcp</code></pre>
+  <div class="actions"><a class="button" href="/#install">See the steps for your client</a><a class="button ghost" href="https://nobrainer.tech/flow/?nb_from=mcp-404">What Flow does</a></div>
+</main>
+<div class="scene" aria-hidden="true"><div></div></div>
+<footer><a href="/">Server home</a> &middot; <a href="/pl/" lang="pl" hreflang="pl">Po polsku</a> &middot; <a href="https://github.com/nobrainer-tech/nobrainer-tech-flow">Source (MIT)</a></footer>
+</body>
+</html>

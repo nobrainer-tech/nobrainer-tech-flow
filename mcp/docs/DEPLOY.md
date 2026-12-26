@@ -59,6 +59,10 @@ npm run smoke -- https://mcp.nobrainer.tech/mcp --challenge "<OpenAI token, once
 - The functions export `config = { architecture: "x86_64" }`, because `vercel build` otherwise uses
   the build machine's architecture (arm64 on Apple silicon). `check:output` fails if any function is
   not x86_64.
+- A wrong address answers 404 with our own page, `public/404.html`. Vercel serves that file for every
+  missing path except `/api/...`, where `api/not-found.js` sends it. A browser that opens `/mcp` is
+  redirected to the connect steps; every other GET there still answers 405. The smoke test reads all
+  of this back on a deployed host.
 - No `deploymentId` or skew protection work is needed: there is no Next.js.
 - Deployment Protection: if the team protects generated deployment URLs, the smoke test on the
   deployment URL gets a 401 from Vercel (the server itself never returns 401). Then either use a
