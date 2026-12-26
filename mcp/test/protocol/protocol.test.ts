@@ -180,6 +180,15 @@ describe("HTTP guards", () => {
     }
   });
 
+  test("a browser that opens the endpoint is sent to the connect steps; an MCP client's GET still gets 405", async () => {
+    const get = (accept: string) => fetch(local.url, { headers: { accept }, redirect: "manual" });
+    const browser = await get("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+    assert.equal(browser.status, 303);
+    assert.equal(browser.headers.get("location"), "/#install");
+    assert.match(browser.headers.get("vary") ?? "", /Accept/);
+    for (const accept of ["text/event-stream", "application/json, text/event-stream", "*/*"]) assert.equal((await get(accept)).status, 405, accept);
+  });
+
   test("CORS: allowed Origin gets a 204 preflight and an echoed allow-origin; a bad Origin gets neither", async () => {
     const preflight = (origin: string) => fetch(local.url, {
       method: "OPTIONS",

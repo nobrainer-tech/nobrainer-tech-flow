@@ -8,11 +8,13 @@
   "functions": {
     "api/mcp.js": { "maxDuration": 10, "includeFiles": "{dist,data}/**" },
     "api/spend-hook.js": { "maxDuration": 10, "includeFiles": "dist/**" },
-    "api/challenge.js": { "maxDuration": 5 }
+    "api/challenge.js": { "maxDuration": 5 },
+    "api/not-found.js": { "maxDuration": 5, "includeFiles": "public/404.html" }
   },
   "rewrites": [
     { "source": "/mcp", "destination": "/api/mcp" },
-    { "source": "/.well-known/openai-apps-challenge", "destination": "/api/challenge" }
+    { "source": "/.well-known/openai-apps-challenge", "destination": "/api/challenge" },
+    { "source": "/api(.*)", "destination": "/api/not-found" }
   ],
   "headers": [
     {

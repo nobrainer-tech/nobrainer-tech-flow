@@ -150,6 +150,10 @@ export function createHttpHandler(opts: HttpOptions): (req: Request) => Promise<
     if (req.method === "OPTIONS") {
       return finish(new Response(null, { status: 204, headers: origin === null ? { allow: "POST, OPTIONS" } : CORS_PREFLIGHT }));
     }
+    // A person who opens the endpoint in a browser gets the connect steps; MCP clients never ask for text/html.
+    if (req.method === "GET" && (req.headers.get("accept") ?? "").toLowerCase().includes("text/html")) {
+      return finish(plain(303, "This is an MCP endpoint. Connect steps: https://mcp.nobrainer.tech/#install", { location: "/#install", vary: "Accept" }));
+    }
     if (req.method !== "POST") return finish(plain(405, "Method not allowed. Use POST with JSON-RPC.", { allow: "POST, OPTIONS" }));
     if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) {
       return finish(plain(415, "Content-Type must be application/json"));
