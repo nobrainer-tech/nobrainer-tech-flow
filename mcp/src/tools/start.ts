@@ -20,14 +20,14 @@ const input = z.strictObject({
     .max(10),
   non_goals: z.array(z.string().max(120)).max(5).optional(),
   risks: z.array(z.enum(RISKS)).max(6).optional().describe("Risks that add Flow modules and owner gates"),
-  local_flow: z.string().max(20).optional().describe("Version of a locally loaded Flow skill, if any"),
+  local_flow: z.string().max(20).optional().describe("Local Flow skill version, if any"),
 });
 
 export const startTool: ToolDef<typeof input> = {
   name: "start_flow_task",
   title: "Start a Flow task",
   description:
-    "Starts a non-trivial task: checks the outcome and definition of done (DoD) against Flow's contract rules and returns the quick or full path, DoD item IDs, a signed contract token and the first step. Stores nothing: the token is the only copy.",
+    "Starts a non-trivial task: checks its outcome and definition of done (DoD) against Flow's contract rules and returns a quick or full path, DoD item IDs, a signed token and the first step. Stores nothing: the token is the only copy.",
   input,
   run(args, ctx) {
     const outcome = normaliseText(args.outcome);

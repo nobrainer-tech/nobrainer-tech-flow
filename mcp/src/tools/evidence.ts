@@ -10,7 +10,7 @@ const record = z.strictObject({
   kind: z.enum(PROOFS),
   cmd: z.string().max(300).optional(),
   exit: z.int().optional(),
-  out: z.string().max(4000).optional().describe("Last lines of output, including the summary line"),
+  out: z.string().max(4000).optional().describe("Last output lines, with the summary line"),
   passed: z.int().min(0).optional(),
   failed: z.int().min(0).optional(),
   path: z.string().max(300).optional(),
@@ -23,15 +23,15 @@ const record = z.strictObject({
 });
 
 const input = z.strictObject({
-  token: tokenField.describe("Contract token from start_flow_task or the last check"),
+  token: tokenField.describe("Latest contract token"),
   evidence: z.array(record).min(1).max(4),
 });
 
 export const evidenceTool: ToolDef<typeof input> = {
   name: "check_flow_evidence",
-  title: "Check evidence for DoD items",
+  title: "Check task evidence",
   description:
-    "Checks one to four evidence records against DoD items in the contract token: exit codes, test counts, hashes, URL status and evidence level. Sees only what it is given, not your machine. Returns verdicts and an updated token.",
+    "Checks evidence records against DoD items in the contract token: exit codes, test counts, hashes, URL status and evidence level. Sees only what it is given, not your machine. Returns verdicts and a new token.",
   input,
   async run(args, ctx) {
     const state = await openToken(args.token, CONTRACT_PREFIX, ctx);

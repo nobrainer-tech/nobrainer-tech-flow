@@ -23,9 +23,7 @@ test("six tool definitions fit 1,500 o200k_base tokens; each description <= 300 
   assert.equal(tools.length, 6);
   const sizes: Record<string, number> = {};
   for (const t of tools) {
-    // annotations.title repeats title for the Claude directory; a client shows one of them, so it counts once.
-    const { title: _repeated, ...annotations } = t.annotations ?? {};
-    const def = { name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations };
+    const def = { name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations };
     sizes[t.name] = tokens(JSON.stringify(def));
     assert.ok((t.description ?? "").length <= 300, `${t.name} description ${t.description?.length}`);
   }

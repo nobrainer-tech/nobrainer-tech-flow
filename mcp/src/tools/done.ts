@@ -11,9 +11,9 @@ const input = z.strictObject({
 
 export const doneTool: ToolDef<typeof input> = {
   name: "check_flow_done",
-  title: "Check whether the task is done",
+  title: "Check if a task is done",
   description:
-    "Checks whether a task is done: DONE when every DoD item has accepted, current evidence, DONE_WITH_GAPS when the rest are listed in unchecked with a reason, otherwise NOT_DONE with the exact missing items.",
+    "Checks whether a task is done: DONE when every DoD item has accepted, current evidence, DONE_WITH_GAPS when the rest are in unchecked with a reason, else NOT_DONE with the missing items.",
   input,
   async run(args, ctx) {
     const state = await openToken(args.token, CONTRACT_PREFIX, ctx);
