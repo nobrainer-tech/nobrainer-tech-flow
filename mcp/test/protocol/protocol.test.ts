@@ -55,12 +55,17 @@ for (const era of ["modern", "legacy", "v1"] as const) {
       assert.deepEqual(tools.map((t) => t.name), ORDER);
       for (const t of tools) {
         assert.ok(t.title, `${t.name} title`);
-        assert.deepEqual(t.annotations, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+        assert.deepEqual(t.annotations, { title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
         for (const k of ["anyOf", "oneOf", "allOf"]) assert.equal(t.inputSchema[k], undefined, `${t.name} root ${k}`);
         assert.equal(t.inputSchema.type, "object");
         assert.equal(t.inputSchema.additionalProperties, false);
         assert.equal(t.outputSchema, undefined);
-        for (const p of Object.keys(t.inputSchema.properties ?? {})) assert.match(p, /^[a-z0-9_]{1,64}$/);
+        // The Claude directory asks for a type on every parameter and for descriptions that name no other tool.
+        for (const [p, field] of Object.entries(t.inputSchema.properties ?? {})) {
+          assert.match(p, /^[a-z0-9_]{1,64}$/);
+          assert.ok((field as { type?: unknown }).type, `${t.name}.${p} has no type`);
+        }
+        for (const other of ORDER) assert.ok(!t.description?.includes(other), `${t.name} description names ${other}`);
         assert.ok(`mcp__nobrainer-tech-flow__${t.name}`.length <= 64);
       }
     });

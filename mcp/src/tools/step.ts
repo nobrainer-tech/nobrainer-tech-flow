@@ -15,7 +15,7 @@ const input = z.strictObject({
   stage: z.enum(STAGES).optional(),
   event: z.enum(EVENTS).optional(),
   module: z.string().regex(/^nobrainer-[a-z-]{2,40}$/).optional(),
-  topic: z.enum(TOPICS).optional().describe("pr_dod: gates and verdict for a pull request's Definition of Done"),
+  topic: z.enum(TOPICS).optional().describe("pr_dod: pull request gates and verdict"),
 });
 
 type StateCard = "event:repeated_failure" | "stage:RECEIVE_AUDIT" | "stage:AUTOPILOT" | "stage:VERIFY";
@@ -64,9 +64,9 @@ export function goalBlock(state: TokenState, ctx: ToolContext): string {
 
 export const stepTool: ToolDef<typeof input> = {
   name: "get_flow_step",
-  title: "Get the next Flow step",
+  title: "Get Flow guidance",
   description:
-    "Use when you need guidance on a Flow stage, an event (e.g. blocked), a module (e.g. nobrainer-review), or a PR's Definition of Done or readiness (topic pr_dod). Returns up to six rules quoted from the pinned release, with their source. With a token, event resume also returns a goal block.",
+    "Returns guidance for a Flow stage, event (e.g. blocked), module (e.g. nobrainer-review) or a pull request's Definition of Done (topic pr_dod): up to six rules quoted from the pinned release with their source. With a token, event resume adds a goal block.",
   input,
   async run(args, ctx) {
     let id = "overview";
