@@ -12,6 +12,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests.support import dead_addresses
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "install.py"
@@ -179,6 +181,8 @@ class OneCommandInstallerTests(unittest.TestCase):
             self.assertIn(f"SKILLS: {SKILL_COUNT} linked in", applied.stdout)
             self.assertIn(f"({SKILL_COUNT} new)", applied.stdout)
             self.assertIn("NEXT: restart Claude Code", applied.stdout)
+            self.assertIn("/docs/TRY_IT.md", applied.stdout)
+            self.assertEqual([], dead_addresses(applied.stdout))
             self.assertIn(f"scripts/install.py --client claude --undo --apply --home {home}", applied.stdout)
             for item in GUIDED.ITEMS:
                 link = skills / item.skill

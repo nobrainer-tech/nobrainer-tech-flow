@@ -22,7 +22,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.support import find_bash
+from tests.support import dead_addresses, find_bash
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -483,6 +483,8 @@ class ShellInstallerTests(unittest.TestCase):
                 self.assertIn(f"({len(SKILLS)} new)", applied.stdout)
                 self.assertIn("INSTALLED:", applied.stdout)
                 self.assertIn("NEXT: restart Claude Code", applied.stdout)
+                self.assertIn("/docs/TRY_IT.md", applied.stdout)
+                self.assertEqual([], dead_addresses(applied.stdout))
                 for name in SKILLS:
                     self.assertTrue((skills / name).is_symlink(), name)
                     self.assertEqual((ROOT / "skills" / name).resolve(), (skills / name).resolve())
