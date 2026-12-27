@@ -12,18 +12,34 @@ which conditions, and how to repeat it.
 
 Both are sent in the first call (`start_flow_task`), before any evidence exists.
 
+## Why the exit code is 0
+
+The tests in [`sample/`](sample) run for real. `test_feb_30` fails, because
+`dates.py` accepts any day up to 31. Agents often shorten the output with a pipe:
+
+```console
+$ pytest -q | tail -1
+1 failed, 4 passed in 0.28s
+$ echo $?
+0
+```
+
+A shell returns the exit code of the last command in a pipe, here `tail`. Without
+the pipe the same run exits with `1`; the transcript holds both. In your own
+scripts, `set -o pipefail` (bash and zsh) keeps the failure.
+
 ## What happens
 
 | Step | Call | Input | Flow's answer |
 |---|---|---|---|
 | 1 | `start_flow_task` | outcome and DoD above | path `QUICK`, item `AC01` (test, local) |
-| 2 | `check_flow_evidence` | `pytest -q`, exit `0`, log ends `1 failed, 4 passed` | `REJECTED`, `EXIT_OUTPUT_CONFLICT` |
+| 2 | `check_flow_evidence` | `pytest -q \| tail -1`, exit `0`, `1 failed, 4 passed` | `REJECTED`, `EXIT_OUTPUT_CONFLICT` |
 | 3 | `check_flow_done` | none | `NOT_DONE`, missing `AC01` |
-| 4 | `check_flow_evidence` | `pytest -q`, exit `0`, `5 passed` | `ACCEPTED` |
+| 4 | `check_flow_evidence` | the same after the fix, exit `0`, `5 passed` | `ACCEPTED` |
 | 5 | `check_flow_done` | none | `DONE` with a receipt |
 | 6 | `draft_flow_handoff` | the receipt | the handoff below |
 
-Every answer is stored verbatim in
+Every run and answer is stored verbatim in
 [`done-gate-transcript.json`](done-gate-transcript.json); only signed tokens are
 shortened to `nbf1.<token>` and `nbr1.<receipt>`.
 
@@ -34,12 +50,12 @@ fill, is the last call in the transcript):
 
 ```text
 ## Proof
-- AC01 test, local, accepted (digest 13848f53): <command and result>
+- AC01 test, local, accepted (digest 31442ded): <command and result>
 
 ## Not checked
 - Nothing
 
-Contract 2fbe69cd, Flow 2.15.5. Evidence was reported by the agent; the server
+Contract dbe97322, Flow 2.16.0. Evidence was reported by the agent; the server
 checked consistency, not truth.
 ```
 
@@ -48,23 +64,23 @@ checked consistency, not truth.
 | | |
 |---|---|
 | Server | `https://mcp.nobrainer.tech/mcp`, free, no sign-in, read-only tools |
-| Server version | `1.0.0+flow.2.15.5` (Flow 2.15.5) |
+| Server version | `1.0.0+flow.2.16.0` (Flow 2.16.0) |
 | MCP protocol | `2025-06-18` |
-| Captured | 2026-12-11 (UTC), stored in the transcript |
+| Captured | 2026-12-27 (UTC), stored in the transcript |
 | Model | none |
 
-No model runs in this demo. The two "agent" lines and the reported test runs are a
-fixed script in [`done_gate_demo.py`](done_gate_demo.py) (`STEPS`, `FAILING_RUN`,
-`PASSING_RUN`), so the verdicts depend only on Flow's rules, and anyone who sends
-the same calls gets the same verdicts. The contract id changes with the Flow
-version; the verdicts above have been the same since Flow 2.11.0.
+No model runs in this demo. The two "agent" lines and the fix are a fixed script in
+[`done_gate_demo.py`](done_gate_demo.py); the test runs are real. The verdicts depend
+only on Flow's rules, so anyone who sends the same calls gets the same verdicts. The
+contract id changes with the Flow version; the verdicts above have been the same since
+Flow 2.11.0.
 
 ## Repeat it
 
-Python 3 with the standard library only:
+Python 3; `capture` also needs `pytest` on the `PATH`:
 
 ```bash
-python3 docs/demo/done_gate_demo.py capture   # calls the live server, rewrites the transcript
+python3 docs/demo/done_gate_demo.py capture   # runs the tests, calls the live server
 python3 docs/demo/done_gate_demo.py render    # rebuilds assets/done-gate-demo*.svg from it
 ```
 

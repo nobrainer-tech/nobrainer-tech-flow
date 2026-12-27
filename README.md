@@ -54,16 +54,16 @@ Plugins for Claude Code and Codex, and a Git install for any agent: [Install saf
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="assets/done-gate-demo-narrow.svg">
-    <img src="assets/done-gate-demo.svg" width="860" alt="Terminal demo. The agent says: Fixed the date parser. All tests pass. Done. start_flow_task returns path QUICK with item AC01, a local test. check_flow_evidence gets exit 0 with a log that ends 1 failed, 4 passed, and answers REJECTED, EXIT_OUTPUT_CONFLICT. check_flow_done answers NOT_DONE, missing AC01. After a fix, a run with 5 passed is ACCEPTED and check_flow_done answers DONE with a receipt.">
+    <img src="assets/done-gate-demo.svg" width="860" alt="Terminal demo. pytest -q piped into tail -1 prints 1 failed, 4 passed, and the exit code is 0. The agent says: Exit code 0. All tests pass. Done. start_flow_task returns path QUICK with item AC01, a local test. check_flow_evidence gets exit 0 with the output 1 failed, 4 passed, and answers REJECTED, EXIT_OUTPUT_CONFLICT. check_flow_done answers NOT_DONE, missing AC01. After a fix, a run with 5 passed is ACCEPTED and check_flow_done answers DONE with a receipt.">
   </picture><br>
-  <sub>The agent claims the tests pass; the log says <code>1 failed</code>. The done gate rejects the claim until a real passing run arrives.
-  Live calls to <code>mcp.nobrainer.tech</code>, rebuilt by <a href="docs/demo/done_gate_demo.py"><code>docs/demo/done_gate_demo.py</code></a> from the <a href="docs/demo/done-gate-transcript.json">recorded transcript</a>; <a href="docs/demo/README.md">run conditions and how to repeat it</a>.</sub>
+  <sub>A test fails, but <code>| tail -1</code> returns its own exit code, 0. The done gate reads the output, finds <code>1 failed</code> and rejects the claim until a passing run arrives.
+  Real test runs and live calls to <code>mcp.nobrainer.tech</code>, rebuilt by <a href="docs/demo/done_gate_demo.py"><code>docs/demo/done_gate_demo.py</code></a> from the <a href="docs/demo/done-gate-transcript.json">recorded transcript</a>; <a href="docs/demo/README.md">run conditions and how to repeat it</a>.</sub>
 </p>
 
 **Before and after.** Without Flow, the agent's last message is its word:
 
 ```text
-Fixed the date parser. All tests pass. Done.
+Exit code 0. All tests pass. Done.
 ```
 
 With Flow, the task ends with the handoff the server drafts from its done receipt, filled in by the agent (shortened):
@@ -72,7 +72,7 @@ With Flow, the task ends with the handoff the server drafts from its done receip
 ## Delivered
 parse('2026-02-30') now raises ValueError.
 ## Proof
-- AC01 test, local, accepted (digest 13848f53): pytest -q, 5 passed
+- AC01 test, local, accepted (digest 31442ded): pytest -q | tail -1, 5 passed
 ## Not checked
 - Nothing
 Evidence was reported by the agent; the server checked consistency, not truth.
