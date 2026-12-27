@@ -85,6 +85,7 @@ Evidence was reported by the agent; the server checked consistency, not truth.
 
 <p align="center">
   <a href="https://nobrainer.tech/flow/?nb_from=github-readme">Launch page</a> ·
+  <a href="https://nobrainer.tech/workflows/engineering/?nb_from=github-readme#lesson-1">Free 3-minute lesson</a> ·
   <a href="https://nobrainer.tech/flow/compare/?nb_from=github-readme">Compare 50+ tools</a> ·
   <a href="https://nobrainer.tech/flow/changelog/?nb_from=github-readme">Public verification notes</a> ·
   <a href="https://www.producthunt.com/products/nobrainer-tech-flow">Product Hunt</a>
@@ -124,10 +125,11 @@ Free, MIT. The Git install previews every change and has undo. Your coding clien
 costs still apply, and Flow adds to them: 1.24 times the cost of plain Claude Code per finished
 fix in our [40-run eval](docs/evals/slim-entry-2026-11-26.md).
 
-**Want the finished setup instead of building your own?** The paid
+**12 tests passed, and the ticket wasn't done.** The first lesson of our
 [AI-Native Engineering Workflow](https://nobrainer.tech/workflows/engineering/?nb_from=github-readme)
-goes from the ticket to a merge you can defend. It comes as an ebook, a video course or a ready
-pack built on top of Flow. The first lesson is free.
+shows how to catch that before your agent writes any code: three minutes, free, with a request to
+copy. The paid ebook and video course go from the ticket to a merge you can defend. A ready pack
+built on top of Flow is not available yet.
 
 Only want the working rules? [NoBrainer Can-Do Approach](https://github.com/nobrainer-tech/can-do)
 is one guide you can give any agent: complete the requested work, make routine decisions,
