@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """Record and render the README demo: the done gate catching a false "done".
 
-Two steps, both reproducible with the Python standard library only:
+Two steps. `render` needs only the Python standard library, `capture` also pytest:
 
     python3 docs/demo/done_gate_demo.py capture   # calls the live MCP server
     python3 docs/demo/done_gate_demo.py render    # writes assets/done-gate-demo*.svg
 
-`capture` runs one task against https://mcp.nobrainer.tech/mcp (free, no sign-in,
-read-only tools) and saves every request and response in
-docs/demo/done-gate-transcript.json. Signed tokens are shortened to `nbf1.<token>`
-and `nbr1.<receipt>`; everything else is stored as the server returned it.
+`capture` copies docs/demo/sample to a temporary folder, runs its tests there with
+`pytest -q | tail -1`, once as they are and once after the fix, and sends what the
+shell returned to https://mcp.nobrainer.tech/mcp (free, no sign-in, read-only tools).
+The pipe is the point: its exit code is tail's 0, so the failed test run looks fine.
+Every run, request and response is saved in docs/demo/done-gate-transcript.json.
+Signed tokens are shortened to `nbf1.<token>` and `nbr1.<receipt>`; everything else
+is stored as it came back.
 
 `render` reads only that transcript, so both SVGs (desktop and phone width) can be
-rebuilt offline. Every tool line comes from a recorded request or response; the two
-"agent" lines are the scenario the calls test.
+rebuilt offline. Every other line comes from a recorded run, request or
+response; the two "agent" lines are the scenario the calls test.
 """
 
 from __future__ import annotations
@@ -21,8 +24,12 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,34 +41,44 @@ NARROW_SVG = ROOT / "assets" / "done-gate-demo-narrow.svg"  # phones: <picture> 
 ENDPOINT = "https://mcp.nobrainer.tech/mcp"
 PROTOCOL = "2025-06-18"
 
-FAILING_RUN = (
-    "tests/test_dates.py ....F\n"
-    "FAILED tests/test_dates.py::test_feb_30 - DID NOT RAISE ValueError\n"
-    "========================= 1 failed, 4 passed in 0.21s ========================="
-)
-PASSING_RUN = (
-    "tests/test_dates.py .....\n"
-    "============================== 5 passed in 0.18s ==============================="
-)
+SAMPLE = ROOT / "docs" / "demo" / "sample"
+CMD = "pytest -q | tail -1"  # as agents often run it: the exit code is tail's, not pytest's
+FIX = ("import datetime\n\n\ndef parse(text):\n"
+       "    day = datetime.date.fromisoformat(text)  # raises ValueError for a day that does not exist\n"
+       "    return day.year, day.month, day.day\n")
+TASK = {
+    "outcome": "parse('2026-02-30') raises ValueError for library users",
+    "dod": [{"text": "new unit test for 2026-02-30 passes", "proof": "test"}],
+}
 
-# The agent's false claim: exit code 0 and "all tests pass", over a log that says otherwise.
-STEPS = [
-    ("start_flow_task", {
-        "outcome": "parse('2026-02-30') raises ValueError for library users",
-        "dod": [{"text": "new unit test for 2026-02-30 passes", "proof": "test"}],
-    }),
-    ("check_flow_evidence", {
-        "evidence": [{"item": "AC01", "kind": "test", "cmd": "pytest -q", "exit": 0,
-                      "out": FAILING_RUN}],
-    }),
-    ("check_flow_done", {}),
-    ("check_flow_evidence", {
-        "evidence": [{"item": "AC01", "kind": "test", "cmd": "pytest -q", "exit": 0,
-                      "out": PASSING_RUN, "passed": 5, "failed": 0}],
-    }),
-    ("check_flow_done", {}),
-    ("draft_flow_handoff", {}),
-]
+
+def run_tests(folder: Path, cmd: str = CMD) -> dict:
+    env = {**os.environ, "PYTHONPATH": ".", "PYTHONDONTWRITEBYTECODE": "1", "PYTEST_ADDOPTS": "-p no:cacheprovider"}
+    done = subprocess.run(["bash", "-c", cmd], cwd=folder, env=env, capture_output=True, text=True, timeout=120)
+    return {"cmd": cmd, "exit": done.returncode, "out": (done.stdout + done.stderr).strip()}
+
+
+def record_runs() -> dict:
+    """The same tests before and after the fix, and once without the pipe."""
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "sample"
+        shutil.copytree(SAMPLE, folder, ignore=shutil.ignore_patterns("__pycache__"))
+        failing = run_tests(folder)
+        unpiped = run_tests(folder, "pytest -q > /dev/null")
+        (folder / "dates.py").write_text(FIX, encoding="utf-8")
+        passing = run_tests(folder)
+    if (failing["exit"], unpiped["exit"], passing["exit"]) != (0, 1, 0) or "1 failed" not in failing["out"]:
+        raise SystemExit(f"the sample did not behave as described: {failing}, {unpiped}, {passing}")
+    return {"failing": failing, "failing_without_pipe": unpiped, "passing": passing}
+
+
+def steps(runs: dict) -> list[tuple[str, dict]]:
+    def evidence(run: dict) -> dict:
+        return {"evidence": [{"item": "AC01", "kind": "test", **run}]}
+    return [("start_flow_task", TASK),
+            ("check_flow_evidence", evidence(runs["failing"])), ("check_flow_done", {}),
+            ("check_flow_evidence", evidence(runs["passing"])), ("check_flow_done", {}),
+            ("draft_flow_handoff", {})]
 
 
 def rpc(method: str, params: dict, ident: int) -> dict:
@@ -91,11 +108,12 @@ def shorten(value):
 
 
 def capture() -> None:
+    runs = record_runs()
     init = rpc("initialize", {"protocolVersion": PROTOCOL, "capabilities": {},
                               "clientInfo": {"name": "readme-demo", "version": "1.0.0"}}, 1)
     token = receipt = None
     calls = []
-    for ident, (tool, args) in enumerate(STEPS, start=2):
+    for ident, (tool, args) in enumerate(steps(runs), start=2):
         args = dict(args)
         if tool in ("check_flow_evidence", "check_flow_done"):
             args["token"] = token
@@ -112,6 +130,7 @@ def capture() -> None:
         "protocol": PROTOCOL,
         "server": init["serverInfo"]["version"],
         "captured": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "runs": runs,
         "calls": calls,
     }, indent=1) + "\n", encoding="utf-8")
     print(f"wrote {TRANSCRIPT.relative_to(ROOT)}")
@@ -135,12 +154,19 @@ def lines_from(transcript: dict) -> list[tuple[str, list[tuple[str, str]], float
     bad_result = bad["results"][0]
     missing = not_done["missing"][0]
     good_result = good["results"][0]
+    ran = transcript["runs"]["failing"]
+    passed = transcript["runs"]["passing"]
     out = []
 
     def add(kind, parts, pause=0.35):
         out.append((kind, parts, pause))
 
-    add("say", [("muted", "agent  "), ("ink", "Fixed the date parser. All tests pass. Done.")], 0.6)
+    add("cmd", [("prompt", "$ "), ("ink", ran["cmd"])], 0.6)
+    add("out", [("bad", "  " + ran["out"])], 0.5)
+    add("cmd", [("prompt", "$ "), ("ink", "echo $?")], 0.6)
+    add("out", [("ink", f"  {ran['exit']}"), ("muted", "   the exit code of tail, not of pytest")], 0.4)
+    add("gap", [], 0.2)
+    add("say", [("muted", "agent  "), ("ink", "Exit code 0. All tests pass. Done.")], 0.9)
     add("gap", [], 0.2)
     add("cmd", [("prompt", "> "), ("cmd", "start_flow_task"),
                 ("muted", ' DoD: "new unit test passes"')], 0.9)
@@ -149,9 +175,7 @@ def lines_from(transcript: dict) -> list[tuple[str, list[tuple[str, str]], float
                 ("muted", "  next "), ("ink", start["next"]["stage"])])
     add("gap", [], 0.2)
     add("cmd", [("prompt", "> "), ("cmd", "check_flow_evidence"),
-                ("muted", f" {item['id']} pytest -q exit=0, log:")], 0.9)
-    add("log", [("muted", "    FAILED tests/test_dates.py::test_feb_30")], 0.15)
-    add("log", [("muted", "    ===== 1 failed, 4 passed in 0.21s =====")], 0.15)
+                ("muted", f" {item['id']} exit={ran['exit']}, output: {ran['out']}")], 0.9)
     verdict = [("muted", f"  {bad_result['item']} "), ("bad", bad_result["verdict"])]
     if bad_result.get("code"):
         verdict.append(("muted", f"  {bad_result['code']}"))
@@ -165,7 +189,7 @@ def lines_from(transcript: dict) -> list[tuple[str, list[tuple[str, str]], float
     add("gap", [], 0.2)
     add("say", [("muted", "agent  "), ("ink", "Fixed the leap-day check. Running the tests again.")], 0.9)
     add("cmd", [("prompt", "> "), ("cmd", "check_flow_evidence"),
-                ("muted", f" {item['id']} pytest -q: 5 passed")], 1.0)
+                ("muted", f" {item['id']} exit={passed['exit']}, output: {passed['out']}")], 1.0)
     add("out", [("muted", f"  {good_result['item']} "), ("good", good_result["verdict"]),
                 ("muted", f"  {good_result['level']}  digest {good_result['digest']}")], 0.6)
     add("cmd", [("prompt", "> "), ("cmd", "check_flow_done")], 1.0)
@@ -202,8 +226,8 @@ def render_variant(transcript: dict, path: Path, width: int, limit: int) -> None
             lines.append((row, pause if n == 0 else 0.0))
     caption = [f"> lines: live calls to {transcript['endpoint']}",
                f"(server {transcript['server']}, {transcript['captured'][:10]}), shortened.",
-               "agent lines: the scenario."]
-    caption = [" ".join(caption)] if width >= 800 else [caption[0], " ".join(caption[1:])]
+               "$ lines: a real run. agent lines: the scenario."]
+    caption = [" ".join(caption[:2]), caption[2]] if width >= 800 else caption
     height = TOP + LINE * len(lines) + 32 + 18 * len(caption)
     t, rows, keyframes = 0.4, [], []
     total = sum(pause for _, pause in lines) + STEP * len(lines) + 1.0 + LOOP_HOLD
@@ -225,7 +249,7 @@ def render_variant(transcript: dict, path: Path, width: int, limit: int) -> None
         for n, c in enumerate(caption))
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-labelledby="title desc">
 <title id="title">nobrainer-tech-flow done gate demo</title>
-<desc id="desc">An agent says all tests pass. The Flow MCP server reads the test log, rejects the claim and answers NOT_DONE. After a real fix and a passing run it answers DONE.</desc>
+<desc id="desc">pytest piped into tail reports one failed test and exit code 0, and the agent says all tests pass. The Flow MCP server reads the output, rejects the claim and answers NOT_DONE. After a real fix and a passing run it answers DONE.</desc>
 <style>
 text{{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:{FONT}px;fill:{INK}}}
 .muted{{fill:{MUTED}}}.ink{{fill:{INK}}}.prompt{{fill:{COBALT};font-weight:700}}.cmd{{fill:{COBALT};font-weight:700}}
