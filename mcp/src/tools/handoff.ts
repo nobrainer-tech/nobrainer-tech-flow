@@ -24,7 +24,7 @@ export const handoffTool: ToolDef<typeof input> = {
   name: "draft_flow_handoff",
   title: "Draft the final handoff",
   description:
-    "Use after check_flow_done. Returns a short final-report skeleton from the done receipt: delivered outcome, proof per DoD item, what was not checked, decisions left to the user and the next action.",
+    "Drafts a short final report from the receipt of a passed done check: delivered outcome, proof per DoD item, what was not checked, decisions left to the user and the next action.",
   input,
   async run(args, ctx) {
     const state = await openToken(args.receipt, RECEIPT_PREFIX, ctx);

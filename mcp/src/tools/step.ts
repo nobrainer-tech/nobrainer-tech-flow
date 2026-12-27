@@ -66,7 +66,7 @@ export const stepTool: ToolDef<typeof input> = {
   name: "get_flow_step",
   title: "Get the next Flow step",
   description:
-    "Use when you need guidance on a Flow stage, an event (e.g. blocked), a module (e.g. nobrainer-review), or a PR's Definition of Done or readiness (topic pr_dod). Returns up to six rules quoted from the pinned release, with their source. With a token, event resume also returns a goal block.",
+    "Returns guidance for a Flow stage, event (e.g. blocked), module (e.g. nobrainer-review) or a pull request's Definition of Done (topic pr_dod): up to six rules quoted from the pinned release, with their source. With a token, event resume also returns a goal block.",
   input,
   async run(args, ctx) {
     let id = "overview";

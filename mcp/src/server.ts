@@ -80,7 +80,7 @@ export function buildServer(ctx: ToolContext, record?: CallRecord): McpServer {
   for (const def of TOOLS) {
     server.registerTool(
       def.name,
-      { title: def.title, description: def.description, inputSchema: passThrough(def.input), annotations: { ...ANNOTATIONS } },
+      { title: def.title, description: def.description, inputSchema: passThrough(def.input), annotations: { title: def.title, ...ANNOTATIONS } },
       (raw: unknown) => runTool(def, raw, ctx, record),
     );
   }

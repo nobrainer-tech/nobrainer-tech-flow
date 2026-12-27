@@ -31,7 +31,7 @@ export const evidenceTool: ToolDef<typeof input> = {
   name: "check_flow_evidence",
   title: "Check evidence for DoD items",
   description:
-    "Use after running a check. Validates one to four evidence records against DoD items in the contract token: exit codes, test counts in the output, hashes, URL status and evidence level. It cannot see your machine; it checks structure and consistency only. Returns verdicts and an updated token.",
+    "Checks one to four evidence records against DoD items in the contract token: exit codes, test counts, hashes, URL status and evidence level. Sees only what it is given, not your machine. Returns verdicts and an updated token.",
   input,
   async run(args, ctx) {
     const state = await openToken(args.token, CONTRACT_PREFIX, ctx);

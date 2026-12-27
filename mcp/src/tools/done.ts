@@ -13,7 +13,7 @@ export const doneTool: ToolDef<typeof input> = {
   name: "check_flow_done",
   title: "Check whether the task is done",
   description:
-    "Use before saying a task is done. Returns DONE only when every DoD item has accepted, current evidence, DONE_WITH_GAPS when the rest are listed in unchecked with a reason, otherwise NOT_DONE with the exact missing items.",
+    "Checks whether a task is done: DONE when every DoD item has accepted, current evidence, DONE_WITH_GAPS when the rest are listed in unchecked with a reason, otherwise NOT_DONE with the exact missing items.",
   input,
   async run(args, ctx) {
     const state = await openToken(args.token, CONTRACT_PREFIX, ctx);
