@@ -458,8 +458,8 @@ def install(ctx: Context) -> int:
         print(note)
     if changed:
         print(
-            f"NEXT: restart {ctx.label}, then give it one small task with a checkable result "
-            f"({DOCS}/TRY_IT.md)."
+            # Nothing stands behind the address: a terminal would take it for a part of the link.
+            f"NEXT: restart {ctx.label}, then give it one small task with a checkable result: {DOCS}/TRY_IT.md"
         )
     return 0
 

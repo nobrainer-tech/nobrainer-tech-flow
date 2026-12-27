@@ -1208,7 +1208,8 @@ install() {
 	fi
 	variable_note
 	if [ "$changed" = 1 ]; then
-		say "NEXT: restart $label, then give it one small task with a checkable result (https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs/TRY_IT.md)."
+		# Nothing stands behind the address: a terminal would take it for a part of the link.
+		say "NEXT: restart $label, then give it one small task with a checkable result: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs/TRY_IT.md"
 	fi
 }
 

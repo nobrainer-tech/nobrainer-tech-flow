@@ -32,6 +32,9 @@ Install from the [reviewed source and dry-run](INSTALL.md), restart your client,
 and check that it can discover `nobrainer-tech-flow`. A successful file installation
 is not a successful model run. Pick one small trial and inspect the artifact.
 
+To see first why the check matters, watch one ticket in a free lesson of three minutes: twelve tests pass and
+[the ticket is still not done](https://nobrainer.tech/workflows/engineering/?nb_from=flow-try-it#lesson-1).
+
 ## An everyday task
 
 In an ordinary empty folder, ask:
