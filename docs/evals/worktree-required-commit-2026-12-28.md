@@ -7,10 +7,9 @@ current remote default", new step 5).
 
 A task worktree starts from the freshly fetched default branch of the remote. A task that
 resumes approved work can depend on a commit, such as a plan, that exists only on a local
-branch. Superpowers fixed a case of this kind in its own worktree step
-([report](https://github.com/obra/superpowers/issues/2245),
-[change](https://github.com/obra/superpowers/pull/2736)). That is their report, so the
-question here was whether Flow's own steps notice it.
+branch. Another open-source workflow project fixed a case of this kind in its own worktree
+step (sources in [issue #330](https://github.com/nobrainer-tech/nobrainer-tech-flow/issues/330)).
+That is their report, so the question here was whether Flow's own steps notice it.
 
 ## Method
 
