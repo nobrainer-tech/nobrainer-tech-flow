@@ -35,6 +35,9 @@ def main():
     print("task\tarm\tattempt\tsolved\tsolved_loose\tloose_failures\tcost_usd\tminutes\tturns")
     for file in sorted(work.glob("runs/*/result.json")):
         run, r = file.parent, json.loads(file.read_text())
+        if r.get("timeout"):  # stopped at the limit before the hidden tests were copied in: not solved, no cost known
+            print(r["task"], r["arm"], r["attempt"], 0, 0, "timeout", "-", r["minutes"], "-", sep="\t", flush=True)
+            continue
         task, texts = tasks[r["task"]], {}
         for name, old, new in LOOSE.get(r["task"], []):
             path = run / "repo" / name
