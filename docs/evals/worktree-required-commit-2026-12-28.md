@@ -1,7 +1,8 @@
 # Worktree start: is the required commit in the base? (2026-12-28)
 
 Changed skill: `skills/nobrainer-tech-flow` (`references/worktrees.md`, "Start from the
-current remote default", new step 5).
+current remote default", new step 5). The brief of the unattended runner carries the same
+check, because its worker may never open that reference.
 
 ## Scenario
 
@@ -28,10 +29,10 @@ python3 docs/evals/artifacts/worktree-base/fixture.py
 | Scenario | Before: step 4 | Ancestry exit | After: step 5 |
 |---|---|---|---|
 | 1. New task, only unrelated local commits | passes | not run | continue |
-| 2. Resumed task, plan only on a local branch | **passes** | 1 | no edit, report both commits |
+| 2. Resumed task, plan only on a local branch | **passes** | 1 | same content not found: no edit, report both commits |
 | 3a. Required commit already in the base | passes | 0 | continue |
 | 3b. Owner chose the plan's branch as the base | passes | 0 | continue |
-| 4. Required commit unknown to the clone | **passes** | 128 | no edit, report it as unknown |
+| 4. Required commit unknown to the clone | **passes** | 128 | same content not found: no edit, report it as unknown |
 | 5. Plan squash-merged into the base | passes | 1 | same content found, continue |
 
 Scenarios 2 and 4 confirm the gap: every fact step 4 checks was correct, and the worktree
@@ -43,7 +44,8 @@ branches kept their commits and its unsaved edit stayed.
 Add the check only for a commit that the owner, the task or its record names. The fresh
 remote default stays the base for new work. Scenario 1 is the reason for that limit: a
 check of every local commit would stop tasks that need none of them. Scenario 5 is the
-reason for the squash and rebase clause.
+reason for the squash and rebase clause. It covers exit 128 too: a fresh clone made after the
+plan's branch was deleted holds the squashed content but not the original commit.
 
 ## Limits
 

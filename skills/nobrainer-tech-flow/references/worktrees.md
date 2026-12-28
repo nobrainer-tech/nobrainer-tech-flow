@@ -39,12 +39,13 @@ overrides this rule. The rest of this file applies once a task worktree is used.
 5. When the owner, the task or its record names a commit this work depends on, such
    as an approved plan, check before the first edit that the worktree holds it:
    `git merge-base --is-ancestor <required-commit> HEAD`. Exit 0 means it does. Exit
-   1 means it is missing, often because it was never pushed; if a squash merge or
-   rebase put the same change in the base, record that commit and continue. Any
-   other exit means unknown, never contained. When it is missing or unknown, make no
-   edit, report the required and the base commit, and leave every branch as it is
-   (no cherry-pick, merge, rebase or reset) until the owner names the base to use.
-   Other local commits the remote lacks are not a reason to stop.
+   1 means it is missing, often because it was never pushed; any other exit means
+   unknown, never contained. In both cases look for the same change in the base first:
+   a squash merge or rebase gives it another commit. If it is there, record that
+   commit and continue. Otherwise make no edit, report the required and the base
+   commit, and leave every branch as it is (no cherry-pick, merge, rebase or reset)
+   until the owner names the base to use. Other local commits the remote lacks are
+   not a reason to stop.
 6. If setup fails partway through, inspect Git's worktree and branch state
    before recovery. Remove only artifacts proven to have been created by this
    task, using a non-force operation and readback. Preserve ambiguous or
