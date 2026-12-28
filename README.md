@@ -128,8 +128,8 @@ fix in our [40-run eval](docs/evals/slim-entry-2026-11-26.md).
 **12 tests passed, and the ticket wasn't done.** The first lesson of our
 [AI-Native Engineering Workflow](https://nobrainer.tech/workflows/engineering/?nb_from=github-readme)
 shows how to catch that before your agent writes any code: three minutes, free, with a request to
-copy. The paid ebook and video course go from the ticket to a merge you can defend. A ready pack
-built on top of Flow is not available yet.
+copy. The paid ebook and video course go from the ticket to a merge you can defend. The ready pack,
+also paid, includes both and adds the role workflow to Flow for your agent to follow.
 
 Only want the working rules? [NoBrainer Can-Do Approach](https://github.com/nobrainer-tech/can-do)
 is one guide you can give any agent: complete the requested work, make routine decisions,
