@@ -1,3 +1,25 @@
+---
+type: Policy
+title: Skill curation
+description: Decide whether a skill belongs in Flow, who owns each boundary and when to retire one.
+tags: [skills, portfolio]
+sources:
+  - id: validator
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/validate_skills.py
+    title: Portfolio validator
+  - id: lock
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/companions.json
+    title: Pinned companion skills
+  - id: sync
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/sync_companions.py
+    title: Companion update script
+  - id: can-do
+    resource: https://github.com/nobrainer-tech/can-do
+    title: Upstream can-do guide
+status: stable
+x-nb-classification: PUBLIC
+---
+
 # Skill curation
 
 The active product is deliberately small enough to understand and broad enough
@@ -50,7 +72,7 @@ A companion is a skill Flow installs beside the eighteen modules but does not ow
 bytes come unchanged from an upstream repository, pinned in `scripts/companions.json`
 (repository, commit and the sha256 of each copied file). It is not a module: it is not
 counted in the eighteen, has no `nb-*` alias, no module card on the MCP server and no
-admission or eval record here; its proof is the lock hash and the reviewed upstream commit.
+admission or eval record here; its proof is the lock hash and the reviewed upstream commit.[^can-do]
 
 | Companion | Upstream | Decision |
 |---|---|---|
@@ -174,3 +196,5 @@ Any addition, merge or retirement updates together:
 Prefer strengthening an existing owner over creating a new noun. Do not keep an
 empty alias skill for compatibility; aliases belong in descriptions and
 migration maps.
+
+[^can-do]: [Upstream can-do guide](https://github.com/nobrainer-tech/can-do).

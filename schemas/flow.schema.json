@@ -56,10 +56,11 @@
     "pr": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["open", "auto_merge"],
+      "required": ["open", "auto_merge", "optional_checks"],
       "properties": {
         "open": {"enum": ["ask", "allowed", "off"]},
-        "auto_merge": {"type": "boolean", "default": true, "description": "Merge a PR once its DoD is met on the head commit (DoD PASS, green required checks, reviews in, threads resolved); false turns it off for this project."}
+        "auto_merge": {"type": "boolean", "default": true, "description": "Merge a PR once its DoD is met on the head commit (DoD PASS, green required checks, reviews in, threads resolved); false turns it off for this project."},
+        "optional_checks": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 400}, "default": [], "description": "Exact names of helper jobs that never hold a merge, such as one that only posts a comment. A file without it reads as an empty list."}
       }
     },
     "context": {

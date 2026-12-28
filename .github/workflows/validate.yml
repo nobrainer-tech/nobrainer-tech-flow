@@ -54,7 +54,7 @@ jobs:
         run: |
           python3 scripts/validate_skills.py
           python3 scripts/validate_skills.py --suite
-          cmp -s AGENTS.md CLAUDE.md
+          head -n 1 CLAUDE.md | grep -qx '@AGENTS.md'
 
       - name: Scan current tree for secrets
         if: runner.os == 'Linux'

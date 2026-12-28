@@ -1,6 +1,6 @@
 // Live readback after a deploy: node scripts/smoke.ts https://mcp.nobrainer.tech/mcp [--challenge <token>]
 // Lists tools in both protocol eras, runs start -> evidence -> done -> handoff and the advisor, checks
-// the guards (GET 405, bad Origin 403) and, with --challenge, the OpenAI domain-verification file.
+// the guards (GET 405, bad Origin 403), our own 404 page on a deployed host and, with --challenge, the OpenAI domain-verification file.
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:8787/mcp");
@@ -34,6 +34,14 @@ for (const era of ["modern", "legacy"] as const) {
 ok((await fetch(url)).status === 405, "GET returns 405");
 const bad = await fetch(url, { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/json" }, body: "{}" });
 ok(bad.status === 403, "foreign Origin returns 403");
+const browser = await fetch(url, { headers: { accept: "text/html" }, redirect: "manual" });
+ok(browser.status === 303 && browser.headers.get("location") === "/#install", "a browser at the endpoint is sent to the connect steps");
+if (url.protocol === "https:") {
+  for (const path of ["/no-such-page", "/no/such/page", "/api", "/api/no-such-page"]) {
+    const res = await fetch(new URL(path, url), { headers: { accept: "text/html" } });
+    ok(res.status === 404 && (await res.text()).includes("https://nobrainer.tech/flow/"), `${path} returns 404 with our own page`);
+  }
+}
 if (challenge) {
   const res = await fetch(new URL("/.well-known/openai-apps-challenge", url));
   ok(res.status === 200 && (await res.text()).trim() === challenge, "OpenAI challenge file returns the exact token");

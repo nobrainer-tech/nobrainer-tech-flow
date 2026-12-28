@@ -2,8 +2,9 @@
 """Find installed role packs and keep each one inside its own state folder.
 
 A role pack is an installed skill folder that holds a `flow-pack.json` manifest. Flow
-looks for packs in the skills folder it is installed in, then in each folder named by
-`$NOBRAINER_FLOW_PACK_PATH` (separated like PATH). A pack writes only under
+looks for packs in the skills folder it is installed in, in each folder named by
+`$NOBRAINER_FLOW_PACK_PATH` (separated like PATH), then in the folders the user registered
+with `add` (`flow_pack_registry.py`). A pack writes only under
 `.nobrainer/<role>/` of the project, through `write`, and reads permissions only from
 the user's consent store (`consent_store.py check`): a manifest that names permissions
 is refused, and no file in the repository can grant one. A pack is a trusted extension:
@@ -16,29 +17,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import flow_pack_registry as registry  # noqa: E402
 from flow_config import ConfigError, state_dir, write_atomic  # noqa: E402
-from routine_templates import KINDS as FLOW_KINDS  # noqa: E402
+from flow_pack_manifest import MANIFEST, PackError, read_manifest  # noqa: E402
 
-MANIFEST = "flow-pack.json"
 PATH_ENV = "NOBRAINER_FLOW_PACK_PATH"
-VERSION = 1
-KEYS = {"flow_pack", "name", "role", "description", "dod", "routines"}
-MAX_DOD_ITEMS, MAX_ITEM_CHARS, MAX_ROUTINES = 20, 300, 5
-PERMISSION_KEYS = {"consent", "consents", "permission", "permissions", "allow", "grants"}
-NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-ROLE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
-# Flow's own folders and files under .nobrainer/; a pack role may not take one of them.
-RESERVED_ROLES = {"autopilot", "consents", "dod", "evidence", "fix-mode", "flow", "goal", "guard-strict",
-                  "packs", "protected-paths", "queue", "routines", "tasks", "tmp"}
-
-
-class PackError(ValueError):
-    pass
 
 
 def roots() -> list[Path]:
@@ -55,75 +42,9 @@ def roots() -> list[Path]:
     return list(dict.fromkeys(found))
 
 
-def read_manifest(folder: Path) -> dict:
-    try:
-        data = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        raise PackError(f"PACK_INVALID: {folder.name}: unreadable {MANIFEST} ({exc})") from exc
-    if not isinstance(data, dict):
-        raise PackError(f"PACK_INVALID: {folder.name}: {MANIFEST} must be a JSON object")
-    granted = sorted(PERMISSION_KEYS & set(data))
-    if granted:
-        raise PackError(f"PACK_PERMISSION_IN_MANIFEST: {folder.name}: {', '.join(granted)}; "
-                        "permissions come only from the user's consent store")
-    unknown = sorted(set(data) - KEYS)
-    if unknown:
-        raise PackError(f"PACK_INVALID: {folder.name}: unknown keys {', '.join(unknown)}")
-    if data.get("flow_pack") != VERSION:
-        raise PackError(f"PACK_VERSION_UNSUPPORTED: {folder.name}: flow_pack must be {VERSION}")
-    name, role = data.get("name"), data.get("role")
-    if not isinstance(name, str) or not NAME.match(name) or name != folder.name:
-        raise PackError(f"PACK_INVALID: {folder.name}: name must be kebab-case and equal the folder name")
-    if not isinstance(role, str) or not ROLE.match(role) or len(role) > 32:
-        raise PackError(f"PACK_INVALID: {folder.name}: role must be kebab-case, at most 32 characters")
-    if role in RESERVED_ROLES:
-        raise PackError(f"PACK_ROLE_RESERVED: {folder.name}: {role} is one of Flow's own folders")
-    if not isinstance(data.get("description", ""), str):
-        raise PackError(f"PACK_INVALID: {folder.name}: description must be text")
-    dod = data.get("dod", [])
-    if not isinstance(dod, list) or len(dod) > MAX_DOD_ITEMS or not all(
-            isinstance(item, str) and item.strip() and item.splitlines() == [item] and len(item) <= MAX_ITEM_CHARS
-            for item in dod):
-        raise PackError(f"PACK_INVALID: {folder.name}: dod must be a list of at most {MAX_DOD_ITEMS} "
-                        f"one-line items of at most {MAX_ITEM_CHARS} characters")
-    return {"name": name, "role": role, "description": data.get("description", ""),
-            "dod": [item.strip() for item in dod], "routines": read_routines(folder, role, data.get("routines", [])),
-            "path": str(folder)}
-
-
-def read_routines(folder: Path, role: str, routines) -> list[dict]:
-    """Routine kinds the pack registers: `<role>-<name>`, each with a prompt file inside the pack."""
-    if not isinstance(routines, list) or len(routines) > MAX_ROUTINES:
-        raise PackError(f"PACK_INVALID: {folder.name}: routines must be a list of at most {MAX_ROUTINES}")
-    found = []
-    for entry in routines:
-        kind = entry.get("kind") if isinstance(entry, dict) else None
-        prompt = entry.get("prompt") if isinstance(entry, dict) else None
-        if set(entry if isinstance(entry, dict) else ()) != {"kind", "prompt"} or not isinstance(kind, str) \
-                or not NAME.match(kind) or not kind.startswith(f"{role}-") or len(kind) > 64:
-            raise PackError(f"PACK_INVALID: {folder.name}: each routine is {{kind, prompt}} with a kebab-case "
-                            f"kind that starts with {role}-")
-        path = folder / str(prompt)
-        try:
-            usable = isinstance(prompt, str) and not Path(prompt).is_absolute() and ".." not in Path(prompt).parts \
-                and path.is_file() and path.resolve().is_relative_to(folder.resolve()) \
-                and bool(path.read_text(encoding="utf-8", errors="replace").strip())
-        except OSError:  # an unreadable prompt refuses this pack only
-            usable = False
-        if not usable:
-            raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} needs a non-empty prompt file inside "
-                            "the pack")
-        if kind in FLOW_KINDS:
-            raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} is one of Flow's own kinds")
-        if kind in (item["kind"] for item in found):
-            raise PackError(f"PACK_INVALID: {folder.name}: routine {kind} is listed twice")
-        found.append({"kind": kind, "prompt": str(path)})
-    return found
-
-
-def routine(kind: str) -> dict:
+def routine(kind: str, cwd: Path | None = None) -> dict:
     """The installed pack routine KIND with its prompt text; PACK_ROUTINE_UNKNOWN otherwise."""
-    for pack in discover()[0]:
+    for pack in discover(cwd)[0]:
         for entry in pack["routines"]:
             if entry["kind"] == kind:
                 text = Path(entry["prompt"]).read_text(encoding="utf-8")
@@ -131,9 +52,16 @@ def routine(kind: str) -> dict:
     raise PackError(f"PACK_ROUTINE_UNKNOWN: no loadable pack registers routine {kind}")
 
 
-def discover() -> tuple[list[dict], list[str]]:
-    """(packs, problems). A role or name claimed twice loads neither claimant."""
+def discover(cwd: Path | None = None) -> tuple[list[dict], list[str]]:
+    """(packs, problems) for the project of CWD. A role or name claimed twice loads neither claimant."""
     candidates, problems, seen = [], [], set()
+
+    def load(folder: Path) -> None:
+        try:
+            candidates.append(read_manifest(folder))
+        except PackError as exc:
+            problems.append(str(exc))
+
     for root in roots():
         try:
             folders = sorted(root.iterdir())
@@ -146,10 +74,19 @@ def discover() -> tuple[list[dict], list[str]]:
             except OSError:  # a sibling folder this user cannot search holds no pack of theirs
                 continue
             seen.add(folder.resolve())
-            try:
-                candidates.append(read_manifest(folder))
-            except PackError as exc:
-                problems.append(str(exc))
+            load(folder)
+    try:
+        registered = registry.folders(cwd or Path.cwd())
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        registered = []
+        problems.append(f"PACK_REGISTRY_INVALID: {registry.file()}: {exc}")
+    for folder in registered:
+        if not (folder / MANIFEST).is_file():
+            problems.append(f"PACK_MISSING: {folder} is registered but holds no {MANIFEST}; register its new folder "
+                            f"with `flow_packs.py add`, or run `flow_packs.py remove {folder.name}`")
+        elif folder.resolve() not in seen:
+            seen.add(folder.resolve())
+            load(folder)
     packs = []
     for pack in candidates:
         kinds = {entry["kind"] for entry in pack["routines"]}
@@ -164,12 +101,20 @@ def discover() -> tuple[list[dict], list[str]]:
     return packs, problems
 
 
-def installed(role: str) -> dict:
-    packs, _ = discover()
+def installed(role: str, cwd: Path | None = None) -> dict:
+    packs, _ = discover(cwd)
     for pack in packs:
         if pack["role"] == role:
             return pack
     raise PackError(f"PACK_NOT_INSTALLED: no loadable pack has role {role}")
+
+
+def add(cwd: Path, folder: Path, all_projects: bool = False) -> dict:
+    """Register the pack in FOLDER for the project of CWD, replacing an older folder of the same name."""
+    folder = Path(os.path.abspath(folder))
+    pack = read_manifest(folder)
+    registry.change(folder.name, None if all_projects else registry.project_key(cwd), folder)
+    return pack
 
 
 def dod_lines(packs: list[dict]) -> list[str]:
@@ -178,7 +123,7 @@ def dod_lines(packs: list[dict]) -> list[str]:
 
 
 def role_dir(cwd: Path, role: str) -> Path:
-    installed(role)
+    installed(role, cwd)
     return state_dir(cwd) / role
 
 
@@ -214,6 +159,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("list", help="installed packs and every manifest problem, as JSON")
     sub.add_parser("dod", help="the definition-of-done items installed packs add to every task")
+    cmd = sub.add_parser("check", help="validate one pack folder, for the pack's own tests")
+    cmd.add_argument("folder", type=Path)
+    for name, text in (("add", "register a pack folder for this project"),
+                       ("remove", "drop a registration by the pack's name")):
+        cmd = sub.add_parser(name, help=text)
+        cmd.add_argument("folder", type=Path if name == "add" else str, metavar="FOLDER" if name == "add" else "NAME")
+        cmd.add_argument("--all-projects", action="store_true", help="for every project of this user")
     cmd = sub.add_parser("path", help="the state folder of an installed pack's role")
     cmd.add_argument("--role", required=True)
     cmd = sub.add_parser("write", help="write stdin to a file inside the role's state folder")
@@ -221,12 +173,24 @@ def main(argv: list[str] | None = None) -> int:
     cmd.add_argument("--path", required=True, help="path inside .nobrainer/<role>/")
     args = parser.parse_args(argv)
     try:
+        if args.command in ("check", "add"):
+            folder = Path(os.path.abspath(args.folder))
+            pack = read_manifest(folder) if args.command == "check" else add(args.cwd, folder, args.all_projects)
+            print(f"PACK_{'OK' if args.command == 'check' else 'ADDED'}: {pack['name']} ({pack['role']})")
+            return 0
+        if args.command == "remove":
+            project = None if args.all_projects else registry.project_key(args.cwd)
+            if not registry.change(args.folder, project, None):
+                raise PackError(f"PACK_NOT_REGISTERED: {args.folder} is not registered "
+                                f"for {'all projects' if args.all_projects else 'this project'}")
+            print(f"PACK_REMOVED: {args.folder}; its files and `.nobrainer/` state stay")
+            return 0
         if args.command == "list":
-            packs, problems = discover()
+            packs, problems = discover(args.cwd)
             print(json.dumps({"packs": packs, "problems": problems}, indent=2))
             return 1 if problems else 0
         if args.command == "dod":
-            packs, problems = discover()
+            packs, problems = discover(args.cwd)
             for problem in problems:
                 print(problem, file=sys.stderr)
             for line in dod_lines(packs):

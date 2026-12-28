@@ -54,16 +54,16 @@ Plugins for Claude Code and Codex, and a Git install for any agent: [Install saf
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="assets/done-gate-demo-narrow.svg">
-    <img src="assets/done-gate-demo.svg" width="860" alt="Terminal demo. The agent says: Fixed the date parser. All tests pass. Done. start_flow_task returns path QUICK with item AC01, a local test. check_flow_evidence gets exit 0 with a log that ends 1 failed, 4 passed, and answers REJECTED, EXIT_OUTPUT_CONFLICT. check_flow_done answers NOT_DONE, missing AC01. After a fix, a run with 5 passed is ACCEPTED and check_flow_done answers DONE with a receipt.">
+    <img src="assets/done-gate-demo.svg" width="860" alt="Terminal demo. pytest -q piped into tail -1 prints 1 failed, 4 passed, and the exit code is 0. The agent says: Exit code 0. All tests pass. Done. start_flow_task returns path QUICK with item AC01, a local test. check_flow_evidence gets exit 0 with the output 1 failed, 4 passed, and answers REJECTED, EXIT_OUTPUT_CONFLICT. check_flow_done answers NOT_DONE, missing AC01. After a fix, a run with 5 passed is ACCEPTED and check_flow_done answers DONE with a receipt.">
   </picture><br>
-  <sub>The agent claims the tests pass; the log says <code>1 failed</code>. The done gate rejects the claim until a real passing run arrives.
-  Live calls to <code>mcp.nobrainer.tech</code>, rebuilt by <a href="docs/demo/done_gate_demo.py"><code>docs/demo/done_gate_demo.py</code></a> from the <a href="docs/demo/done-gate-transcript.json">recorded transcript</a>; <a href="docs/demo/README.md">run conditions and how to repeat it</a>.</sub>
+  <sub>A test fails, but <code>| tail -1</code> returns its own exit code, 0. The done gate reads the output, finds <code>1 failed</code> and rejects the claim until a passing run arrives.
+  Real test runs and live calls to <code>mcp.nobrainer.tech</code>, rebuilt by <a href="docs/demo/done_gate_demo.py"><code>docs/demo/done_gate_demo.py</code></a> from the <a href="docs/demo/done-gate-transcript.json">recorded transcript</a>; <a href="docs/demo/README.md">run conditions and how to repeat it</a>.</sub>
 </p>
 
 **Before and after.** Without Flow, the agent's last message is its word:
 
 ```text
-Fixed the date parser. All tests pass. Done.
+Exit code 0. All tests pass. Done.
 ```
 
 With Flow, the task ends with the handoff the server drafts from its done receipt, filled in by the agent (shortened):
@@ -72,7 +72,7 @@ With Flow, the task ends with the handoff the server drafts from its done receip
 ## Delivered
 parse('2026-02-30') now raises ValueError.
 ## Proof
-- AC01 test, local, accepted (digest 13848f53): pytest -q, 5 passed
+- AC01 test, local, accepted (digest 31442ded): pytest -q | tail -1, 5 passed
 ## Not checked
 - Nothing
 Evidence was reported by the agent; the server checked consistency, not truth.
@@ -85,6 +85,7 @@ Evidence was reported by the agent; the server checked consistency, not truth.
 
 <p align="center">
   <a href="https://nobrainer.tech/flow/?nb_from=github-readme">Launch page</a> ·
+  <a href="https://nobrainer.tech/workflows/engineering/?nb_from=github-readme#lesson-1">Free 3-minute lesson</a> ·
   <a href="https://nobrainer.tech/flow/compare/?nb_from=github-readme">Compare 50+ tools</a> ·
   <a href="https://nobrainer.tech/flow/changelog/?nb_from=github-readme">Public verification notes</a> ·
   <a href="https://www.producthunt.com/products/nobrainer-tech-flow">Product Hunt</a>
@@ -94,7 +95,7 @@ Evidence was reported by the agent; the server checked consistency, not truth.
 
 | Channel | Where |
 |---|---|
-| Coding agents, all 18 modules | [Claude Code](docs/INSTALL.md#claude-code) · [Codex](docs/INSTALL.md#codex) · [Cursor](docs/INSTALL.md#cursor) · [GitHub Copilot CLI](docs/INSTALL.md#github-copilot-cli-and-shared-agent-skills) · [Gemini CLI](docs/INSTALL.md#gemini-cli) · [OpenCode](docs/INSTALL.md#opencode) · [Kimi Code](docs/INSTALL.md#kimi-code) · [Pi](docs/INSTALL.md#pi) |
+| Coding agents, all 18 modules | [Claude Code](docs/INSTALL.md#claude-code) · [Codex](docs/INSTALL.md#codex) · [Cursor](docs/INSTALL.md#cursor) · [GitHub Copilot CLI](docs/INSTALL.md#github-copilot-cli-and-shared-agent-skills) · [Gemini CLI](docs/INSTALL.md#gemini-cli) · [OpenCode](docs/INSTALL.md#opencode) · [Kimi Code](docs/INSTALL.md#kimi-code) · [Pi](docs/INSTALL.md#pi) · [DeepSeek Harness](docs/INSTALL.md#deepseek-harness) |
 | Packages | [npm: `npx nobrainer-tech-flow`](https://www.npmjs.com/package/nobrainer-tech-flow) · [Claude and ChatGPT plugin ZIP](docs/CHAT_PLUGINS.md) · [Git install with preview and undo](#install-safely) |
 | No install | [Free remote MCP server `mcp.nobrainer.tech/mcp`](mcp/README.md#install), any MCP client |
 
@@ -121,7 +122,14 @@ and tested in each coding agent is in the [compatibility evidence](docs/COMPATIB
   through to the whole goal.
 
 Free, MIT. The Git install previews every change and has undo. Your coding client's usage
-costs still apply.
+costs still apply, and Flow adds to them: 1.24 times the cost of plain Claude Code per finished
+fix in our [40-run eval](docs/evals/slim-entry-2026-11-26.md).
+
+**12 tests passed, and the ticket wasn't done.** The first lesson of our
+[AI-Native Engineering Workflow](https://nobrainer.tech/workflows/engineering/?nb_from=github-readme)
+shows how to catch that before your agent writes any code: three minutes, free, with a request to
+copy. The paid ebook and video course go from the ticket to a merge you can defend. A ready pack
+built on top of Flow is not available yet.
 
 Only want the working rules? [NoBrainer Can-Do Approach](https://github.com/nobrainer-tech/can-do)
 is one guide you can give any agent: complete the requested work, make routine decisions,
@@ -157,10 +165,10 @@ pinned to a reviewed commit ([companion skills](docs/SKILL_CURATION.md#companion
 **Claude Code** (plugin):
 
 ```sh
-claude plugin marketplace add nobrainer-tech/nobrainer-tech-flow
-claude plugin install nobrainer-tech-flow@nobrainer-tech
+claude plugin install nobrainer-tech-flow --marketplace nobrainer-tech/nobrainer-tech-flow
 ```
 
+Claude Code older than 2.1.292 needs two commands ([install guide](docs/INSTALL.md#claude-code)).
 Then start with `/nobrainer-tech-flow:nobrainer-tech-flow` or say "Use nobrainer-tech-flow".
 
 **Codex** (plugin):
@@ -175,9 +183,9 @@ Then start with `$nobrainer-tech-flow:nobrainer-tech-flow` or say "Use nobrainer
 **npm** (Node 18+ and Python 3.11+); `--client` is `codex`, `claude`, `opencode` or `copilot`:
 
 ```sh
-npx nobrainer-tech-flow@2.15.5 --client codex            # preview: changes nothing
-npx nobrainer-tech-flow@2.15.5 --client codex --apply    # install
-npx nobrainer-tech-flow@2.15.5 --client codex --undo --apply
+npx nobrainer-tech-flow@2.16.0 --client codex            # preview: changes nothing
+npx nobrainer-tech-flow@2.16.0 --client codex --apply    # install
+npx nobrainer-tech-flow@2.16.0 --client codex --undo --apply
 ```
 
 **Any coding agent** (Git install with preview and undo; macOS, Linux and Windows, no
@@ -303,166 +311,17 @@ flowchart TD
 What each one owns and its trigger aliases:
 [skill table](docs/HOW_IT_WORKS.md#eighteen-skills-distinct-ownership).
 
-## What's new in 2.15.5
+## What's new in 2.16.0
 
-The Claude directory edition no longer mentions an MCP server it does not declare, so the
-directory can list it. The merge gate now checks every issue a pull request closes, a worker
-report says `MISMATCH` when a host ran another model than the one requested, and the npm
-release readback waits out registry lag. See the [release notes](RELEASE-NOTES.md).
+- **The merge gate holds until everything is checked.** `MERGE_READY` now needs every check on the
+  commit finished and passed, and a review that covers that commit.
+- **Role packs extend Flow without a fork.** A pack adds its own definition-of-done items, required
+  checks, evidence section and routines, from a repository of its own.
+- **Easier to try and to leave.** One command installs the Claude Code plugin, the printed undo command
+  works after `npx`, and an update leaves your own lines in Flow's block alone.
+- **OpenCode 2.x loads Flow,** and Pi loads only the skills you choose.
 
-## What's new in 2.15.4
-
-The plugin ZIP declares that its MCP server needs no sign-in, as OpenAI's plugin directory
-now asks of a new submission, and the model advisor understands app names as people write
-them ("Claude Code"). Every issue carries four standard labels, and an autopilot works the
-issues of one area in one pull request. See the [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.15.3
-
-The Claude directory edition never updates itself: your plugin manager installs every new
-version, and the agent only tells you when one exists. GitHub, npm, the plugin ZIP and the
-MCP server work exactly as in 2.15.2. See the [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.15.2
-
-The Claude directory gets its own edition of Flow. It leaves out the browser module and
-waits for your yes before every merge, because the directory does not list plugins that
-drive your signed-in browser or merge without asking. GitHub, npm, the plugin ZIP and the
-MCP server keep the full product, unchanged. See the [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.15.1
-
-The Claude directory copy now fits the directory's 500 KiB text limit for an unverified
-organization, and the export repins the copy's CI verifier by itself, so a release's first
-export passes CI. See the [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.15.0
-
-A pull request now merges on its own once its definition of done is met on the current
-head commit, with the merge pinned to that commit; every issue carries a priority and an
-area, and items of one area can share one PR. Agents wait for CI and reviews without a
-model in every client (`wait_for.py`, `pr_review_state.py`). Any MCP client that supports
-the Skills extension, mcpfs included, can load the Flow skills from the MCP server.
-Scheduled site testers get one exploratory testing method, PR descriptions keep checked,
-observed and unknown proof apart, and the Claude directory copy no longer ships the files
-the directory refused. See the [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.14.0
-
-Flow installs can-do as its working method with one precedence order, keeps project
-settings in a v2 config with consents stored outside the repository, and moves the rules
-that have no exceptions (next task, definition of done, worktree cleanup, commit and
-consent gates, wiki tidy) into scripts and hooks. A shared init works in chat and in the
-terminal with every consent off by default. Choose a wiki location, set a context window
-at launch, and opt into repository review routines or unattended queue work. The runner
-requires a current DoD `PASS`, green checks and consent before requesting an unattended
-merge. See the [release notes and evidence](RELEASE-NOTES.md).
-
-## What's new in 2.13.1
-
-The MCP done gate refuses a "done" that rests on cut output or partial data (`TRUNCATED_OUTPUT`,
-`INCOMPLETE` when fewer items arrived than expected), and an item the agent can no longer
-vouch for after a resume drops out of the proof. `nobrainer-security` checks tool arguments
-against your request, not against what a tool's description asks for. Details:
-[release notes](RELEASE-NOTES.md).
-
-## What's new in 2.13.0
-
-Flow on request costs 16% less per finished task than 2.12, with the same completion:
-20 of 20 tasks passed on the first turn in a 40-run rerun of the
-[done-gap eval](docs/evals/slim-entry-2026-11-26.md). The entry skill is a quarter
-shorter, the full scope contract loads only for multi-session, delegated or
-public-contract work, and Flow now works in the checkout you opened instead of a separate
-worktree unless there is a reason for one. In Claude Code, `/ship` and `/steward` own the
-pull-request loop when you run them. Plain Claude Code is still cheaper on these tasks
-(Flow costs 1.24 times as much per fix, down from 1.47). Details:
-[release notes](RELEASE-NOTES.md).
-
-## What's new in 2.12.0
-
-Ask "find the implicit state machines in this module" and the review maps the fields that
-together mean one state, proves each state nobody designed with a call sequence, and says
-what to fix first; the fix goes to Build with a failing test first
-([reference](skills/nobrainer-review/references/implicit-state.md)).
-
-Also in this release: the copy tracked by the Claude plugin directory ships no script, as
-the directory now requires (git and npm installs keep them), the plugin manifests pass the OpenAI
-portal, `NOBRAINER_GUARD_STRICT=true` now turns strict mode on, and the MCP server sends a
-stale check back for a rerun instead of to root-cause analysis and is described for the
-official MCP Registry. Details: [release notes](RELEASE-NOTES.md).
-
-## What's new in 2.11.0
-
-Ask "give me the DoD for this PR" or "is this PR ready?" and Flow reports a pull request
-Definition of Done: nine gates, one `VERIFIED`, `GAP`, `UNKNOWN` or `N/A` status per
-check, one verdict and one next action, so green CI alone never counts as ready. Writing
-adds formats for the task, PR description, commit and PR comments. Details:
-[release notes](RELEASE-NOTES.md) and the
-[gates](skills/nobrainer-review/references/pr-definition-of-done.md).
-
-## What's new in 2.10.2
-
-The MCP done gate now rejects PHPUnit runs with zero assertions when every test is marked risky.
-
-## What's new in 2.10.1
-
-The MCP done gate rejects a recognised failed test summary even if a later summary passes.
-Submit a clean rerun separately to complete the criterion.
-
-## What's new in 2.10.0
-
-Flow now covers every stage of the AI-native SDLC playbook inside the same eighteen
-skills: a committed intent record and a spec with `INTENT_REF` and policy owners;
-`Risks:` in the scope block; guards that also watch edits to protected paths,
-credential-looking content and test files during a fix, with a strict mode for
-production deploys; a standing scenario set with an eval-coverage check in CI;
-Review with `REVIEW.md` passes and `IMPORTANT`/`NIT` labels; autonomy tiers by
-environment; and a closing-the-loop reference that turns one baseline metric into
-diagnosis or a proposed PR. Sessions gains a transport contract and short-lived CLI
-workers. Details: [release notes](RELEASE-NOTES.md) and the
-[gap map](docs/evals/ai-native-sdlc-gap-map-2026-11-02.md).
-
-## What's new in 2.9.3
-
-The MCP done gate no longer counts Python unittest expected failures as passing tests.
-
-## What's new in 2.9.2
-
-The MCP done gate no longer treats shared-network IP addresses or reserved
-`.invalid`, `.test` and `.example` names as production evidence.
-
-## What's new in 2.9.1
-
-The MCP done gate now reopens a test when a re-run fails without output. A later
-passing result can mark the item done again.
-
-## What's new in 2.9.0
-
-Flow now carries a short work-to-done contract in its entry skill. A request to do
-something is done, not answered with a plan; a question gets an answer and no unrequested
-edits. The agent keeps every requirement you add mid-task, decides routine reversible
-details itself, reuses permission you already gave, keeps working on independent parts
-while one item waits, and prepares everything allowed before it asks for an approval.
-Before it hands over, a finish check makes it perform any action its reply would only
-promise, and forbids calling a partial result done. See the
-[2.9.0 verification record](docs/releases/v2.9.0.md).
-
-## What's new in 2.8.0
-
-Every finished task now ends with the same three-part handoff: `Delivered`, `Checked`
-(each command with its result) and `Not checked` (each gap with its reason). A validator
-keeps that block in the skill. The done gate also asks the agent to list each place where
-docs and code disagree. Each module description now starts with the situation it handles,
-so you can find the right module by what you need. See the
-[2.8.0 verification record](docs/releases/v2.8.0.md).
-
-## What's new in 2.7.0
-
-Before substantial work the agent shows what done means and sets it as the host's native
-goal where one exists. Flow delegates only where it pays, records each of your requests in the
-goal file as it arrives so compaction cannot drop it, and a security review needs a second
-independent pass before it can report a clean result. Full notes:
-[RELEASE-NOTES.md](RELEASE-NOTES.md) and the [2.7.0 verification record](docs/releases/v2.7.0.md).
+All changes, with the measurements that did not pass: [release notes](RELEASE-NOTES.md).
 
 ## Documentation
 
@@ -473,14 +332,13 @@ independent pass before it can report a clean result. Full notes:
 | [Testing](docs/TESTING.md) | Acceptance evidence and how to run the checks |
 | [How it works](docs/HOW_IT_WORKS.md) | Workflow, skills, learning loop, quality rules |
 | [Release notes](RELEASE-NOTES.md) and [verification records](docs/releases/) | What changed and how each release was checked |
+| [Role packs](skills/nobrainer-tech-flow/references/packs.md) | Add your own role to Flow without a fork |
 | [MCP server](mcp/README.md) | Remote server tools and per-client setup |
 | [Chat plugins](docs/CHAT_PLUGINS.md) | Plugin ZIP for Claude and ChatGPT |
 | [Migration](docs/MIGRATION_TO_FLOW.md) and [naming](docs/NAMING.md) | Moving from the previous `nobrainer-tech-skills` ID |
 
 ## Community
 
-- [Run this as a ready workflow](https://nobrainer.tech/paths/ai-engineering/?nb_from=github-readme):
-  from requirement to CI with a ready AI engineering workflow built on nobrainer-tech-flow.
 - [New to AI? Start the free course](https://nobrainer.tech/edu/ai-basics/?nb_from=github-readme).
 - If this workflow helps with a real task, star the repository and follow
   [@nobrainer_tech](https://x.com/nobrainer_tech) for build notes and practical examples.
@@ -498,5 +356,5 @@ Contributions: read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURIT
 [LLM wiki concept](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f).
 
 NoBrainer.Tech builds practical agentic workflows for teams that want speed without
-surrendering control. Learn more at [nobrainer.tech](https://nobrainer.tech) or browse
-ready-to-use workflow products on [Gumroad](https://nobrainertech.gumroad.com).
+surrendering control. Learn more at [nobrainer.tech](https://nobrainer.tech) or see the
+[workflows for quality, engineering and business](https://nobrainer.tech/workflows/?nb_from=github-readme).

@@ -24,7 +24,7 @@ export type RecommendInput = z.infer<typeof recommendInput>;
 export const RECOMMEND_TOOL = {
   name: 'recommend_flow_model',
   title: 'Recommend Flow model',
-  description: 'Use when picking a model for a Flow task: top-3 from a pinned NoBrainer benchmark snapshot, no invented scores.'
+  description: 'Use when picking a model for a Flow task: top 3 from a dated NoBrainer benchmark snapshot.'
 } as const;
 
 export const RECOMMEND_ANNOTATIONS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;

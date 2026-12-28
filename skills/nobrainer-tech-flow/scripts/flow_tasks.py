@@ -152,7 +152,7 @@ def register(cwd: Path, task_id: str, paths: list[str]) -> list[str]:
 
 
 def new(cwd: Path, title: str, priority: str, dod: list[str], temp: list[str]) -> str:
-    packs, problems = flow_packs.discover()
+    packs, problems = flow_packs.discover(cwd)
     if problems:  # a broken pack would drop its checks from the DoD without a word
         raise TaskError("fix or remove the role pack first: " + "; ".join(problems))
     folder = tasks_dir(cwd)

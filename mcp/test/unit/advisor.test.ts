@@ -53,6 +53,9 @@ describe('recommend_flow_model ranking', () => {
 
   it('treats provider ids and common aliases in have as plans', () => {
     for (const e of run({ task: 'writing', have: ['ChatGPT'] }).shortlist) assert.match(e.model, /^openai\//);
+    const go = run({ task: 'terminal-coding', have: ['OpenCode Go'] }).shortlist;
+    assert.ok(go.length > 0);
+    for (const e of go) assert.match(e.model, /^opencode-go\//);
   });
 
   it('flags fill rows outside the pick pool as not eligible', () => {
@@ -83,7 +86,7 @@ describe('recommend_flow_model notes', () => {
     assert.doesNotMatch(run({ task: 'writing', have: ['openai'] }).note ?? '', /assumed site defaults/);
   });
 
-  it('refuses after the website expiry (fetched_at + 14 days), like the site router', () => {
+  it('still answers after the website expiry (fetched_at + 14 days), marked and dated', () => {
     const fresh = run({ task: 'writing', have: ['openai'] });
     assert.equal(fresh.expired, false);
     const fetched = Date.parse(SNAPSHOT_FETCHED);
@@ -91,8 +94,9 @@ describe('recommend_flow_model notes', () => {
     assert.ok(edge.shortlist.length > 0, 'still valid at the boundary');
     const late = run({ task: 'writing', have: ['openai'] }, new Date(fetched + EXPIRES_AFTER_DAYS * 86400000 + 1));
     assert.equal(late.expired, true);
-    assert.deepEqual(late.shortlist, []);
-    assert.match(late.note ?? '', /Snapshot expired/);
+    assert.deepEqual(late.shortlist, edge.shortlist);
+    assert.match(late.note ?? '', /^Snapshot expired/);
+    assert.equal(late.snapshot, SNAPSHOT_FETCHED.slice(0, 10));
   });
 
   it('reads app names as people write them and ignores an unknown entry next to known ones', () => {

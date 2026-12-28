@@ -286,7 +286,7 @@ REPLACE_FILES: dict[str, tuple[str, str]] = {
     "skills/nobrainer-tech-flow/references/daily-update.md":
         ("8f8ba0ec32a0f29c7c9d1d0b9aef91e68b5b28aa1d0416cdb440768ab49d37be", _DAILY_UPDATE_NEW),
     "docs/CHAT_PLUGINS.md":
-        ("34cc957af2ca8ce1ff33d8e4358da15ed3856be48d3436ed85ca344a45740ad4", _CHAT_PLUGINS_NEW),
+        ("468ea0287cdc7886a0da5e163fbcf24fe0a45896a7c1e6bfe3af7616b5dc6426", _CHAT_PLUGINS_NEW),
 }
 
 # Text the edition must not carry: wording that tells Claude not to ask (the directory reads it

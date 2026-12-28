@@ -7,6 +7,8 @@ nobrainer-harness#1230 had no required checks; its only CI run was cancelled aft
 
 from __future__ import annotations
 
+import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -15,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills" / "nobrainer-tech-flow" / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
+import flow_config  # noqa: E402
 import flow_merge  # noqa: E402
 from test_flow_merge import MergeCase, facts  # noqa: E402
 
@@ -88,6 +91,34 @@ class CheckGateTests(MergeCase):
         self.assertEqual("", self.blockers([], merge_state="CLEAN"))
         self.dod("PASS")
         self.assertEqual([], flow_merge.readiness(self.repo, facts()))
+
+    def optional(self, *names: str) -> None:
+        flow_config.set_values(flow_config.config_path(self.repo), [f"pr.optional_checks={json.dumps(names)}"])
+
+    def test_a_helper_job_named_optional_does_not_hold_the_merge(self) -> None:
+        self.optional("comment")
+        for conclusion, state in (("FAILURE", "COMPLETED"), ("CANCELLED", "COMPLETED"), (None, "IN_PROGRESS")):
+            self.assertEqual("", self.blockers([run("check", "SUCCESS"), run("comment", conclusion, state)]))
+        reason = self.blockers([run("check", "FAILURE"), run("comment", "FAILURE"), run("comment 2", "FAILURE")])
+        self.assertIn("head: check (failure), comment 2 (failure);", reason)
+        self.assertIn("pr.optional_checks", reason)
+
+    def test_an_ssh_origin_is_the_same_repository(self) -> None:
+        self.optional("comment")
+        subprocess.run(["git", "-C", str(self.repo), "remote", "set-url", "origin", "git@github.com:owner/repo.git"],
+                       check=True)
+        self.assertEqual("", self.blockers([run("check", "SUCCESS"), run("comment", "FAILURE")]))
+
+    def test_a_check_the_branch_requires_holds_even_when_named_optional(self) -> None:
+        self.optional("check")
+        self.assertIn("merge state is BLOCKED", self.blockers([run("check", "FAILURE")], merge_state="BLOCKED"))
+
+    def test_optional_names_do_not_reach_another_repository(self) -> None:
+        self.optional("check")
+        self.dod("PASS")
+        other = facts(url="https://github.com/owner/other/pull/5", mergeStateStatus="UNSTABLE",
+                      statusCheckRollup=[run("check", "FAILURE")])
+        self.assertIn("check (failure)", " ".join(flow_merge.github_blockers(self.repo, other)))
 
     def test_the_pr_query_asks_github_for_the_checks(self) -> None:
         self.assertIn("statusCheckRollup", flow_merge.FIELDS.split(","))

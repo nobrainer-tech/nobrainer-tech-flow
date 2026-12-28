@@ -102,6 +102,27 @@ class NpmDistributionTests(unittest.TestCase):
             self.assertIn("NOTHING TO UNDO", second.stdout)
             self.assertEqual(after_undo, profile_snapshot())
 
+    def test_the_printed_undo_command_works_from_another_folder(self):
+        applied = self.install("--apply")
+        self.assertEqual(0, applied.returncode, applied.stdout + applied.stderr)
+        command = next(line for line in applied.stdout.splitlines() if line.startswith("UNDO: "))[len("UNDO: "):]
+        self.assertTrue(command.startswith(f"npx nobrainer-tech-flow@{self.version()} --client codex --undo --apply"), command)
+        self.assertNotIn("(docs/", applied.stdout, "an npm user has no docs folder")
+        # npx resolves the exact version to the published package; here it is the packed one.
+        bin_folder, elsewhere = self.folder_case / "bin", self.folder_case / "elsewhere"
+        bin_folder.mkdir()
+        elsewhere.mkdir()
+        npx = bin_folder / "npx"
+        npx.write_text(f'#!/bin/sh\n[ "$1" = "nobrainer-tech-flow@{self.version()}" ] || exit 9\nshift\n'
+                       f'exec "{NODE}" "{self.package}/bin/nobrainer-tech-flow.mjs" "$@"\n', encoding="utf-8")
+        npx.chmod(0o755)
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PATH": f"{bin_folder}{os.pathsep}{os.environ['PATH']}"}
+        undone = subprocess.run(["sh", "-c", command], cwd=elsewhere, env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, undone.returncode, undone.stdout + undone.stderr)
+        self.assertEqual([], [p for p in (self.home / ".agents").rglob("SKILL.md")])
+        instructions = self.home / ".codex/AGENTS.md"
+        self.assertNotIn("nobrainer-tech-flow", instructions.read_text(encoding="utf-8") if instructions.exists() else "")
+
     def test_undo_before_any_install_succeeds_without_retained_release_or_writes(self):
         for extra in ((), ("--apply",)):
             result = self.install("--undo", *extra)

@@ -59,6 +59,10 @@ npm run smoke -- https://mcp.nobrainer.tech/mcp --challenge "<OpenAI token, once
 - The functions export `config = { architecture: "x86_64" }`, because `vercel build` otherwise uses
   the build machine's architecture (arm64 on Apple silicon). `check:output` fails if any function is
   not x86_64.
+- A wrong address answers 404 with our own page, `public/404.html`. Vercel serves that file for every
+  missing path except `/api/...`, where `api/not-found.js` sends it. A browser that opens `/mcp` is
+  redirected to the connect steps; every other GET there still answers 405. The smoke test reads all
+  of this back on a deployed host.
 - No `deploymentId` or skew protection work is needed: there is no Next.js.
 - Deployment Protection: if the team protects generated deployment URLs, the smoke test on the
   deployment URL gets a 401 from Vercel (the server itself never returns 401). Then either use a
@@ -107,11 +111,11 @@ the certificate is active.
 ## 6. Keeping the advisor current
 
 The benchmark snapshot expires 14 days after its `fetched_at` (the website's own rule). After that,
-`recommend_flow_model` returns `expired: true` and an empty shortlist. Every deploy should carry a
-snapshot fetched within the last 14 days. Build it from the website's newest checked daily candidate, `<benchmark-daily state dir>/candidate-<stamp>/ai/benchmark` (the `output` path in that run's `daily-report.json`; this release used `candidate-20261127-063004-21154`). The website checkout's `www/ai/benchmark` holds only the last published capture, which may already be expired. Run `npm run refresh:benchmark -- --source <that directory>`,
+`recommend_flow_model` still answers, marked `expired: true`. Every deploy should carry a
+snapshot fetched within the last 14 days. Build it from `www/ai/benchmark` of the website's main branch, the last published capture; when that is too old, use the newest checked daily candidate, `<benchmark-daily state dir>/candidate-<stamp>/ai/benchmark` (the `output` path in that run's `daily-report.json`). Run `npm run refresh:benchmark -- --source <that directory>`,
 `npm test` with `NB_BENCHMARK_SOURCE` set to the same directory (it runs the live parity matrix against the site's `rank()`), commit, then build and deploy as in section 2. The daily refresh on the website side writes each checked candidate under its runtime folder; publication of that candidate to the site is a separate, owner-gated step. When the site's router modules change, the parity matrix fails until `src/advisor/` and the build script follow them. `npm run check:freshness` exits 1 when fewer than three days remain, and the daily Advisor freshness workflow runs it. The committed snapshot was fetched
-2026-12-06 (the capture published on the site, website commit `0e06b9b`) and expires
-2026-12-20; a deployed server serves the snapshot of the revision it was built from. The public task enum lists only tasks with measurements;
+2026-12-22 (the capture published on the site, website commit `42447e6`) and expires
+2027-01-05; a deployed server serves the snapshot of the revision it was built from. The public task enum lists only tasks with measurements;
 the legacy `coding` alias is accepted in any case and returns `task: "terminal-coding"` with
 a Terminal-Bench shortlist. The smoke test checks this mapping through the SDK in both protocol eras.
 

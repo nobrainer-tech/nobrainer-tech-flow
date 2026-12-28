@@ -25,7 +25,7 @@ Read a reference only when its condition holds:
 - [setup](references/setup.md) to set up, upgrade or repair Flow;
 - [delivery](references/delivery.md) before reporting BLOCKED or delegating;
 - [long-run state](references/long-run-state.md) for resumable or gated work;
-- [config](references/config.md), [tools](references/tools.md) and [init](references/init.md) for settings, consents, scripts and guards; with no `.nobrainer/flow.json`, run init once first;
+- [config](references/config.md), [tools](references/tools.md), [role packs](references/packs.md) and [init](references/init.md) for settings, consents, scripts, guards; with no `.nobrainer/flow.json`, run init once first;
 - [correction hooks](references/correction-hooks.md) when a correction must persist.
 
 Repository work stays in the opened checkout unless the [worktree rule](references/worktrees.md) names a reason for a separate one.
@@ -98,18 +98,11 @@ Before substantial work, show the user what done means and set
 it as the host-native goal where supported. Choose the least complex capable method;
 new dependencies, abstractions, workers, skills and tests need an acceptance reason.
 Do not add a repetitive skill/mode preamble or invent unseen schemas.
-One canonical TODO owner stays visible: the host's plan or todo tool, else the Progress checklist:
-
-```text
-Progress
-- [x] Scope and acceptance are clear
-- [>] Inspecting the current caller and tests
-- [ ] Implement and verify
-Next: open the named caller and its existing test
-```
+One canonical TODO owner stays visible: the host's plan or todo tool, else the Progress checklist
+(what is done, what is in progress, what is next).
 
 Before the first tool call, say in one line what you are about to do; on longer
-runs give a one-line update every few tool calls.
+runs say what changed when it matters to the user.
 Never repeat the plan, unchanged state or already reported proof. Preserve exact
 commands, errors, numbers and negations. Persisted code, docs, commits and
 third-party messages use normal complete prose. A stale summary never authorizes a successor.

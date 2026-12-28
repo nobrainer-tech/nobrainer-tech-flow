@@ -109,7 +109,7 @@ def record(cwd: Path, name: str, command: list[str], section: str | None = None)
         import flow_packs  # noqa: PLC0415
 
         try:
-            flow_packs.installed(section)
+            flow_packs.installed(section, cwd)
         except flow_packs.PackError as exc:
             raise ValueError(str(exc)) from exc
     state = head_state(cwd)
@@ -175,21 +175,40 @@ def section(cwd: Path, role: str) -> dict:
             if older and _git(cwd, "merge-base", "--is-ancestor", older, state["head"]) is not None:
                 raise SectionError(f"SECTION_STALE: {role} was last recorded at {older[:12]}, older than HEAD "
                                    f"{state['head'][:12]}; record it again")
-    return {"role": role, "commit": state["head"], "records": current}
+    return {"role": role, "commit": state["head"], "records": current,
+            "missing": missing_checks(required_checks(cwd)[0].get(role, []), current)}
 
 
+def required_checks(cwd: Path) -> tuple[dict[str, list[str]], list[str]]:
+    """The checks each installed role pack declares in its manifest, and every pack that does not load."""
+    import flow_packs  # noqa: PLC0415
+
+    packs, problems = flow_packs.discover(cwd)
+    return {pack["role"]: pack["checks"] for pack in packs if pack["checks"]}, problems
+
+
+def missing_checks(required: list[str], records: list[dict]) -> list[str]:
+    ran = {item.get("name") for item in records}
+    return [name for name in required if name not in ran]
 
 def report(cwd: Path) -> str:
     state = head_state(cwd)
     found = entries(cwd, state["head"])
     items = latest_by_name([i for i in found if not i.get("section")])
     lines = [line(i) for i in items]
-    for role in sorted({i["section"] for i in found if i.get("section")}):
+    required, unrun = required_checks(cwd)  # a pack that does not load counts as a check nobody ran
+    lines += [f"- role pack not loaded: {problem}" for problem in unrun]
+    for role in sorted({i["section"] for i in found if i.get("section")} | set(required)):
         part = latest_by_name([i for i in found if i.get("section") == role])
-        lines += [f"- section {role}:", *(f"  {line(i)}" for i in part)]
+        if part:
+            lines += [f"- section {role}:", *(f"  {line(i)}" for i in part)]
+        missing = missing_checks(required.get(role, []), part)
+        if missing:
+            lines.append(f"- section {role}: not run at this commit: {', '.join(missing)}")
         items += part
+        unrun += missing
     clean_now = not state["dirty"]
-    passed = items and all(i["exit"] == 0 and not i.get("dirty") for i in items)
+    passed = items and not unrun and all(i["exit"] == 0 and not i.get("dirty") for i in items)
     status = "done" if passed and clean_now else "<done|blocked|failed|needs-decision>"
     if not clean_now:
         lines.append("- the working tree has changes this evidence does not cover; commit and record again")

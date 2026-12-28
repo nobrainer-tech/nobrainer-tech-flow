@@ -3,8 +3,23 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUR_FILES = "https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/"
+
+
+def dead_addresses(printed: str) -> list[str]:
+    """Addresses of our files that open nothing when somebody clicks them in a terminal.
+
+    A terminal takes everything up to the next space as the address, so a bracket or a
+    full stop behind it becomes part of the link.
+    """
+
+    ours = [address for address in re.findall(r"https?://\S+", printed) if address.startswith(OUR_FILES)]
+    return [address for address in ours if not (ROOT / address[len(OUR_FILES):].partition("#")[0]).is_file()]
 
 
 def find_bash() -> str | None:

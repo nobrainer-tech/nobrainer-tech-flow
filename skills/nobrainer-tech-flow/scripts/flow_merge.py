@@ -10,7 +10,8 @@ of done is met on the current head commit. That means all of:
 - GitHub reports it open, not a draft, and mergeable with the required checks green
   (merge state `CLEAN`, `HAS_HOOKS` or `UNSTABLE`), and no check on the head, required or
   not, is failing, cancelled or still pending; an explicit skip or a neutral result counts
-  as done (a repository with no required checks once passed a cancelled CI run, #295);
+  as done (a repository with no required checks once passed a cancelled CI run, #295), and
+  a helper job named in `pr.optional_checks` does not count;
 - no requested review is still pending (a review bot counts) and no change request stands;
 - once a review bot has reviewed the PR, the head has a review too, or the author's
   `DECISION: PUBLISH` verdict stands in for it (flow_reviews.py, three rounds at most);
@@ -37,7 +38,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flow_dod  # noqa: E402
-from flow_checks import check_blockers  # noqa: E402
+from flow_checks import check_blockers, optional_checks  # noqa: E402
 from flow_config import state_dir  # noqa: E402
 from flow_reviews import review_state  # noqa: E402
 
@@ -106,7 +107,7 @@ def github_blockers(cwd: Path | str | None, facts: dict) -> list[str]:
     if status not in MERGEABLE:
         blockers.append(f"GitHub merge state is {status or 'unknown'} (required checks, reviews, "
                         "conflicts or an out-of-date branch)")
-    blockers += check_blockers(facts.get("statusCheckRollup"))
+    blockers += check_blockers(facts.get("statusCheckRollup"), optional_checks(cwd, pr_repo(facts)))
     if facts.get("reviewDecision") == "CHANGES_REQUESTED":
         blockers.append("a reviewer requested changes")
     if facts.get("reviewRequests"):

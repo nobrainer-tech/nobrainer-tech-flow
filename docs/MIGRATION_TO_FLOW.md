@@ -1,3 +1,25 @@
+---
+type: Guide
+title: Move to nobrainer-tech-flow
+description: Move an older nobrainer-tech-skills installation to the current package without duplicates.
+tags: [migration, compatibility]
+sources:
+  - id: naming
+    resource: NAMING.md
+    title: Naming map
+  - id: install
+    resource: INSTALL.md
+    title: Installation guide
+  - id: installer
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/install_skills.py
+    title: Skill installer and legacy migration
+  - id: rename
+    resource: releases/v1.7.1.md
+    title: 1.7.1 release record
+status: stable
+x-nb-classification: PUBLIC
+---
+
 # Move to nobrainer-tech-flow
 
 Version **1.7.1** introduced an earlier display spelling.

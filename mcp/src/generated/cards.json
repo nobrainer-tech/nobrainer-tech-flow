@@ -1,7 +1,7 @@
 {
-  "flow_version": "2.15.5",
-  "tag": "v2.15.5",
-  "commit": "e1d7e63eeca03777fb657d3de4135cb54e0be3d5",
+  "flow_version": "2.16.0",
+  "tag": "v2.16.0",
+  "commit": "180c5a5e1ce02ed84bfa18df8f9fea23a161a471",
   "repo": "https://github.com/nobrainer-tech/nobrainer-tech-flow",
   "modules": [
     "nobrainer-auto-fine-tune",
@@ -269,11 +269,11 @@
     "module:nobrainer-decide": {
       "description": "Use when choosing between options: just decide for a quick choice, decide or nb-decide for standard analysis, deep decide or deep-decide for deep analysis. Evaluate feasibility, reliability, total cost, delivery time, scale and reversibility.",
       "rules": [
-        "For STANDARD and HIGH produce at least three mechanisms, not parameter variants.",
+        "Compare mechanisms, not parameter variants, and always include the status quo.",
         "An infeasible option cannot win through points elsewhere.",
         "Never invent a threshold or treat an unknown as passing.",
         "Prefer the simpler, cheaper-to-reverse feasible option when evidence does not distinguish them; state that tie-break.",
-        "Do not turn a recommendation into execution authority."
+        "A recommendation alone confers no authority."
       ],
       "source": "skills/nobrainer-decide/SKILL.md#nobrainer-decide",
       "full": "Full module: install the Flow skills from https://github.com/nobrainer-tech/nobrainer-tech-flow"
@@ -413,7 +413,7 @@
       "description": "Use when a user-facing artifact needs prose quality work, such as drafting, rewriting, compressing, humanizing, editing or reviewing it; maximize useful information per word without dropping facts, evidence, caveats, voice or required action. Aliases: nb-write, nb-brief, nobrainer-writing, nobrainer-style, nobrainer-human-like.",
       "rules": [
         "Never add a source, experience, opinion, metric or detail that the input does not support.",
-        "state the answer, decision, result or requested action in the first useful sentence",
+        "the first useful sentence states the answer, decision, result or requested action",
         "Do not turn a fear, hypothesis or requested decision into an observed fact or an invented acceptance rule.",
         "A lower word count is diagnostic, not acceptance.",
         "Return `INPUT_REQUIRED` instead of drafting when a missing fact, source, voice sample or constraint would force invention or materially change the result."

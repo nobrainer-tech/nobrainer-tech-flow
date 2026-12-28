@@ -2,10 +2,47 @@
 
 ## Unreleased
 
-- **Pi keeps the skills you choose.** The Pi extension no longer adds the whole `skills/`
-  folder through `resources_discover`, which Pi applies outside package filters: with
-  `"skills": []` Pi loaded all 19 skills instead of none. Skills now come only from the
-  package manifest; Pi `1.9.0`'s loader loads 0, 1 or 19 as the filter says.
+- **The model advisor knows the OpenCode Go plan by its name.** `recommend_flow_model` read "OpenCode Go"
+  as an unknown model; it now ranks the models of that plan.
+- **A Definition of Done item runs all its commands.** `flow_dod.py check` ran only the first command of an
+  item and reported the item as passed, so a failing second command could go unseen. Now each one must pass.
+- **Progress updates when something changed.** The entry skill no longer asks for a line every few tool calls or
+  draws a checklist. Paired runs solved the same 20 of 20 tasks at level cost, with longer silences between
+  updates: `docs/evals/leaner-skills-2026-12-22.md`.
+- **A resumed task notices when its plan is not in the new worktree.** A worktree starts from the remote's
+  default branch, so a plan committed only on a local branch was missing and no step said so. When the task
+  names such a commit, Flow now checks for it before the first edit and reports what is missing.
+
+## v2.16.0 - 2026-12-22
+
+- **The merge gate waits for every check and for a review.** `flow_merge.py check` printed
+  `MERGE_READY` while a test still ran, had failed or was cancelled, in any repository whose branch
+  rules require no check by name. Now every check on the head must finish and pass. Name a helper job
+  that tests nothing, such as one that posts a comment, in the new `pr.optional_checks`. Once a review
+  bot has reviewed the pull request, the head also needs a review, a person's approval or the author's
+  written verdict on the last findings (nobrainer-tech-flow#295, #299).
+- **Role packs: extend Flow without a fork.** A skill folder with a `flow-pack.json` adds a role
+  to Flow: items in every task's definition of done, checks that must run at the current commit
+  before the report says done, its own section of the evidence, and routines. `flow_packs.py add`
+  registers a pack that lives outside Flow's own skills, for one project or for all, in the
+  user's settings and never in the repository. `flow_entry.py` tells the pack how it starts,
+  also in GitHub Actions and GitLab CI. `requires_flow` names the oldest Flow a pack works with,
+  so an older one says "update Flow" instead of failing on a key it does not know. Guide:
+  `skills/nobrainer-tech-flow/references/packs.md`.
+- **The undo command printed after `npx` works.** It named `scripts/install.py`, a file an npm user
+  does not have. It now reads `npx nobrainer-tech-flow@<version> --client <client> --undo --apply`,
+  and every command and document the installers print works from any folder.
+- **The model advisor answers from an old snapshot.** Two weeks after its fetch date
+  `recommend_flow_model` returned an empty list. It now ranks the models it has and marks the answer
+  `expired: true` with the date. The snapshot is from 2026-12-22, and a measured model stays listed
+  until its successor has scores.
+- **One command installs the Claude Code plugin**: `claude plugin install nobrainer-tech-flow
+  --marketplace nobrainer-tech/nobrainer-tech-flow` (Claude Code 2.1.292 or later).
+- **Shorter writing and decision skills.** `nobrainer-writing` says what good text does instead of
+  prescribing six passes and an eight-line form. `decide` asks two questions about its leading option;
+  the blind attack and three mechanisms stay for `deep decide`. In paired runs both kept their results.
+  The same treatment of the build and review skills did not pass its comparison, so those stay as they
+  were: `docs/evals/leaner-skills-2026-12-22.md`.
 - **Skill doctor checks for structure written for older models.** A new reference,
   `nobrainer-skill-doctor/references/unhobbling.md`, carries Anthropic's latest harness
   guidance ("Unhobbling agent harnesses", 2026-12-08): verification rituals, per-step
@@ -14,6 +51,26 @@
   doctor also runs the host's native audit where one exists (Claude Code
   `/doctor prompt-audit`, the `claude-api` prompt and harness audits), and each applied
   change needs a before/after measurement.
+- **Review rounds end.** `nobrainer-review` stops after three rounds unless `REVIEW.md` says
+  otherwise, and a new round reads only what changed since the last one.
+- **Your lines in Flow's block stay.** An update used to replace a rule you had written inside the
+  managed block without a word. It now leaves such a block as it is, names the line and says how to
+  update. A project can also opt out of the block for good (nobrainer-tech-flow#297).
+- **OpenCode 2.x loads Flow.** The plugin's export was refused there and the session started without
+  Flow. One package now works in 1.x and 2.x (nobrainer-tech-flow#277).
+- **Pi keeps the skills you choose.** The Pi extension no longer adds the whole `skills/`
+  folder through `resources_discover`, which Pi applies outside package filters: with
+  `"skills": []` Pi loaded all 19 skills instead of none. Skills now come only from the
+  package manifest; Pi `1.9.0`'s loader loads 0, 1 or 19 as the filter says.
+- **Pi keeps its cache.** Flow's bootstrap no longer gets a new timestamp for every request.
+- **Upgrade plan for a copied install.** `upgrade_plan.py` compares each file in three states, so an
+  edit of yours is no longer mistaken for an upstream change. It only reads.
+- **Safer unattended runs.** The issue autopilot waits for checks that have not started, takes in a
+  moved base before a merge and trusts a bot-opened issue once a maintainer saved its text. Closing a
+  task stops before it deletes anything when an archive with that name exists.
+- **`deep decide` ranks its options,** states what it may decide and says what to do when an earlier
+  attempt's outcome is unknown. A spec can opt in to `spec_lint.py`, which flags acceptance criteria
+  without a stimulus or a result.
 
 ## v2.15.5 - 2026-12-09
 

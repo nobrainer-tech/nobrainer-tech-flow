@@ -1,7 +1,32 @@
+---
+type: Guide
+title: Adaptive session restart
+description: Check whether to restart a session and how to transfer ownership safely.
+tags: [sessions, handoff]
+sources:
+  - id: restart
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-sessions/references/session-restart.md
+    title: Session restart protocol
+  - id: gate
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-sessions/scripts/restart_gate.py
+    title: Restart decision logic
+  - id: tests
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/tests/test_restart_gate.py
+    title: Restart gate tests
+  - id: history
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/RELEASE-NOTES.md
+    title: Release history
+generated: { by: "codex/gpt-6", at: "2026-12-16T09:06:32Z" }
+verified:
+  - { by: "codex/gpt-6", at: "2026-12-16T09:06:32Z" }
+status: stable
+x-nb-classification: PUBLIC
+---
+
 # Adaptive session restart
 
 Automatic Flow startup care has shipped since v1.10.0 on top of the v1.8.1
-restart protocol.
+restart protocol.[^history]
 
 Invoke nobrainer-tech-flow with resumable, long or delegated work. Flow runs startup
 naming and health assessment without a separate restart command; the quick path
@@ -27,7 +52,7 @@ there is no new daemon or timer-only model call.
 
 Health and economic benefit are independent reasons to rotate. A current pressure
 signal or at least 70% observed context occupancy, together with a complete fresh
-startup at most 80% of current input, qualifies the health path. Those are policy
+startup at most 80% of current input, qualifies the health path.[^gate] Those are policy
 heuristics, not measured optima. Remaining work, progress since the last restart,
 verified checkpoint and safe native ownership transfer are still required.
 Two compactions and optional daily age of 24 hours trigger assessment only.
@@ -68,3 +93,7 @@ No new permanent module, scheduler, background service or global hook is added.
 Existing `nobrainer-sessions`, `session-handoff` and manual recovery stay available.
 Disable further rotation with policy `off`; a committed transfer never permits
 both old and new sessions to resume writing.
+
+[^gate]: [Restart decision logic](https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-sessions/scripts/restart_gate.py).
+
+[^history]: [Release history](https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/RELEASE-NOTES.md).

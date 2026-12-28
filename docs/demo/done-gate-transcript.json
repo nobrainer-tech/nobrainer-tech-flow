@@ -1,8 +1,25 @@
 {
  "endpoint": "https://mcp.nobrainer.tech/mcp",
  "protocol": "2025-06-18",
- "server": "1.0.0+flow.2.15.5",
- "captured": "2026-12-11T10:19:01Z",
+ "server": "1.0.0+flow.2.16.0",
+ "captured": "2026-12-27T22:08:42Z",
+ "runs": {
+  "failing": {
+   "cmd": "pytest -q | tail -1",
+   "exit": 0,
+   "out": "1 failed, 4 passed in 0.28s"
+  },
+  "failing_without_pipe": {
+   "cmd": "pytest -q > /dev/null",
+   "exit": 1,
+   "out": ""
+  },
+  "passing": {
+   "cmd": "pytest -q | tail -1",
+   "exit": 0,
+   "out": "5 passed in 0.11s"
+  }
+ },
  "calls": [
   {
    "tool": "start_flow_task",
@@ -17,8 +34,8 @@
    },
    "result": {
     "path": "QUICK",
-    "flow_version": "2.15.5",
-    "contract": "2fbe69cd",
+    "flow_version": "2.16.0",
+    "contract": "dbe97322",
     "items": [
      {
       "id": "AC01",
@@ -45,9 +62,9 @@
      {
       "item": "AC01",
       "kind": "test",
-      "cmd": "pytest -q",
+      "cmd": "pytest -q | tail -1",
       "exit": 0,
-      "out": "tests/test_dates.py ....F\nFAILED tests/test_dates.py::test_feb_30 - DID NOT RAISE ValueError\n========================= 1 failed, 4 passed in 0.21s ========================="
+      "out": "1 failed, 4 passed in 0.28s"
      }
     ],
     "token": "nbf1.<token>"
@@ -91,11 +108,9 @@
      {
       "item": "AC01",
       "kind": "test",
-      "cmd": "pytest -q",
+      "cmd": "pytest -q | tail -1",
       "exit": 0,
-      "out": "tests/test_dates.py .....\n============================== 5 passed in 0.18s ===============================",
-      "passed": 5,
-      "failed": 0
+      "out": "5 passed in 0.11s"
      }
     ],
     "token": "nbf1.<token>"
@@ -106,7 +121,7 @@
       "item": "AC01",
       "verdict": "ACCEPTED",
       "level": "local",
-      "digest": "13848f53"
+      "digest": "31442ded"
      }
     ],
     "open": [],
@@ -134,7 +149,7 @@
    },
    "result": {
     "verdict": "DONE",
-    "markdown": "## Delivered\n<one sentence: the observable outcome>\n\n## Proof\n- AC01 test, local, accepted (digest 13848f53): <command and result>\n\n## Not checked\n- Nothing\n\n## Decisions left to you\n<owner decisions, or 'None'>\n\n## Next action\n<one action, or 'None'>\n\nContract 2fbe69cd, Flow 2.15.5. Evidence was reported by the agent; the server checked consistency, not truth."
+    "markdown": "## Delivered\n<one sentence: the observable outcome>\n\n## Proof\n- AC01 test, local, accepted (digest 31442ded): <command and result>\n\n## Not checked\n- Nothing\n\n## Decisions left to you\n<owner decisions, or 'None'>\n\n## Next action\n<one action, or 'None'>\n\nContract dbe97322, Flow 2.16.0. Evidence was reported by the agent; the server checked consistency, not truth."
    }
   }
  ]

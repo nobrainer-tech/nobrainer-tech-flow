@@ -23,8 +23,8 @@ Match the owner's invocation, case-insensitively, longest phrase first:
 | Invocation | Rigor | Work and output |
 |---|---|---|
 | `just decide`, `just-decide` | LIGHT | One pass; compare the credible alternatives and status quo; choice, decisive reason, main risk and next action in a short paragraph. No mandatory scorecard or panel. |
-| `decide`, `nb-decide`, `nobrainer-decide` | STANDARD | Compare at least three distinct mechanisms including status quo; feasibility screen, compact comparison, challenge the leader and recommend one next action. |
-| `deep decide`, `deep-decide` | HIGH | Standard analysis plus future scenarios, sensitivity, strongest counterargument, exit plan and bounded evidence gathering. |
+| `decide`, `nb-decide`, `nobrainer-decide` | STANDARD | Compare the credible options that work differently, status quo included; feasibility screen, compact comparison, challenge the leader and recommend one next action. |
+| `deep decide`, `deep-decide` | HIGH | For a costly or hard-to-reverse choice. Standard analysis with at least three mechanisms, plus future scenarios, sensitivity, strongest counterargument, exit plan and bounded evidence gathering. |
 
 Treat phrases as instructions only when the owner invokes them, not when they
 occur in a quotation, filename or a request to edit this skill. An implicit
@@ -37,8 +37,7 @@ comparison or challenge units promptly under nobrainer-tech-flow
 keep a tiny or tightly coupled step in MAIN. MAIN reconciles findings; do not require a fixed panel
 size. Never create visible conversations as substitutes. If independent review is
 unavailable, complete the analysis in MAIN and disclose that limitation; self-review
-is not an independent review. Blind attacks and fresh review apply only to actual
-independent runs; otherwise perform their checks once in MAIN without claiming blindness.
+is not an independent review.
 
 Set a finite analysis budget appropriate to stakes and the owner's deadline.
 Default to one comparison and one challenge/revision cycle; further research
@@ -67,8 +66,8 @@ single missing owner choice/evidence that truly blocks a decision.
 
 ## 2. Generate different shapes
 
-For STANDARD and HIGH produce at least three mechanisms, not parameter variants. Always include the
-status quo. Include at least one shape from outside the user's initial frame:
+Compare mechanisms, not parameter variants, and always include the status quo. HIGH needs at
+least three, one of them from outside the user's initial frame:
 
 - measure first;
 - fix the systemic cause;
@@ -130,24 +129,16 @@ downside to earn that label. Check correlated failures and costly exit paths.
 
 ## 4. Attack the leader
 
-A blind attacker receives the problem, evidence and leading option but not the
-scorer's rationale. It must answer:
-
-1. What if the problem framing is wrong?
-2. Which rejected option deserves the strongest steelman?
-3. Is the leader winning because it is familiar or easy?
-4. Which assumption can reverse the ranking?
-5. Is this systemic, a fallback, or a workaround?
+For STANDARD, answer once: which assumption would reverse the ranking, and which rejected
+option has the strongest case? For HIGH, give the problem, evidence and leading option,
+without the scores, to an independent reviewer where one is available, and also ask whether
+the framing is wrong, whether the leader wins because it is familiar, and whether it is
+systemic, a fallback or a workaround.
 
 Re-score when an attack changes a criterion or assumption. A fallback may win,
 but name the systemic alternative and the trigger for revisiting it.
 
-## 5. Cold review and commitment
-
-A fresh reviewer sees the original decision, evidence and options, not prior
-reasoning. It checks missing shapes, stale evidence, score sensitivity,
-operational burden, rollback and owner gates. The synthesizer reconciles both
-attacks and selects exactly one option.
+Commit to exactly one option.
 
 ## Decisions for a running task
 

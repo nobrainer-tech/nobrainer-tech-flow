@@ -1,3 +1,25 @@
+---
+type: Policy
+title: Privacy for the nobrainer-tech-flow plugin
+description: See what Flow stores, sends and leaves to your AI client.
+tags: [privacy]
+sources:
+  - id: package
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/package.json
+    title: Published package contents
+  - id: installer
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/scripts/npm_install.py
+    title: npm setup command
+  - id: updates
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-tech-flow/references/daily-update.md
+    title: Release check
+  - id: decisions
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/skills/nobrainer-tech-flow/references/optional-decisions.md
+    title: Optional decision profiles
+status: stable
+x-nb-classification: PUBLIC
+---
+
 # Privacy for the nobrainer-tech-flow plugin
 
 nobrainer-tech-flow distributes MIT-licensed skills, reference documents and local helpers. The skills, the npm package and the Git marketplace install have no publisher-operated backend, telemetry or account requirement, and installing them does not transmit your conversation, files or credentials to NoBrainer Tech.

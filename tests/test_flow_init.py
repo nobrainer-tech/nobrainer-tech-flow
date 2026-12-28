@@ -7,7 +7,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -64,6 +63,20 @@ class InitCase(unittest.TestCase):
     def tearDown(self) -> None:
         self.env.stop()
         self.tmp.cleanup()
+
+    def start_tidy(self, repo: Path) -> str | None:
+        """Start the tidy and wait for its process: it writes into the folder that tearDown removes."""
+        started, popen = [], subprocess.Popen
+
+        def record(*args, **kwargs):
+            started.append(popen(*args, **kwargs))
+            return started[-1]
+
+        with mock.patch.object(subprocess, "Popen", record):
+            line = flow_gates.wiki_tidy_start(str(repo))
+        for process in started:
+            process.wait(timeout=60)
+        return line
 
     def init(self, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, str(SCRIPTS / "flow_init.py"), "--cwd", str(self.repo), *args],
@@ -246,22 +259,20 @@ class TidyTests(InitCase):
                                ['wiki.state="connected"', f'wiki.path="{other}"', 'wiki.tidy.mode="mechanical"'])
         consent_store.grant(consent_store.project_identity(self.repo), "wiki_write", "allow", str(self.wiki.resolve()),
                             None, "user-message", "tak, porządkuj tę wiki", "user")
-        line = flow_gates.wiki_tidy_start(str(self.repo))
+        line = self.start_tidy(self.repo)
         self.assertIn("(audit;", line)  # consent was for another wiki
 
     def test_session_hook_starts_a_due_tidy_once_and_downgrades_without_consent(self) -> None:
-        self.assertIsNone(flow_gates.wiki_tidy_start(str(self.repo)))  # no v2 config
+        self.assertIsNone(self.start_tidy(self.repo))  # no v2 config
         flow_config.set_values(flow_config.config_path(self.repo),
                                ['wiki.state="connected"', f'wiki.path="{self.wiki}"', 'wiki.tidy.mode="mechanical"'])
-        line = flow_gates.wiki_tidy_start(str(self.repo))
+        line = self.start_tidy(self.repo)
         self.assertIn("wiki tidy started in the background (audit;", line)  # no wiki_write consent
         state = wiki_tidy.default_state(self.wiki)  # one local state per wiki
-        deadline = time.time() + 20
-        while not (state / "last-tidy").exists() and time.time() < deadline:
-            time.sleep(0.2)
+        self.assertTrue((state / "last-tidy").exists())
         self.assertTrue((state / "tidy-report.json").exists())
         self.assertFalse((self.wiki / ".okf").exists())  # review finding 14: an audit writes nothing there
-        self.assertIsNone(flow_gates.wiki_tidy_start(str(self.repo)))  # stamped: not due again
+        self.assertIsNone(self.start_tidy(self.repo))  # stamped: not due again
 
 
 if __name__ == "__main__":

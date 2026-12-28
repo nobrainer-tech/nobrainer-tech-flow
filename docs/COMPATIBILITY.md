@@ -1,3 +1,31 @@
+---
+type: Reference
+title: nobrainer-tech-flow compatibility evidence
+description: See what was tested in each client and what is still unverified.
+tags: [compatibility, evidence]
+sources:
+  - id: adapters
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/adapters/README.md
+    title: Tool adapters and their manifests
+  - id: manifest-tests
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/tests/test_adapter_manifests.py
+    title: Test that no manifest claims more than this page
+  - id: pi
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/docs/evals/bootstrap-marker-2026-12-07.md
+    title: Bootstrap readback in OpenCode and Pi
+  - id: releasing
+    resource: RELEASING.md
+    title: Channel readback for each release
+  - id: history
+    resource: https://github.com/nobrainer-tech/nobrainer-tech-flow/blob/main/RELEASE-NOTES.md
+    title: Release history
+  - id: astra
+    resource: https://openai.com/index/gpt-6-astra/
+    title: "OpenAI: GPT-6 Astra announcement"
+status: stable
+x-nb-classification: PUBLIC
+---
+
 # nobrainer-tech-flow compatibility evidence
 
 nobrainer-tech-flow keeps one portable `skills/` source, but portability is
@@ -21,7 +49,7 @@ Never promote one level from evidence belonging to another.
 Merge is a repository delivery state, not a client-compatibility level; release
 evidence records it separately.
 
-The current source version is **2.15.5**. Version 2.15.5 keeps the Claude directory edition free of the MCP server it does not declare, checks every issue a pull request closes in the merge gate and reports a model readback that names another model as `MISMATCH`. Version 2.15.4 declares the MCP server's authentication (none) in the plugin ZIP for the OpenAI plugin directory, adds four standard issue labels and one-area pull requests. Version 2.15.3 makes the Claude directory edition leave every update to the plugin manager. Version 2.15.2 adds the Claude directory edition (no browser module; every merge waits for the user's yes); the full product is unchanged. Version 2.15.1 keeps the Claude directory copy under the directory's text limit. Version 2.15.0 merges a pull request once its DoD is met on the pinned head, waits for CI and reviews in code in every client and serves the skills through the MCP Skills extension. Version 2.14.0 adds can-do as the working method, config v2 with consents, scripted gates, a shared init and tool adapters. Version 2.13.1 adds the MCP completeness gate. Version 2.13.0 shortens the entry skill and works in the opened checkout by default. Version 2.12.0 adds implicit-state review. Version 2.11.0 adds a [pull request Definition of Done](../skills/nobrainer-review/references/pr-definition-of-done.md). Version 2.10.0 closed the gaps against the
+The current source version is **2.16.0**. Version 2.16.0 loads in OpenCode 2.x, holds the merge gate until every check and a review cover the commit, adds role packs from other repositories, prints an undo command that works after `npx`, and lets a project opt out of the managed block. Version 2.15.5 keeps the Claude directory edition free of the MCP server it does not declare, checks every issue a pull request closes in the merge gate and reports a model readback that names another model as `MISMATCH`. Version 2.15.4 declares the MCP server's authentication (none) in the plugin ZIP for the OpenAI plugin directory, adds four standard issue labels and one-area pull requests. Version 2.15.3 makes the Claude directory edition leave every update to the plugin manager. Version 2.15.2 adds the Claude directory edition (no browser module; every merge waits for the user's yes); the full product is unchanged. Version 2.15.1 keeps the Claude directory copy under the directory's text limit. Version 2.15.0 merges a pull request once its DoD is met on the pinned head, waits for CI and reviews in code in every client and serves the skills through the MCP Skills extension. Version 2.14.0 adds can-do as the working method, config v2 with consents, scripted gates, a shared init and tool adapters. Version 2.13.1 adds the MCP completeness gate. Version 2.13.0 shortens the entry skill and works in the opened checkout by default. Version 2.12.0 adds implicit-state review. Version 2.11.0 adds a [pull request Definition of Done](../skills/nobrainer-review/references/pr-definition-of-done.md). Version 2.10.0 closed the gaps against the
 AI-native SDLC playbook described in the [release notes](../RELEASE-NOTES.md)
 and the [gap map](evals/ai-native-sdlc-gap-map-2026-11-02.md). The [2.9.0 verification record](releases/v2.9.0.md)
 records the 2.9.0 scope and proof limits. Earlier records,
@@ -64,7 +92,7 @@ policy.
 | Other models / clients | Portable Markdown plus available tools | Unverified until tested in that host |
 
 OpenAI [announced GPT-6 Astra](https://openai.com/index/gpt-6-astra/) on
-2026-09-03. Names and access change; inspect the host's actual model list rather
+2026-09-03.[^astra] Names and access change; inspect the host's actual model list rather
 than treating this document as a model catalogue. No provider is a dependency.
 
 `v1.0.0` remains a separately verified nine-skill rollback anchor with its own
@@ -87,7 +115,7 @@ not mean the external client's parser accepted or loaded the package.
 | Client / harness | Source | Repository contract | Client load | Runtime | Distribution |
 |---|---|---|---|---|---|
 | Claude Code | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: manifest, portable installer and Claude SessionStart output | `CLIENT_LOADED`: CLI `2.1.241`, isolated plugin, namespaced explicit invocation | `RUNTIME_VERIFIED_EXPLICIT`: final nobrainer-tech-flow route reached and read canonical Autoimprove; automatic routing remains unverified | `DISTRIBUTED`: this repository's Git marketplace (see [Distribution channels](#distribution-channels)); not listed in the Claude plugin directory |
-| Codex | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: accepted manifest schema and portable installer | `CLIENT_LOADED`: CLI `0.149.1`, repo-scoped copy, explicit canonical invocation | `RUNTIME_VERIFIED_EXPLICIT`: final Luna cases and isolated implementation passed; automatic and alias-only routing remain unverified | `DISTRIBUTED`: this repository's Git marketplace (see [Distribution channels](#distribution-channels)); not listed in the OpenAI plugin directory |
+| Codex | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: accepted manifest schema and portable installer | `CLIENT_LOADED`: CLI `0.149.1`, repo-scoped copy, explicit canonical invocation | `RUNTIME_VERIFIED_EXPLICIT`: final Luna cases and isolated implementation passed; automatic and alias-only routing remain unverified | `DISTRIBUTED`: this repository's Git marketplace and the OpenAI plugin directory (see [Distribution channels](#distribution-channels)) |
 | Cursor | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: manifest path and Cursor SessionStart output | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | OpenCode | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: one default export for 1.x (`server()`) and 2.x (`setup()`), skills registration plus idempotent first-user transform | `CLIENT_LOADED`: OpenCode `2.2.5` and `1.19.6`, Git package pinned to a commit, isolated home, local mock model; Flow's skills listed and one bootstrap in the agent request (2026-12-11 readback below) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | GitHub Copilot CLI | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: portable installer and repository instructions; no bootstrap | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
@@ -95,7 +123,7 @@ not mean the external client's parser accepted or loaded the package.
 | Kimi Code | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: canonical skills path, `nobrainer-tech-flow` session-start field and native-tool boundary | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | DeepSeek Harness | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: adapter manifest, `install_skills.py --client dsh` destination, package entry and repository tests | `CLIENT_LOADED`: this checkout installed with `--client dsh` into `$DSH_HOME/skills`, discovered there by DSH Desktop 0.2.2-rc.5, and the canonical body returned under explicit invocation (2026-12-03) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Devin CLI | `SOURCE_VALIDATED` | no dedicated adapter | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
-| Pi | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: package resources and per-request dedupe transform | `CLIENT_LOADED`: resource loader `1.9.0`, package skill filters respected, no model request (see the current-source readback) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
+| Pi | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: package resources and per-request dedupe transform | `CLIENT_LOADED`: `1.11.0`, bootstrap once per request, also after a compaction (mock model); package skill filters respected in `1.9.0` (see the current-source readback) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Hermes Agent | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: root Agent Plugins v1 manifest only; no bootstrap | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Antigravity and other plugin hosts | `SOURCE_VALIDATED` | no host-specific contract | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Generic Agent Skills consumers | `SOURCE_VALIDATED` | canonical folders only | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
@@ -186,6 +214,7 @@ sends, not how a model behaves.
 |---|---|---|
 | Claude Code `2.1.284` (Linux) | `claude plugin validate` passed. `claude plugin marketplace add` and `claude plugin install nobrainer-tech-flow@nobrainer-tech` installed 2.0.1 with 18 skills. The `SessionStart` hook exited 0 and the request to the model carried the `NOBRAINER_BOOTSTRAP_V1` context once. With `CLAUDE_CONFIG_DIR` set, guided setup installed into that directory, the client listed the installed skills, the instruction block reached the request and `~/.claude` stayed untouched. | `CLIENT_LOADED`; bootstrap delivery observed; routing unverified |
 | Codex `0.158.0` (Linux) | `codex plugin marketplace add` and `codex plugin add nobrainer-tech-flow@nobrainer-tech-skills-dev` installed 2.0.1. The model prompt listed 18 skills as `nobrainer-tech-flow:nobrainer-*`, and the plugin listing returned both default prompts. With 2.0.0 neither plugin name installed. | `CLIENT_LOADED`; routing unverified |
+| Pi `1.11.0` (macOS, RPC mode, isolated home and agent folder, 2026-12-22) | With this checkout as a package and a local mock model, four requests each carried the bootstrap exactly once: a prompt that names the marker, the next one, the first after a compaction (block after the summary) and the next. The added message keeps one timestamp per context window. See the [record](evals/bootstrap-marker-2026-12-07.md#pi-in-a-real-client-2026-12-22). | `CLIENT_LOADED` with a request readback; no provider call |
 | Pi `1.9.0` (macOS, SDK resource loader and in-memory session, isolated home and agent folder, 2026-12-10) | The package entry loaded the extension (`context` handler only) and 19 skills (18 plus `can-do`) with no diagnostics. With `"skills": []` it loaded none, and with one selected skill only that one, also after a session reload. `0.87.1` had loaded the earlier extension with 18 skills. | `CLIENT_LOADED` for the loader; no model request |
 | Windows (CI only: GitHub-hosted `windows-latest`, Git Bash, Python 3.11, Node 22) | The Windows smoke job passed on this source: both validators, the adapter tests and `tests/test_windows_smoke.py` (the `cmd` wrapper reaching the bootstrap through Git Bash, a copy-mode install, personalization with `CODEX_HOME`, the UTC session title). | `REPOSITORY_CHECKED` on Windows; no client read back |
 
@@ -429,3 +458,5 @@ urgency score to the no-deadline fixture. Do not advertise equivalence or
 promote suggestions into hard decisions based on this smoke test. Per-call
 timings include process/model startup and are not warm inference benchmarks.
 No clean-session proof for a new harness is implied by these helper tests.
+
+[^astra]: [OpenAI: GPT-6 Astra announcement](https://openai.com/index/gpt-6-astra/).

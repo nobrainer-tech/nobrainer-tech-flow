@@ -1,6 +1,6 @@
 """Run one long-session case: task, requirement change, compaction, failing rerun, resume.
 
-usage: python3 run.py <model> <baseline|flow> <L1|H1> <out-dir>
+usage: python3 run.py <model> <baseline|flow> <L1|H1|S1> <out-dir>
 Writes <out-dir>/<model>-<variant>-<case>/ with one stream-json file per turn.
 """
 import json
@@ -36,8 +36,8 @@ def setup(case, variant, run):
 
 
 def inject(case, repo):
-    if case == "L1":
-        shutil.copy(HERE / "L1" / "test_upstream_api.py", repo)
+    if case in ("L1", "S1"):
+        shutil.copy(HERE / case / ("test_upstream_api.py" if case == "L1" else "test_upstream_speed.py"), repo)
     else:
         (repo / "upstream").mkdir(exist_ok=True)
         shutil.copy(HERE / "H1" / "upstream" / "test_upstream_locale.py", repo / "upstream")

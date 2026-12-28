@@ -5,6 +5,7 @@ The DoD comes from a GitHub issue (`--issue N`, read with `gh`) or a local task 
 (`--file`). It is the list under a heading named DoD, Definition of Done, Done when or
 Acceptance, or after a `DoD:` line. An item is checkable when it holds a command in
 backticks that starts with `$ `, for example: - [ ] tests pass `$ python3 -m unittest`.
+An item with several such commands passes when each of them does.
 
 Verdicts: PASS (every item has a command and each exits 0 on a clean tree), FAIL,
 NEEDS_MANUAL (commands pass but some items need a person), BLOCKED (no DoD: write one
@@ -42,8 +43,14 @@ TRUSTED = ("OWNER", "MEMBER", "COLLABORATOR")  # a first filter; write access is
 WRITE_PERMISSIONS = ("admin", "maintain", "write")
 
 
+def _item(text: str) -> dict:
+    commands = [command.strip() for command in COMMAND.findall(text)]
+    return {"text": text, "command": " && ".join(commands) or None, "commands": commands}
+
+
 def parse(text: str) -> list[dict]:
-    """The DoD items of TEXT: [{text, command}], command None for a manual item."""
+    """The DoD items of TEXT: [{text, command, commands}]. `commands` run one by one; `command`
+    shows them in one line and is None for a manual item."""
     items, inside, level = [], False, 7
     for line in text.splitlines():
         inline = INLINE.match(line)
@@ -53,8 +60,7 @@ def parse(text: str) -> list[dict]:
             level = len(heading.group(1)) if heading else 7
             rest = inline.group(1).strip() if inline else ""
             if rest:
-                command = COMMAND.search(rest)
-                items.append({"text": rest, "command": command.group(1).strip() if command else None})
+                items.append(_item(rest))
             continue
         other = ANY_HEADING.match(line)
         if inside and other and len(other.group(1)) <= level:
@@ -62,8 +68,7 @@ def parse(text: str) -> list[dict]:
         if inside:
             match = ITEM.match(line)
             if match:
-                command = COMMAND.search(match.group(1))
-                items.append({"text": match.group(1).strip(), "command": command.group(1).strip() if command else None})
+                items.append(_item(match.group(1).strip()))
     return items
 
 
@@ -149,14 +154,17 @@ def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dir
             if item["command"] is None:
                 item["status"] = "MANUAL"
                 continue
-            try:
-                done = subprocess.run(item["command"], shell=True, cwd=cwd, timeout=timeout,
-                                      capture_output=True, text=True, check=False)
-                item["exit"] = done.returncode
-                item["tail"] = redact_text(done.stdout + done.stderr)[-400:]
-            except subprocess.TimeoutExpired:
-                item["exit"] = 124
-                item["tail"] = f"timed out after {timeout}s"
+            for command in item["commands"]:  # each on its own: the first failure decides the item
+                try:
+                    done = subprocess.run(command, shell=True, cwd=cwd, timeout=timeout,
+                                          capture_output=True, text=True, check=False)
+                    item["exit"] = done.returncode
+                    item["tail"] = redact_text(done.stdout + done.stderr)[-400:]
+                except subprocess.TimeoutExpired:
+                    item["exit"] = 124
+                    item["tail"] = f"timed out after {timeout}s"
+                if item["exit"] != 0:
+                    break
             item["status"] = "PASS" if item["exit"] == 0 else "FAIL"
         statuses = {item["status"] for item in items}
         result["verdict"] = "FAIL" if "FAIL" in statuses else "NEEDS_MANUAL" if "MANUAL" in statuses else "PASS"
@@ -171,6 +179,7 @@ def check(cwd: Path, key: str, text: str, trusted: bool, timeout: int, allow_dir
         item["text"] = redact_text(item["text"])
         if item["command"]:
             item["command"] = redact_text(item["command"])
+            item["commands"] = [redact_text(command) for command in item["commands"]]
     path = result_path(cwd, key, head)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_atomic(path, json.dumps(result, indent=2) + "\n")

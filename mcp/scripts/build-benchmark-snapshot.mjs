@@ -68,7 +68,8 @@ export function build(source) {
     const explicit = named && P.currentKey(named, D.models);
     if (explicit) return D.models.filter(x => x.id !== m.id && modelKey(x).toLowerCase() === explicit).map(x => x.id);
     if (!dated(m)) return [];
-    return D.models.filter(x => x.id !== m.id && lineageKey(x) === lineageKey(m) && dated(x) && x.releaseDate > m.releaseDate)
+    // A newer version without scores of its own (pending) does not replace the measured one.
+    return D.models.filter(x => x.id !== m.id && !P.isPending(x) && lineageKey(x) === lineageKey(m) && dated(x) && x.releaseDate > m.releaseDate)
       .sort((a, b) => b.releaseDate.localeCompare(a.releaseDate)).map(x => x.id);
   }
   const reachable = new Map(D.models.map(m => [m.id, routesOf(m)]).filter(([, r]) => Object.keys(r).length));

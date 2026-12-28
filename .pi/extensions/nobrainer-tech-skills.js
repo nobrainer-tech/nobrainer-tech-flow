@@ -19,12 +19,15 @@ export default function NoBrainerTechSkillsPiExtension(pi) {
     // including right after a compaction.
     try {
       if (event.messages.some(messageContainsBootstrap)) return;
+      const index = firstNonCompactionSummaryIndex(event.messages);
       const message = {
         role: "user",
         content: [{ type: "text", text: getBootstrap() }],
-        timestamp: Date.now(),
+        // The message it stands before keeps its timestamp for the whole context window. A new
+        // one per request would change the start of the request for an extension that reads it,
+        // and with it the provider's cache match.
+        timestamp: (event.messages[index] ?? event.messages[0])?.timestamp ?? Date.now(),
       };
-      const index = firstNonCompactionSummaryIndex(event.messages);
       return {
         messages: [
           ...event.messages.slice(0, index),

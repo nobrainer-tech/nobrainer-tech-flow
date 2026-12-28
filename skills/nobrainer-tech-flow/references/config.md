@@ -47,6 +47,7 @@ overwritten.
 | `tracker.priorities` | `false` | Priority labels; only with `issues`. |
 | `pr.open` | `ask` | `ask`, `allowed` or `off` for opening pull requests. |
 | `pr.auto_merge` | `true` | Merge a PR once its DoD is met on the head commit (see [merging](#merging)); `false` turns it off for this project. |
+| `pr.optional_checks` | `[]` | Exact names of helper jobs that never hold a merge, such as one that only posts a comment. Never name a job that tests the change. A file without it reads as `[]`. |
 | `context.safety_window_tokens` | `400000` | The compaction window for ordinary tasks. |
 | `context.large_task_window_tokens` | `600000` | The window for a large task, chosen before launch. |
 | `context.compact_after_task_tokens` | `200000` | Above this, compact at the next task boundary. |
@@ -130,7 +131,8 @@ these hold:
   body names, and each DoD still reads as it did when checked;
 - GitHub reports the PR open, not a draft and mergeable with the required checks green, and no
   check on the head, required or not, is failing, cancelled or pending (an explicit skip or a
-  neutral result, such as CodeRabbit skipping, counts as done; CodeRabbit is never waited for);
+  neutral result, such as CodeRabbit skipping, counts as done; CodeRabbit is never waited for).
+  A helper job named in `pr.optional_checks` does not count, unless the base branch requires it;
 - no requested review is still pending (a review bot counts) and no change request stands;
 - once a review bot has reviewed the PR, the head has a review of its own, a person's approval,
   or the author's verdict on the last review (below). A head that only merged its base branch in,

@@ -2,9 +2,12 @@
   "flow_pack": 1,
   "name": "example-qa-pack",
   "role": "qa",
-  "description": "Fixture role pack for Flow's tests: a QA role with one definition-of-done item and one routine.",
+  "description": "Worked example of a role pack: a QA role with one definition-of-done item, one required check and one routine.",
   "dod": [
     "The QA role's own check passes: `$ python3 -c \"print('qa ok')\"`"
+  ],
+  "checks": [
+    "skipped-tests"
   ],
   "routines": [
     {

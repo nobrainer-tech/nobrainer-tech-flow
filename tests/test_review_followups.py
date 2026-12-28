@@ -6,7 +6,6 @@ import errno
 import shutil
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -14,7 +13,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import test_flow_init as base  # noqa: E402
-from test_flow_init import flow_config, flow_gates, wiki_tidy  # noqa: E402
+from test_flow_init import flow_config, wiki_tidy  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -55,27 +54,19 @@ class OneTidyStatePerWikiTests(base.InitCase):
         flow_config.set_values(flow_config.config_path(repo),
                                ['wiki.state="connected"', f'wiki.path="{wiki}"', 'wiki.tidy.mode="audit"'])
 
-    def wait_for_stamp(self, wiki: Path) -> None:
-        stamp = wiki_tidy.default_state(wiki) / "last-tidy"
-        deadline = time.time() + 20
-        while not stamp.exists() and time.time() < deadline:
-            time.sleep(0.2)
-        self.assertTrue(stamp.exists())
-
     def test_a_new_wiki_is_due_and_a_shared_wiki_is_tidied_once(self) -> None:
         self.connect(self.repo, self.wiki)
-        self.assertIsNotNone(flow_gates.wiki_tidy_start(str(self.repo)))
-        self.wait_for_stamp(self.wiki)
+        self.assertIsNotNone(self.start_tidy(self.repo))
+        self.assertTrue((wiki_tidy.default_state(self.wiki) / "last-tidy").exists())
         other = Path(self.tmp.name) / "second-wiki"
         shutil.copytree(self.wiki, other, ignore=shutil.ignore_patterns(".okf"))
         self.connect(self.repo, other)
-        self.assertIsNotNone(flow_gates.wiki_tidy_start(str(self.repo)))  # never tidied: due
-        self.wait_for_stamp(other)
+        self.assertIsNotNone(self.start_tidy(self.repo))  # never tidied: due
         second = Path(self.tmp.name) / "second-repo"
         second.mkdir()
         base.git(second, "init", "-q", "-b", "main")
         self.connect(second, self.wiki)
-        self.assertIsNone(flow_gates.wiki_tidy_start(str(second)))  # same wiki, same state: not due
+        self.assertIsNone(self.start_tidy(second))  # same wiki, same state: not due
 
 
 if __name__ == "__main__":

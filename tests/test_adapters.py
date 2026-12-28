@@ -233,6 +233,15 @@ result = await handlers.get('context')({messages: [{role: 'compactionSummary', c
 text = textOf(result.messages);
 if (result.messages[0].role !== 'compactionSummary' || !textOf([result.messages[1]]).includes('NOBRAINER_BOOTSTRAP_V1')) process.exit(9);
 if (text.split('NOBRAINER_BOOTSTRAP_V1').length - 1 !== 1) process.exit(10);
+// The host rebuilds the list for each request: the added message must be the same one until a
+// compaction starts a new window, or an extension that reads its timestamp breaks the cache match.
+const added = async (messages) => JSON.stringify((await handlers.get('context')({messages})).messages.find(m => textOf([m]).includes('NOBRAINER_BOOTSTRAP_V1')));
+const first = {role: 'user', content: 'hello', timestamp: 101}, later = {role: 'user', content: 'more', timestamp: 102};
+if (await added([first]) !== await added([first, later])) process.exit(11);
+if (JSON.parse(await added([first])).timestamp !== 101) process.exit(12);
+const summary = {role: 'compactionSummary', content: 'summary', timestamp: 200};
+if (JSON.parse(await added([summary, later])).timestamp !== 102) process.exit(13);
+if (JSON.parse(await added([summary])).timestamp !== 200) process.exit(14);
 """
         result = subprocess.run(
             ["node", "--input-type=module", "-e", script],

@@ -86,7 +86,6 @@ export function jsonSchemaOf(schema: z.ZodObject): Record<string, unknown> {
     const o = node as Record<string, unknown>;
     if (o.minimum === -SAFE_INT) delete o.minimum;
     if (o.maximum === SAFE_INT) delete o.maximum;
-    if (Array.isArray(o.enum) && o.type === "string") delete o.type;
     Object.values(o).forEach(walk);
   };
   walk(out);

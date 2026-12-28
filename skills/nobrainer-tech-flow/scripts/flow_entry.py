@@ -10,6 +10,11 @@ the whole project" or "verify only this change". Then the script asks one questi
 stores the answer in `.nobrainer/<role>/state.json` (key `entry`), so later runs on the
 same branch use it instead of asking again.
 
+In CI the checkout is often shallow and detached and holds no state, so the job's own
+variables (GitHub Actions, GitLab CI) name the branch and tell a pull request from a
+scheduled run; a run with no change maintains. Nobody answers there: a job passes
+`--answer` in its command.
+
 Exit codes: 0 a mode, 1 a pack or state problem, 2 usage error, 3 a question to answer.
 """
 
@@ -17,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -61,9 +67,30 @@ def base_ref(cwd: Path) -> str | None:
     return None
 
 
+def ci_run() -> dict:
+    """What GitHub Actions or GitLab CI says about this run; another CI tells only that it is one."""
+    env = os.environ
+    ref, request = env.get("GITHUB_REF", ""), env.get("CI_MERGE_REQUEST_IID")
+    source = env.get("GITHUB_EVENT_NAME") or env.get("CI_PIPELINE_SOURCE") or ""
+    default = env.get("CI_DEFAULT_BRANCH")
+    if not default and env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_EVENT_PATH"):
+        try:
+            event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+            default = event["repository"]["default_branch"]
+        except (OSError, ValueError, KeyError, TypeError):  # an unreadable event names no default branch
+            default = None
+    pull = ref.startswith("refs/pull/")
+    branch = env.get("CI_COMMIT_BRANCH") or (ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else None)
+    return {"ci": env.get("CI", "").lower() in ("true", "1") or source == "schedule",
+            "scheduled": source == "schedule", "default": default, "branch": branch,
+            "change": bool(pull or request or source in ("pull_request", "pull_request_target",
+                                                         "merge_request_event")),
+            "label": f"merge-request/{request}" if request else ref if pull else env.get("GITHUB_HEAD_REF") or branch}
+
+
 def signals(cwd: Path, folder: Path) -> dict:
     """What the project shows: code, a pending change, the branch, and whether the role knows it."""
-    known = (folder / STATE_FILE).exists()
+    known, run = (folder / STATE_FILE).exists(), ci_run()
     top = git(cwd, "rev-parse", "--show-toplevel")
     if top is None:
         try:
@@ -71,22 +98,23 @@ def signals(cwd: Path, folder: Path) -> dict:
         except OSError:
             files = []
         return {"code": has_code(files), "pending": False, "branch": None, "head": None, "known": known,
-                "top": None, "base": None}
+                "top": None, "base": None, "ci": run["ci"]}
     cwd = Path(top.strip())  # the whole working tree counts, whichever folder the pack runs from
     head = git(cwd, "rev-parse", "--verify", "--quiet", "HEAD")
     tracked = (git(cwd, "ls-files") or "").splitlines()
-    changed = [line[3:] for line in (git(cwd, "status", "--porcelain=v1") or "").splitlines()
-               if not flow_state(line[3:])]
-    code = has_code(tracked) or has_code(changed)  # untracked new code counts too
-    ahead = False
-    base = base_ref(cwd) if head else None
-    if base:
-        count = git(cwd, "rev-list", "--count", f"{base}..HEAD")
-        ahead = bool(count and count.strip() != "0")
-    branch = git(cwd, "symbolic-ref", "--quiet", "--short", "HEAD")
-    return {"code": code, "pending": bool(head) and (bool(changed) or ahead),
-            "branch": branch.strip() if branch else None, "head": head.strip() if head else None,
-            "known": known, "top": cwd, "base": base}
+    status = git(cwd, "status", "--porcelain=v1", "--untracked-files=all", "--no-renames") or ""
+    changed = [line[3:] for line in status.splitlines() if not flow_state(line[3:])]
+    branch = (git(cwd, "symbolic-ref", "--quiet", "--short", "HEAD") or "").strip() or None
+    named, default = run["branch"] or branch, run["default"]
+    base = base_ref(cwd) if head and not (named and named == default) else None
+    committed = (git(cwd, "diff", "--name-only", "--no-renames", f"{base}...HEAD") or "").splitlines() if base else []
+    ahead = bool(base) and (git(cwd, "rev-list", "--count", f"{base}..HEAD") or "0").strip() != "0"
+    change = run["change"] or bool(not run["scheduled"] and named and default and named != default)
+    # Untracked new code counts, and so does a change that deletes the last file of it.
+    code = has_code(tracked) or has_code(changed) or has_code(committed) or change
+    return {"code": code, "pending": bool(head) and (bool(changed) or ahead or change),
+            "branch": run["label"] or branch, "head": head.strip() if head else None,
+            "known": known, "top": cwd, "base": base, "ci": run["ci"]}
 
 
 def answer_holds(answer: object, seen: dict) -> bool:
@@ -125,6 +153,8 @@ def detect(cwd: Path, role: str) -> dict:
     folder = flow_packs.role_dir(cwd, role)
     seen = signals(cwd, folder)
     answer = read_state(folder, role).get("entry")
+    if seen.get("ci") and not seen["pending"]:
+        return {"mode": "maintain", "source": "signals", "signals": seen}
     if not seen["code"]:
         return {"mode": "from-zero", "source": "signals", "signals": seen}
     if answer_holds(answer, seen):
@@ -150,13 +180,19 @@ def answer(cwd: Path, role: str, mode: str) -> dict:
     return {"mode": mode, "source": "answer", "signals": seen}
 
 
+def as_json(found: dict) -> str:
+    """The result for a pack's own script: `mode` and `source`, or `question` with its options."""
+    seen = {key: found["signals"][key] for key in ("code", "pending", "known", "ci", "branch", "head")}
+    return json.dumps({**{key: value for key, value in found.items() if key != "signals"}, **seen}, indent=2)
+
+
 def report(found: dict) -> int:
     seen = found["signals"]
     flags = " ".join(f"{key}={'yes' if seen[key] else 'no'}" for key in ("code", "pending", "known"))
     if "question" in found:
         where = f"on branch {seen['branch']}" if seen["branch"] else "in the working tree"
         print(f"ENTRY_QUESTION: take over the whole project, or verify only the change {where}?")
-        print(f"OPTIONS: {' '.join(found['question'])}")
+        print(f"OPTIONS: {' '.join(found['question'])} (pass one with --answer)")
         print(f"SIGNALS: {flags}")
         return 3
     print(f"ENTRY: {found['mode']} ({found['source']})")
@@ -169,12 +205,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cwd", type=Path, default=Path.cwd())
     parser.add_argument("--role", required=True, help="the role of an installed pack")
     parser.add_argument("--answer", choices=QUESTION_OPTIONS, help="answer the open entry question")
+    parser.add_argument("--json", action="store_true", help="print the result as JSON; exit codes stay the same")
     args = parser.parse_args(argv)
     try:
         found = answer(args.cwd, args.role, args.answer) if args.answer else detect(args.cwd, args.role)
     except flow_packs.PackError as exc:
         print(exc, file=sys.stderr)
         return 1
+    if args.json:
+        print(as_json(found))
+        return 3 if "question" in found else 0
     return report(found)
 
 

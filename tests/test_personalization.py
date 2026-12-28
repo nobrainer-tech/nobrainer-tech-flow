@@ -324,6 +324,14 @@ class PersonalizationInstallerTests(unittest.TestCase):
             self.assertEqual(1, len(backups))
             self.assertEqual(original, backups[0].read_text(encoding="utf-8"))
 
+    def test_every_line_this_version_writes_is_listed_as_released(self) -> None:
+        released = (ROOT / "scripts" / "released_block_lines.txt").read_text(encoding="utf-8").splitlines()
+        for auto_update in (True, False):
+            for session in (True, False):
+                block = MODULE.build_block(None, auto_update, session)
+                missing = [line for line in block.splitlines() if line and line not in released]
+                self.assertEqual([], missing, "append new block wording to scripts/released_block_lines.txt")
+
     def test_update_changes_only_managed_block(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
             target = Path(raw) / "rules.md"
