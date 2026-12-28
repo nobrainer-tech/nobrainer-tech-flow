@@ -36,7 +36,16 @@ overrides this rule. The rest of this file applies once a task worktree is used.
    where the host keeps worktrees for that repository (in Claude Code,
    `.claude/worktrees/<name>` inside it), not in a temporary or scratch folder
    that the host may clear while the work is unmerged.
-5. If setup fails partway through, inspect Git's worktree and branch state
+5. When the owner, the task or its record names a commit this work depends on, such
+   as an approved plan, check before the first edit that the worktree holds it:
+   `git merge-base --is-ancestor <required-commit> HEAD`. Exit 0 means it does. Exit
+   1 means it is missing, often because it was never pushed; if a squash merge or
+   rebase put the same change in the base, record that commit and continue. Any
+   other exit means unknown, never contained. When it is missing or unknown, make no
+   edit, report the required and the base commit, and leave every branch as it is
+   (no cherry-pick, merge, rebase or reset) until the owner names the base to use.
+   Other local commits the remote lacks are not a reason to stop.
+6. If setup fails partway through, inspect Git's worktree and branch state
    before recovery. Remove only artifacts proven to have been created by this
    task, using a non-force operation and readback. Preserve ambiguous or
    pre-existing paths and refs.

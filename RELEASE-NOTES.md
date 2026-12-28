@@ -9,6 +9,9 @@
 - **Progress updates when something changed.** The entry skill no longer asks for a line every few tool calls or
   draws a checklist. Paired runs solved the same 20 of 20 tasks at level cost, with longer silences between
   updates: `docs/evals/leaner-skills-2026-12-22.md`.
+- **A resumed task notices when its plan is not in the new worktree.** A worktree starts from the remote's
+  default branch, so a plan committed only on a local branch was missing and no step said so. When the task
+  names such a commit, Flow now checks for it before the first edit and reports what is missing.
 
 ## v2.16.0 - 2026-12-22
 
