@@ -197,7 +197,9 @@ class Runner:
                 f"Implement it in this worktree (branch {branch}), run the checks, and commit. Do not push, "
                 "do not merge, do not change other branches. If a human decision is needed (money, a secret, "
                 "publishing, a message to people, a legal or production call), stop and print one line "
-                "'NEEDS_DECISION: <question with your recommendation>'. Do not open issues or pull requests: "
+                "'NEEDS_DECISION: <question with your recommendation>'. Do the same before any edit when the item "
+                "names a commit it depends on and neither 'git merge-base --is-ancestor <commit> HEAD' nor the "
+                "files show that change in this worktree. Do not open issues or pull requests: "
                 "the queue holds only what a person put there; name follow-up work in one line "
                 "'FOLLOW_UP: <what and why>' instead.") + bundle.brief(picked)
         return text + (f"\nThe previous round did not pass: {feedback}" if feedback else "")
