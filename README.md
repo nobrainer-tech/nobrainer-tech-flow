@@ -85,7 +85,7 @@ Evidence was reported by the agent; the server checked consistency, not truth.
 
 <p align="center">
   <a href="https://nobrainer.tech/flow/?nb_from=github-readme">Launch page</a> ·
-  <a href="https://nobrainer.tech/workflows/engineering/?nb_from=github-readme#lesson-1">Free 3-minute lesson</a> ·
+  <a href="https://nobrainer.tech/workflows/engineering/?nb_from=github-readme&amp;utm_source=github-npm&amp;utm_medium=referral&amp;utm_campaign=funnel-20261013&amp;utm_content=flow-engineering-lesson#lesson-1">Free 3-minute lesson</a> ·
   <a href="https://nobrainer.tech/flow/compare/?nb_from=github-readme">Compare 50+ tools</a> ·
   <a href="https://nobrainer.tech/flow/changelog/?nb_from=github-readme">Public verification notes</a> ·
   <a href="https://www.producthunt.com/products/nobrainer-tech-flow">Product Hunt</a>
@@ -126,7 +126,7 @@ costs still apply, and Flow adds to them: 1.24 times the cost of plain Claude Co
 fix in our [40-run eval](docs/evals/slim-entry-2026-11-26.md).
 
 **12 tests passed, and the ticket wasn't done.** The first lesson of our
-[AI-Native Engineering Workflow](https://nobrainer.tech/workflows/engineering/?nb_from=github-readme)
+[AI-Native Engineering Workflow](https://nobrainer.tech/workflows/engineering/?nb_from=github-readme&utm_source=github-npm&utm_medium=referral&utm_campaign=funnel-20261013&utm_content=flow-engineering-offer)
 shows how to catch that before your agent writes any code: three minutes, free, with a request to
 copy. The paid ebook and video course go from the ticket to a merge you can defend. The ready pack,
 also paid, includes both and adds the role workflow to Flow for your agent to follow.
