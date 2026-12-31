@@ -662,7 +662,12 @@ say "Use nobrainer-tech-flow". The marketplace follows the default branch: updat
 `copilot plugin uninstall nobrainer-tech-flow@nobrainer-tech`.
 
 The plugin brings the skills only. It adds no session hook, so Flow starts when you name it or
-when the model picks it, and no MCP server; [connect that separately](../mcp/README.md#install).
+when the model picks it, and no MCP server. To add the [remote MCP server](../mcp/README.md) too:
+
+```bash
+copilot mcp add --transport http nobrainer-tech-flow https://mcp.nobrainer.tech/mcp
+```
+
 What was checked, and in which version, is in [the evaluation](evals/copilot-plugin-2026-12-31.md).
 
 Without the plugin, use `--client copilot` for `~/.copilot/skills` or `--client agents` for the

@@ -58,9 +58,11 @@ when each channel reads back that version, or the gap is reported:
    If it still fails with `PUBLISHED_NOT_YET_READABLE`, the version is published: inspect
    it with `npm view`, never publish it again; a rerun from the same tag skips the publish
    and repeats only the readback.
-3. Claude Code and Codex marketplaces in this repository: they follow the default
-   branch, so install `nobrainer-tech-flow@nobrainer-tech` in a throwaway profile while
-   `main` still equals the tag, and read back the version and the installed commit.
+3. Claude Code, Codex and GitHub Copilot CLI marketplaces in this repository: they follow the
+   default branch, so install `nobrainer-tech-flow@nobrainer-tech` in a throwaway profile of each
+   client while `main` still equals the tag, and read back the version and the installed commit.
+   Copilot CLI shows no commit: read the version and the 19 skills with `copilot plugin list`
+   and `copilot skill list` under an empty `COPILOT_HOME`.
 4. `nobrainer-tech/nobrainer-tech-flow-plugin` is the copy that the Claude directory scans;
    ChatGPT and Codex use this repository's marketplace and the release ZIP instead. The
    directory refuses scripts, programs and every other file outside Markdown, plain text,

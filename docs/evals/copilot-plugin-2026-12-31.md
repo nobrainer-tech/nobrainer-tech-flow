@@ -28,6 +28,7 @@ were already there. This change corrects the documents and `adapters/copilot/man
 | Skills in the session's system message | All 19, each marked as coming from a plugin |
 | The mock model calls the client's `skill` tool with `nobrainer-tech-flow` | The next request carries the full text of the entry skill and its folder path |
 | Flow's session bootstrap and MCP tools in the requests | Neither is present |
+| `copilot mcp add --transport http nobrainer-tech-flow https://mcp.nobrainer.tech/mcp` | Server saved and listed as enabled; no tool of it was called |
 
 `copilot plugin install nobrainer-tech/nobrainer-tech-flow` without a marketplace also works, but the
 client calls that form deprecated, so the guide does not offer it.
