@@ -49,7 +49,7 @@ npx nobrainer-tech-flow --client claude --apply   # install
 `--client` is `claude`, `codex`, `opencode` or `copilot`; undo with `--undo --apply`.
 The installers also add the `can-do` operating guide from
 [github.com/nobrainer-tech/can-do](https://github.com/nobrainer-tech/can-do), pinned to a reviewed commit.
-Plugins for Claude Code and Codex, and a Git install for any agent: [Install safely](#install-safely).
+Plugins for Claude Code, Codex and GitHub Copilot CLI, and a Git install for any agent: [Install safely](#install-safely).
 
 <p align="center">
   <picture>
@@ -158,7 +158,7 @@ under [Where it runs](#where-it-runs).
 
 ## Install safely
 
-Pick one channel. The first four install the same 18 modules, plus the `can-do`
+Pick one channel. The first five install the same 18 modules, plus the `can-do`
 operating guide from [github.com/nobrainer-tech/can-do](https://github.com/nobrainer-tech/can-do),
 pinned to a reviewed commit ([companion skills](docs/SKILL_CURATION.md#companion-skills)).
 
@@ -179,6 +179,15 @@ codex plugin add nobrainer-tech-flow@nobrainer-tech
 ```
 
 Then start with `$nobrainer-tech-flow:nobrainer-tech-flow` or say "Use nobrainer-tech-flow".
+
+**GitHub Copilot CLI** (plugin):
+
+```sh
+copilot plugin marketplace add nobrainer-tech/nobrainer-tech-flow
+copilot plugin install nobrainer-tech-flow@nobrainer-tech
+```
+
+Then start a new session and say "Use nobrainer-tech-flow".
 
 **npm** (Node 18+ and Python 3.11+); `--client` is `codex`, `claude`, `opencode` or `copilot`:
 
