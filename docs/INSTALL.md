@@ -648,10 +648,30 @@ model request, once. Local checkout installation is also available with `--clien
 
 ### GitHub Copilot CLI and shared Agent Skills
 
-Use `--client copilot` for `~/.copilot/skills` or `--client agents` for the
-shared `~/.agents/skills` convention. Copilot bootstrap depends on the client's
-current Agent Skills behavior and repository instructions; this package does
-not claim an automatic session hook without runtime readback.
+Install the plugin from this repository's marketplace:
+
+```bash
+copilot plugin marketplace add nobrainer-tech/nobrainer-tech-flow
+copilot plugin install nobrainer-tech-flow@nobrainer-tech
+copilot plugin list
+```
+
+`copilot plugin list` shows `nobrainer-tech-flow` with its version. Start a new session and
+say "Use nobrainer-tech-flow". The marketplace follows the default branch: update with
+`copilot plugin update nobrainer-tech-flow@nobrainer-tech`, remove with
+`copilot plugin uninstall nobrainer-tech-flow@nobrainer-tech`.
+
+The plugin brings the skills only. It adds no session hook, so Flow starts when you name it or
+when the model picks it, and no MCP server. To add the [remote MCP server](../mcp/README.md) too:
+
+```bash
+copilot mcp add --transport http nobrainer-tech-flow https://mcp.nobrainer.tech/mcp
+```
+
+What was checked, and in which version, is in [the evaluation](evals/copilot-plugin-2026-12-31.md).
+
+Without the plugin, use `--client copilot` for `~/.copilot/skills` or `--client agents` for the
+shared `~/.agents/skills` convention. Choose one method, so that the skills are not listed twice.
 
 ### Gemini CLI
 

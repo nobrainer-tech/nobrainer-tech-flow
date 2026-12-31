@@ -118,7 +118,7 @@ not mean the external client's parser accepted or loaded the package.
 | Codex | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: accepted manifest schema and portable installer | `CLIENT_LOADED`: CLI `0.149.1`, repo-scoped copy, explicit canonical invocation | `RUNTIME_VERIFIED_EXPLICIT`: final Luna cases and isolated implementation passed; automatic and alias-only routing remain unverified | `DISTRIBUTED`: this repository's Git marketplace and the OpenAI plugin directory (see [Distribution channels](#distribution-channels)) |
 | Cursor | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: manifest path and Cursor SessionStart output | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | OpenCode | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: one default export for 1.x (`server()`) and 2.x (`setup()`), skills registration plus idempotent first-user transform | `CLIENT_LOADED`: OpenCode `2.2.5` and `1.19.6`, Git package pinned to a commit, isolated home, local mock model; Flow's skills listed and one bootstrap in the agent request (2026-12-11 readback below) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
-| GitHub Copilot CLI | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: portable installer and repository instructions; no bootstrap | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
+| GitHub Copilot CLI | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: root Agent Plugins v1 manifest, portable installer and repository instructions; no bootstrap | `CLIENT_LOADED`: `1.0.129`, plugin from this repository's marketplace, isolated profile, local mock model; 19 skills listed in the session and the entry skill's body returned by the client's `skill` tool ([2026-12-31](evals/copilot-plugin-2026-12-31.md)) | `NOT_VERIFIED` | `DISTRIBUTED`: this repository's Git marketplace (see [Distribution channels](#distribution-channels)); not listed in the Awesome Copilot marketplace |
 | Gemini CLI | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: extension manifest and owned context include | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | Kimi Code | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: canonical skills path, `nobrainer-tech-flow` session-start field and native-tool boundary | `NOT_VERIFIED` | `NOT_VERIFIED` | `NOT_PUBLISHED` |
 | DeepSeek Harness | `SOURCE_VALIDATED` | `REPOSITORY_CHECKED`: adapter manifest, `install_skills.py --client dsh` destination, package entry and repository tests | `CLIENT_LOADED`: this checkout installed with `--client dsh` into `$DSH_HOME/skills`, discovered there by DSH Desktop 0.2.2-rc.5, and the canonical body returned under explicit invocation (2026-12-03) | `NOT_VERIFIED` | `NOT_PUBLISHED` |
@@ -164,11 +164,12 @@ was read back. It says nothing about routing or model behavior.
 | npm package `nobrainer-tech-flow` | `DISTRIBUTED` | `npm view nobrainer-tech-flow version` returns the released version |
 | Claude Code marketplace in this repository | `DISTRIBUTED` | 2026-10-28, Claude Code `2.1.310`, empty `CLAUDE_CONFIG_DIR`: `claude plugin marketplace add nobrainer-tech/nobrainer-tech-flow` and `claude plugin install nobrainer-tech-flow@nobrainer-tech` installed the default branch (2.7.3), listed as enabled |
 | Codex marketplace in this repository | `DISTRIBUTED` | 2026-10-28, Codex `0.163.0`, empty `CODEX_HOME`: `codex plugin marketplace add nobrainer-tech/nobrainer-tech-flow` and `codex plugin add nobrainer-tech-flow@nobrainer-tech` installed 2.7.3, listed as installed and enabled |
+| GitHub Copilot CLI marketplace in this repository | `DISTRIBUTED` | 2026-12-31, Copilot CLI `1.0.129`, empty `COPILOT_HOME`: `copilot plugin marketplace add nobrainer-tech/nobrainer-tech-flow` and `copilot plugin install nobrainer-tech-flow@nobrainer-tech` installed the default branch (2.16.0) with 19 skills, listed as enabled |
 | OpenAI plugin directory | `DISTRIBUTED` | 2026-12-15: version 2.15.5 read back as Published and Listed publicly in the plugin panel, and its public ChatGPT listing page showed the plugin with 19 skills; each release uploads its ZIP there ([releasing](RELEASING.md), step 8) |
 | Claude plugin directory | `NOT_PUBLISHED` | The directory does not list the plugin yet; submission is a maintainer step ([releasing](RELEASING.md), step 7) |
 | Cursor, Gemini CLI, Kimi Code, Pi and DeepSeek Harness installs | `NOT_PUBLISHED` | These clients install from this repository; see the [installation guide](INSTALL.md#client-channels) |
 
-Both marketplaces follow the default branch. Each release repeats this readback for the new
+All three marketplaces follow the default branch. Each release repeats this readback for the new
 version ([releasing](RELEASING.md), step 3). An install readback is `CLIENT_LOADED`
 evidence for that version; automatic routing stays unverified.
 
@@ -198,8 +199,9 @@ rewrite skill bodies.
 - The portable root manifest contains no client-specific bootstrap. Hermes can
   consume it through its Agent Plugins path, where skills remain namespaced and
   explicitly selected until a clean runtime transcript proves more.
-- Copilot and Devin use portable skill folders and repository instructions only;
-  no dedicated startup hook or client plugin contract is claimed.
+- Copilot CLI installs the root manifest as a plugin and lists its skills; it gets no
+  startup hook and no MCP server from it. Devin uses portable skill folders and
+  repository instructions only, with no plugin contract claimed.
 
 ## Current-source readback (2026-09-29)
 
@@ -242,7 +244,7 @@ The `pi` CLI was not installed on the 2026-12-02 machine; Pi was read back later
 through its `1.9.0` loader.
 
 The other rows above keep their earlier level: no readback of Cursor,
-Gemini CLI, Kimi Code or Copilot CLI was made for this source. The Windows job
+Gemini CLI or Kimi Code was made for this source. Copilot CLI was read back on 2026-12-31. The Windows job
 runs the validators and the modules listed in [Testing](TESTING.md), not the
 whole suite.
 
