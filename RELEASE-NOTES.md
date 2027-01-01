@@ -6,6 +6,10 @@
   then `copilot plugin install nobrainer-tech-flow@nobrainer-tech`. Checked in Copilot CLI 1.0.129 with a local
   mock model: 19 skills listed and the entry skill loaded. No session hook, and no real model run yet:
   `docs/evals/copilot-plugin-2026-12-31.md`.
+- **A smaller Claude directory edition.** The directory refused v2.16.0 because about 518 KB of text is more
+  than it reviews in full. The edition now holds ten core modules and can-do in about half the text, and its
+  check refuses a link or a route to anything it leaves out. GitHub, npm, the plugin ZIP and the MCP server
+  keep all eighteen modules: `docs/evals/directory-edition-core-2027-01-01.md`.
 - **The model advisor knows the OpenCode Go plan by its name.** `recommend_flow_model` read "OpenCode Go"
   as an unknown model; it now ranks the models of that plan.
 - **A Definition of Done item runs all its commands.** `flow_dod.py check` ran only the first command of an

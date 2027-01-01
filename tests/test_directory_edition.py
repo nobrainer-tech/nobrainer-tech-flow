@@ -1,4 +1,4 @@
-"""The Claude-directory edition: no browser module, no self-update, every merge waits for a yes."""
+"""The Claude-directory edition: ten core modules, no self-update, every merge waits for a yes."""
 
 import io
 import json
@@ -43,11 +43,34 @@ class DirectoryEditionTests(unittest.TestCase):
     def problems(self, out: Path) -> list[str]:
         return verifier.verify(out, self.payload, json.loads((out / "SOURCE.json").read_text()))
 
-    def test_the_edition_leaves_out_the_whole_browser_module(self) -> None:
-        self.assertTrue(any(n.startswith("skills/nobrainer-browser/") for n in self.release))
-        self.assertFalse(any(n.startswith("skills/nobrainer-browser/") for n in self.files))
-        modules = [n for n in self.files if n.startswith("skills/nobrainer-") and n.count("/") == 2 and n.endswith("/SKILL.md")]
-        self.assertEqual(edition.MODULES, len(modules))
+    def test_the_edition_holds_the_ten_core_modules_and_the_companion(self) -> None:
+        modules = {n.split("/")[1] for n in self.files if n.startswith("skills/")}
+        core = ("build", "decide", "rca", "research", "review", "security", "spec-driven-development",
+                "team", "tech-flow", "writing")
+        self.assertEqual({"can-do", *(f"nobrainer-{name}" for name in core)}, modules)
+        self.assertEqual(edition.MODULES, len(core))
+
+    def test_every_left_out_name_is_in_the_release(self) -> None:
+        # A renamed or deleted file must not leave a dead entry that hides nothing.
+        self.assertEqual(set(), edition.OMIT_FILES - set(self.release))
+        for prefix in edition.OMIT_PREFIXES:
+            self.assertTrue(any(n.startswith(prefix) for n in self.release), prefix)
+
+    def test_every_link_in_the_edition_leads_to_a_file_and_heading_it_has(self) -> None:
+        self.assertEqual([], edition.link_problems(self.files))
+        name = "skills/nobrainer-build/SKILL.md"
+        for link, reason in (("../nobrainer-tech-flow/references/setup.md", "which is not in the copy"),
+                             ("../nobrainer-tech-flow/references/config.md#consents", "a heading the copy lacks")):
+            files = {**self.files, name: self.files[name] + f"\nRead [this]({link}).\n".encode()}
+            self.assertEqual([f"{name}: link to {link}, {reason}"], edition.link_problems(files))
+
+    def test_the_verifier_refuses_a_route_to_a_left_out_module(self) -> None:
+        out = self.export()
+        (out / "README.md").write_text("It ships seventeen modules.\n")
+        name = "skills/nobrainer-build/SKILL.md"
+        (out / name).write_bytes(self.files[name] + b"\nRoute the queue to `nobrainer-dispatcher`.\n")
+        labels = [p.split(": ")[0].split(":")[0] for p in self.problems(out) if "module the edition leaves out" in p]
+        self.assertEqual(["README.md", name], labels)
 
     def test_every_rewrite_target_is_in_the_release_and_changes_it(self) -> None:
         self.assertEqual([], edition.check_rewrites(self.release))
@@ -64,31 +87,25 @@ class DirectoryEditionTests(unittest.TestCase):
         # Guards the rules themselves: they must catch the wording the directory refused.
         kept = {n: d for n, d in self.release.items() if n.startswith("skills/") and n.endswith(".md")}
         labels = {problem.split(": ")[1] for problem in edition.rule_problems(kept)}
-        self.assertEqual({"no-ask wording", "browser-session control", "self-update or download-and-run"}, labels)
+        self.assertEqual({"no-ask wording", "browser-session control", "self-update or download-and-run",
+                          "module the edition leaves out"}, labels)
 
     def test_the_edition_never_updates_itself(self) -> None:
-        name = "skills/nobrainer-tech-flow/references/daily-update.md"
-        self.assertEqual([], edition.check_rewrites(self.release))
-        update = self.files[name].decode()
-        self.assertIn("never downloads, installs or replaces its own files", update)
-        self.assertNotIn("check_flow_update", update)
+        self.assertNotIn("skills/nobrainer-tech-flow/references/daily-update.md", self.files)
+        self.assertNotIn("skills/nobrainer-tech-flow/references/setup.md", self.files)
         skill = self.files["skills/nobrainer-tech-flow/SKILL.md"].decode()
         self.assertIn("Updates come only through the client's plugin manager", skill)
         self.assertNotIn("upgrade only within standing authorization", skill)
-        setup = self.files["skills/nobrainer-tech-flow/references/setup.md"].decode()
-        self.assertIn("the client's plugin manager installs and upgrades Flow", setup)
-        self.assertNotIn("install_skills.py", setup)
-        self.assertNotIn("install_personalization.py", setup)
 
     def test_the_verifier_refuses_an_installer_route_put_back(self) -> None:
         out = self.export()
-        name = "skills/nobrainer-tech-flow/references/setup.md"
+        name = "skills/nobrainer-tech-flow/references/delivery.md"
         (out / name).write_bytes(self.files[name] + b"\nFor a local checkout, dry-run `scripts/install_skills.py`.\n")
         self.assertTrue(any(p.startswith(f"{name}:") and "self-update or download-and-run" in p
                             for p in self.problems(out)))
 
     def test_a_whole_file_replacement_fails_when_the_canonical_text_drifts(self) -> None:
-        name = "skills/nobrainer-tech-flow/references/daily-update.md"
+        name = "skills/nobrainer-tech-flow/references/config.md"
         with self.assertRaisesRegex(ValueError, "hash differs"):
             edition.rewrite(name, self.release[name] + b"\nA new canonical line.\n")
 
@@ -129,7 +146,7 @@ class DirectoryEditionTests(unittest.TestCase):
     def test_source_json_discloses_the_edition(self) -> None:
         source = json.loads(self.files["SOURCE.json"])
         self.assertIn("directory edition", source["edition"])
-        self.assertIn("browser module", source["skill_bodies"])
+        self.assertIn("10 core modules", source["edition"])
 
 
 if __name__ == "__main__":

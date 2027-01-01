@@ -92,34 +92,35 @@ class NativeExportTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exactly one `ref: <full sha>` line"):
                 export_native.build(self.payload, self.tag, COMMIT, current)
 
-    def test_the_export_leaves_out_exactly_the_scripts(self) -> None:
+    def test_the_export_leaves_out_exactly_the_scripts_and_the_editions_omissions(self) -> None:
         out = self.export()
         kept = {p.relative_to(out).as_posix() for p in (out / "skills").rglob("*") if p.is_file()}
         left_out = {n for n in self.release if n.startswith("skills/")} - kept
         self.assertTrue(left_out)
         scripts = {name for name in left_out if "/scripts/" in name and name.endswith(".py")}
         self.assertTrue(scripts)
-        browser = {name for name in left_out if name.startswith("skills/nobrainer-browser/")}
-        self.assertEqual({"skills/nobrainer-tech-flow/VERSION", *verifier.DIRECTORY_OMIT}, left_out - scripts - browser)
+        edition = {name for name in left_out if verifier.edition.omitted(name)}
+        self.assertEqual({"skills/nobrainer-tech-flow/VERSION", *verifier.DIRECTORY_OMIT}, left_out - scripts - edition)
         self.assertFalse(any(p.suffix == ".py" or p.read_bytes().startswith(b"#!") for p in out.rglob("*") if p.is_file()))
 
-    def test_the_export_fits_the_directory_text_limit(self) -> None:
+    def test_the_export_fits_the_text_budget(self) -> None:
         out = self.export()
         files = {p.relative_to(out).as_posix(): p.read_bytes() for p in out.rglob("*") if p.is_file()}
         self.assertLessEqual(verifier.text_bytes(files), verifier.TEXT_BUDGET)
         self.assertTrue(verifier.DIRECTORY_OMIT <= set(self.release))
 
-    def test_the_verifier_refuses_a_copy_over_the_text_limit(self) -> None:
+    def test_the_verifier_refuses_a_copy_over_the_text_budget(self) -> None:
         out = self.export()
         (out / "docs/PRIVACY.md").write_bytes(b"x" * verifier.TEXT_BUDGET)
-        self.assertTrue(any(p.startswith("copy: ") and "over the directory's" in p for p in self.problems(out)))
+        self.assertTrue(any(p.startswith("copy: ") and "over the edition's budget" in p for p in self.problems(out)))
 
     def test_the_copy_keeps_its_listing_fields_and_takes_the_release_version(self) -> None:
         out = self.export()
         manifest = json.loads((out / ".claude-plugin/plugin.json").read_text())
         release = json.loads(self.release[".claude-plugin/plugin.json"])
         self.assertEqual(self.tag[1:], manifest["version"])
-        self.assertEqual(release["description"], manifest["description"])
+        self.assertIn("one workflow of 18 modules", release["description"])
+        self.assertIn("one workflow of 10 core modules", manifest["description"])
         self.assertEqual("https://example.invalid/privacy", manifest["privacyPolicyUrl"])
         self.assertEqual("https://github.com/nobrainer-tech/nobrainer-tech-flow", manifest["homepage"])
         self.assertNotIn("icon", manifest)

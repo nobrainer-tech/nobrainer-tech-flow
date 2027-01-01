@@ -56,11 +56,12 @@ PACKAGE_FILES = {
 AGENT_FILES = {"agents.md", "claude.md", "claude.local.md"}
 FORBIDDEN_PATHS = ("bin", "hooks", "assets", ".codex-plugin", ".mcp.json", "mcp.json", "plugin.json")
 KEPT_DOCS = ["docs/CHAT_PLUGINS.md", "docs/PRIVACY.md"]
-# The directory accepts more than 500 KiB of text (every file except raster images; SVG counts)
-# only from a Verified organization ("New plugins with over 500 KiB of text accepted only from
-# Verified organizations" refused 656d268, v2.15.0 at 526,453 bytes).
-TEXT_BUDGET = 500 * 1024
-# Maintainer-only files the copy leaves out to stay under TEXT_BUDGET; no runtime step reads them
+# The directory takes at most 500 KiB of text from an unverified organization (it refused v2.15.0 at
+# 526,453 bytes). Under that limit it still refused v2.16.0: a reviewer wrote that about 518 KB in
+# 76 files is more than they review in full, and named no size that is. So this is our own budget,
+# a little over what the edition holds now; raise it only for text the edition cannot work without.
+TEXT_BUDGET = 256 * 1024
+# Maintainer-only file the copy leaves out; no runtime step reads it
 # (can-do: "The source map is not required for routine use").
 DIRECTORY_OMIT = {"skills/can-do/references/sources.md"}
 FROM_RELEASE = ["LICENSE", "SECURITY.md", *KEPT_DOCS]
@@ -110,7 +111,7 @@ def file_problem(name: str, data: bytes) -> str | None:
 
 
 def text_bytes(files: dict[str, bytes]) -> int:
-    """Bytes the directory counts toward TEXT_BUDGET: every file except raster images."""
+    """Bytes that count toward TEXT_BUDGET: every file except raster images."""
 
     return sum(len(data) for name, data in files.items() if Path(name).suffix.lower() not in IMAGE_MAGIC
                and Path(name).suffix.lower() != ".webp")
@@ -196,10 +197,11 @@ def verify(root: Path, payload: bytes, source: dict) -> list[str]:
     size = text_bytes({n: d for n, d in files.items() if n != ".git"})
     if size > TEXT_BUDGET:
         biggest = sorted(((len(d), n) for n, d in files.items() if n.startswith("skills/")), reverse=True)[:5]
-        problems.append(f"copy: {size} bytes of text, over the directory's {TEXT_BUDGET} for an unverified organization; "
+        problems.append(f"copy: {size} bytes of text, over the edition's budget of {TEXT_BUDGET}; "
                         "largest: " + ", ".join(f"{n} ({b})" for b, n in biggest))
 
     problems += edition.rule_problems(files)
+    problems += edition.link_problems(files)
     pins = workflow_pins(files.get(WORKFLOW, b""))
     if pins != [source.get("commit")]:
         problems.append(f"{WORKFLOW}: must pin the verifier with one `ref:` equal to SOURCE.json's commit, found {pins or 'none'}")

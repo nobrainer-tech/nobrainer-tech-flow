@@ -6,11 +6,10 @@ scans. It keeps, byte for byte, every file of the release ZIP's skills/ that the
 accepts from an unverified organization (Markdown, plain text, JSON, YAML, images) and no
 script, so it omits skills/*/scripts/ and skills/nobrainer-tech-flow/VERSION (a file
 without an extension that is not a license, a readme or .gitignore; the manifests carry the
-version). Both rules come from verify_native_export.file_problem. It also omits the
-maintainer-only files in DIRECTORY_OMIT, so the copy stays under the directory's 500 KiB text
-limit for an unverified organization (TEXT_BUDGET), and applies the directory edition
-(directory_edition.py): it leaves out the browser module, makes every merge wait for the
-user's yes and leaves every update to the plugin manager. From the ZIP it also takes LICENSE, SECURITY.md,
+version). Both rules come from verify_native_export.file_problem. It also applies the directory
+edition (directory_edition.py), which keeps the copy small enough for a full review
+(TEXT_BUDGET): ten core modules with the references they need. In it every merge waits for the
+user's yes and the plugin manager owns every update. From the ZIP it also takes LICENSE, SECURITY.md,
 docs/CHAT_PLUGINS.md and docs/PRIVACY.md (the two docs in their edition text, which names no MCP server). From the current copy it keeps the files only
 the copy has (README.md, the brand icon, the marketplace manifest, the CI workflow) and the
 copy's own listing fields in .claude-plugin/plugin.json, and repins the CI workflow's
@@ -42,7 +41,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_native_export import CANONICAL, FROM_RELEASE, PIN, WORKFLOW, expected_skills, verify  # noqa: E402
-from directory_edition import rewrite  # noqa: E402
+from directory_edition import MODULES, rewrite  # noqa: E402
 
 # Files only the copy has; each must exist in the current copy.
 COPY_ONLY = ("README.md", ".claude-plugin/icon.png", ".claude-plugin/marketplace.json",
@@ -81,16 +80,20 @@ def build(payload: bytes, tag: str, commit: str, current: dict[str, bytes]) -> d
     manifest = {key: own[key] if key in LISTING_FIELDS else canonical[key] for key in own if key in canonical or key in LISTING_FIELDS}
     manifest.update({key: value for key, value in canonical.items() if key not in manifest and key not in ("icon", "hooks", "mcpServers")})
     manifest["version"] = version
+    full, core = "one workflow of 18 modules", f"one workflow of {MODULES} core modules"
+    if full not in manifest["description"]:
+        raise ValueError(f"the release manifest's description no longer says {full!r}; update the edition's text")
+    manifest["description"] = manifest["description"].replace(full, core)
     files[".claude-plugin/plugin.json"] = dumps(manifest)
     files["SOURCE.json"] = dumps({
         "canonical_repository": CANONICAL,
         "tag": tag,
         "commit": commit,
         "distribution_repository": DISTRIBUTION,
-        "edition": "Claude directory edition: the browser module is left out, every merge waits for the user's yes "
-                   "and the plugin manager owns every update",
-        "skill_bodies": "canonical release with scripts, maintainer-only files and the browser module omitted; "
-                        "merge, update and download-and-run wording rewritten by scripts/directory_edition.py",
+        "edition": f"Claude directory edition: {MODULES} core modules of the full product's 18; every merge waits for "
+                   "the user's yes and the plugin manager owns every update",
+        "skill_bodies": "canonical release without scripts and the modules and references listed in "
+                        "scripts/directory_rewrites.py, which also holds every rewritten passage",
         "plugin_zip_sha256": hashlib.sha256(payload).hexdigest(),
     })
     return files
