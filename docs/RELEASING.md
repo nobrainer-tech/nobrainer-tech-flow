@@ -79,31 +79,35 @@ when each channel reads back that version, or the gap is reported:
    ```
 
    The exporter works as follows:
-   - From the ZIP it keeps every `skills/` file of an allowed type, byte for byte. It leaves
-     out `skills/*/scripts/`, and `nobrainer-tech-flow/SKILL.md` tells the agent what to do
-     when a named script is absent. It also leaves out `skills/nobrainer-tech-flow/VERSION`;
-     the copy's manifests carry the version. It also leaves out the maintainer-only files in
-     `DIRECTORY_OMIT` (`scripts/verify_native_export.py`). No runtime step reads them.
-     Today that is only `skills/can-do/references/sources.md`.
-   - It applies the directory edition (`scripts/directory_edition.py`). The directory refused
-     v2.15.1 for a module that drives websites in the user's signed-in browser sessions
-     ("Resubmitting will not change that") and for text telling Claude to merge without
-     asking. So the copy leaves out the whole `nobrainer-browser` module (17 modules) and
-     rewrites the merge passages listed in `REWRITES`: every merge waits for the user's yes
-     for that pull request, and unattended runs and routines never merge. Each rewrite must
-     find its text exactly once, so changed canonical wording fails the export until
-     `REWRITES` is updated. `EDITION_RULES` then refuses any no-ask wording or browser-session
-     route left in the copy. GitHub, npm, the plugin ZIP and the MCP server keep the full
-     product. The copy's README must disclose both differences before installation.
-   - Since v2.15.3 the edition also never updates itself: the directory refused v2.15.2
-     because Flow installed new releases on its own. `REPLACE_FILES` swaps
-     `daily-update.md` whole, guarded by the SHA-256 of its reviewed canonical text, and
-     `EDITION_RULES` refuses self-update steps and download-and-run text in the copy.
+   - From the ZIP it keeps the `skills/` files of an allowed type that the edition carries. It
+     leaves out `skills/*/scripts/`, and `nobrainer-tech-flow/SKILL.md` tells the agent what to
+     do when a named script is absent. It also leaves out `skills/nobrainer-tech-flow/VERSION`
+     (the copy's manifests carry the version) and `skills/can-do/references/sources.md`
+     (`DIRECTORY_OMIT`), which no runtime step reads.
+   - It applies the directory edition (`scripts/directory_edition.py`). The edition holds ten
+     core modules and `can-do`. `scripts/directory_rewrites.py` lists the modules and
+     references it leaves out and every passage it rewrites, and `scripts/directory_texts.py`
+     holds the files it replaces whole. Each rewrite must find its text exactly once, and a
+     replaced file must match the SHA-256 of its reviewed canonical text, so changed canonical
+     wording fails the export until the edition is reviewed again. GitHub, npm, the plugin ZIP
+     and the MCP server keep the full product.
+   - Each limit of the edition answers a refusal by the directory:
+
+     | Refused | Reason given | What the edition does |
+     |---|---|---|
+     | v2.15.1 | a module drives websites in the user's signed-in browser; text tells Claude to merge without asking | no browser module; every merge waits for the user's yes, and unattended runs never merge |
+     | v2.15.2 | Flow installed new releases on its own | the plugin manager owns every update |
+     | v2.15.4 | `docs/CHAT_PLUGINS.md` told the user to add an MCP server the copy does not declare | no server address, connector step or MCP configuration |
+     | v2.16.0 | about 518 KB of text in 76 files is more than the directory reviews in full | ten core modules, within `TEXT_BUDGET` |
+
+     `EDITION_RULES` refuses text that would bring one of these back or name a left-out
+     module, and `link_problems` refuses a link to a file or heading the copy does not have.
    - Also from the ZIP it takes `LICENSE`, `SECURITY.md`, `docs/CHAT_PLUGINS.md` and
-     `docs/PRIVACY.md`, the two docs in their edition text: the directory refused v2.15.4
-     because `docs/CHAT_PLUGINS.md` told the user to add the remote MCP server, which the
-     copy does not declare. `EDITION_RULES` refuses the server's address, a custom-connector
-     step and an MCP configuration anywhere in the copy.
+     `docs/PRIVACY.md`, the two docs in their edition text.
+   - The copy's README must disclose the edition before installation: ten core modules, every
+     merge waits for a yes, updates through the plugin manager. The exporter keeps that README,
+     so commit its new text on the export branch before you run the exporter. The verifier
+     refuses one that does not say "ten core modules".
    - It keeps the copy's own `README.md`, `.claude-plugin/icon.png` (no `icon`
      field), marketplace manifest, CI workflow and listing fields in
      `.claude-plugin/plugin.json`. It drops `AGENTS.md` and `CLAUDE.md`: the directory
@@ -118,12 +122,13 @@ when each channel reads back that version, or the gap is reported:
      the tag. That verifier checks the type rule, refuses `#!`, package-manager and agent
      instruction files, requires every kept skill file to match the ZIP after the edition's
      rewrites, applies `EDITION_RULES`, and requires the
-     workflow's `ref:` to equal the commit in `SOURCE.json`. It also refuses a copy with more
-     than 500 KiB of text (`TEXT_BUDGET`, 512,000 bytes; every file except raster images).
-     The directory accepts more only from a Verified organization, and it refused v2.15.0 at
-     526,453 bytes. The refusal names the five largest skill files. To get under the limit,
-     shorten skill text in this repository, or add a file to `DIRECTORY_OMIT` only when no
-     runtime step reads it. Then cut a new release and export again; never hand-edit the copy.
+     workflow's `ref:` to equal the commit in `SOURCE.json`. It also refuses a copy over
+     `TEXT_BUDGET` (256 KiB; every file except raster images) and names its five largest skill
+     files. The directory's own limit for an unverified organization is 500 KiB, but it refused
+     v2.16.0 under that limit and named no size it does review in full, so the budget is ours.
+     To get back under it, shorten skill text in this repository or leave out a reference that
+     the ten modules work without. Then cut a new release and export again; never hand-edit
+     the copy.
 
    After the export PR is merged, publish the native plugin release that
    `check_release_channels.py` reads back. In the copy's checkout, on the merge commit:
