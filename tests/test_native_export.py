@@ -35,9 +35,10 @@ def current_copy() -> dict[str, bytes]:
                 "displayName": "nobrainer-tech-flow",
                 "privacyPolicyUrl": "https://example.invalid/privacy", "supportUrl": "https://example.invalid/support",
                 "termsOfServiceUrl": "https://example.invalid/terms"}
-    market = {"name": "nobrainer-tech", "plugins": [{"name": "nobrainer-tech-flow", "source": "./", "version": "0.0.1"}]}
+    market = {"name": "nobrainer-tech", "plugins": [{"name": "nobrainer-tech-flow", "source": "./", "version": "0.0.1",
+                                                   "description": "One workflow of 18 modules."}]}
     return {
-        "README.md": b"See https://github.com/nobrainer-tech/nobrainer-tech-flow/releases/tag/v0.0.1 and /blob/v0.0.1/docs/INSTALL.md.\n",
+        "README.md": b"It holds ten core modules. See https://github.com/nobrainer-tech/nobrainer-tech-flow/releases/tag/v0.0.1 and /blob/v0.0.1/docs/INSTALL.md.\n",
         "AGENTS.md": b"# Distribution rules\n",
         "CLAUDE.md": b"@AGENTS.md\n",
         ".claude-plugin/icon.png": (ROOT / "assets/plugin-logo.png").read_bytes(),
@@ -121,6 +122,8 @@ class NativeExportTests(unittest.TestCase):
         self.assertEqual(self.tag[1:], manifest["version"])
         self.assertIn("one workflow of 18 modules", release["description"])
         self.assertIn("one workflow of 10 core modules", manifest["description"])
+        listing = json.loads((out / ".claude-plugin/marketplace.json").read_text())["plugins"][0]
+        self.assertEqual("One workflow of 10 core modules.", listing["description"])
         self.assertEqual("https://example.invalid/privacy", manifest["privacyPolicyUrl"])
         self.assertEqual("https://github.com/nobrainer-tech/nobrainer-tech-flow", manifest["homepage"])
         self.assertNotIn("icon", manifest)

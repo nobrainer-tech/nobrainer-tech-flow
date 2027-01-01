@@ -34,6 +34,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -74,16 +75,15 @@ def build(payload: bytes, tag: str, commit: str, current: dict[str, bytes]) -> d
     market = json.loads(files[".claude-plugin/marketplace.json"])
     for plugin in market["plugins"]:
         plugin["version"] = version
+        if "description" in plugin:
+            plugin["description"] = edition_count(plugin["description"])
     files[".claude-plugin/marketplace.json"] = dumps(market)
 
     canonical, own = json.loads(release[".claude-plugin/plugin.json"]), json.loads(current[".claude-plugin/plugin.json"])
     manifest = {key: own[key] if key in LISTING_FIELDS else canonical[key] for key in own if key in canonical or key in LISTING_FIELDS}
     manifest.update({key: value for key, value in canonical.items() if key not in manifest and key not in ("icon", "hooks", "mcpServers")})
     manifest["version"] = version
-    full, core = "one workflow of 18 modules", f"one workflow of {MODULES} core modules"
-    if full not in manifest["description"]:
-        raise ValueError(f"the release manifest's description no longer says {full!r}; update the edition's text")
-    manifest["description"] = manifest["description"].replace(full, core)
+    manifest["description"] = edition_count(manifest["description"])
     files[".claude-plugin/plugin.json"] = dumps(manifest)
     files["SOURCE.json"] = dumps({
         "canonical_repository": CANONICAL,
@@ -97,6 +97,15 @@ def build(payload: bytes, tag: str, commit: str, current: dict[str, bytes]) -> d
         "plugin_zip_sha256": hashlib.sha256(payload).hexdigest(),
     })
     return files
+
+
+def edition_count(text: str) -> str:
+    """A listing description with the edition's own module count; it must name a count."""
+
+    text, found = re.subn(r"\b(?:18|17|10)(?: core)? modules\b", f"{MODULES} core modules", text)
+    if not found:
+        raise ValueError(f"a listing description names no module count to correct: {text[:90]!r}")
+    return text
 
 
 def safe_name(name: str) -> str:

@@ -107,7 +107,7 @@ when each channel reads back that version, or the gap is reported:
    - The copy's README must disclose the edition before installation: ten core modules, every
      merge waits for a yes, updates through the plugin manager. The exporter keeps that README,
      so commit its new text on the export branch before you run the exporter. The verifier
-     refuses one that still counts seventeen modules.
+     refuses one that does not say "ten core modules".
    - It keeps the copy's own `README.md`, `.claude-plugin/icon.png` (no `icon`
      field), marketplace manifest, CI workflow and listing fields in
      `.claude-plugin/plugin.json`. It drops `AGENTS.md` and `CLAUDE.md`: the directory

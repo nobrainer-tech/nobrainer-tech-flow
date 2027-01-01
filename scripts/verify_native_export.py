@@ -202,6 +202,8 @@ def verify(root: Path, payload: bytes, source: dict) -> list[str]:
 
     problems += edition.rule_problems(files)
     problems += edition.link_problems(files)
+    if b"ten core modules" not in files.get("README.md", b""):
+        problems.append("README.md: must tell the reader before installation that the edition holds \"ten core modules\"")
     pins = workflow_pins(files.get(WORKFLOW, b""))
     if pins != [source.get("commit")]:
         problems.append(f"{WORKFLOW}: must pin the verifier with one `ref:` equal to SOURCE.json's commit, found {pins or 'none'}")
@@ -220,6 +222,10 @@ def manifest_problems(files: dict[str, bytes], version: str) -> list[str]:
         problems.append(".claude-plugin/plugin.json: name or version does not match the release")
     if {"hooks", "mcpServers", "icon"} & set(claude):
         problems.append(".claude-plugin/plugin.json: hooks, mcpServers and icon fields are not allowed")
+    count = f"{edition.MODULES} core modules"
+    if any(count not in text for text in [claude.get("description", ""), *(
+            p["description"] for p in market.get("plugins", []) if "description" in p)]):
+        problems.append(f".claude-plugin: every description must say {count!r}")
     if [p.get("version") for p in market.get("plugins", [])] != [version]:
         problems.append(".claude-plugin/marketplace.json: plugin version does not match the release")
     if ".claude-plugin/icon.png" not in files:

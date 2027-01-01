@@ -11,7 +11,7 @@ small enough. The full product on GitHub, npm, in the plugin ZIP and on the MCP 
 
 | | v2.16.0 copy | New edition from the same release content |
 |---|---|---|
-| Text, raster images excluded | 507,979 bytes | 253,541 bytes |
+| Text, raster images excluded | 507,979 bytes | about 254,000 bytes |
 | Files | 75 | 37 |
 | Skills | 17 modules and can-do | 10 modules and can-do |
 | `TEXT_BUDGET` | 500 KiB | 256 KiB |

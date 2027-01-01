@@ -64,9 +64,27 @@ class DirectoryEditionTests(unittest.TestCase):
             files = {**self.files, name: self.files[name] + f"\nRead [this]({link}).\n".encode()}
             self.assertEqual([f"{name}: link to {link}, {reason}"], edition.link_problems(files))
 
+    def test_the_link_check_reads_every_markdown_link_form_in_every_document(self) -> None:
+        for name, text in (("README.md", "[Setup](docs/missing.md)"), ("docs/PRIVACY.md", "[a](missing.md)"),
+                           ("skills/nobrainer-build/SKILL.md", '[a](missing.md "Setup guide")'),
+                           ("skills/nobrainer-build/SKILL.md", "[a](<missing.md>)"),
+                           ("skills/nobrainer-build/SKILL.md", "[a]: missing.md")):
+            files = {**self.files, name: self.files[name] + f"\n{text}\n".encode()}
+            self.assertEqual(1, len(edition.link_problems(files)), text)
+
+    def test_the_verifier_refuses_a_listing_that_names_another_module_count(self) -> None:
+        out = self.export()
+        (out / "README.md").write_text("It ships 17 modules.\n")
+        market = out / ".claude-plugin/marketplace.json"
+        market.write_text(market.read_text().replace("10 core modules", "18 modules"))
+        problems = "\n".join(self.problems(out))
+        self.assertIn("README.md:1: module the edition leaves out", problems)
+        self.assertIn('"ten core modules"', problems)
+        self.assertIn(".claude-plugin: every description must say '10 core modules'", problems)
+
     def test_the_verifier_refuses_a_route_to_a_left_out_module(self) -> None:
         out = self.export()
-        (out / "README.md").write_text("It ships seventeen modules.\n")
+        (out / "README.md").write_text("It ships seventeen modules, not ten core modules.\n")
         name = "skills/nobrainer-build/SKILL.md"
         (out / name).write_bytes(self.files[name] + b"\nRoute the queue to `nobrainer-dispatcher`.\n")
         labels = [p.split(": ")[0].split(":")[0] for p in self.problems(out) if "module the edition leaves out" in p]

@@ -41,12 +41,12 @@ EDITION_RULES = (
      re.compile(r"check_flow_update|safe upgrade|eval \"\$\(|\bcurl\b|install_skills\.py|install_personalization\.py",
                 re.IGNORECASE)),
     ("module the edition leaves out",
-     re.compile(r"nobrainer-(" + "|".join(OMIT_MODULES) + r")\b|\bseventeen\b|(?-i:\bDispatcher\b|\bSessions\b)", re.IGNORECASE)),
+     re.compile(r"nobrainer-(" + "|".join(OMIT_MODULES) + r")\b|\b(?:seventeen|17)\b(?= (?:core )?modules)|\bseventeen of\b|(?-i:\bDispatcher\b|\bSessions\b)", re.IGNORECASE)),
     ("MCP server the edition does not declare",
      re.compile(r"mcp\.nobrainer\.tech|custom connector|\.mcp\.json|mcpServers", re.IGNORECASE)),
 )
 
-LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+LINK = re.compile(r"\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+[\"'(][^\n]*?[\"')])?\s*\)|^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)", re.MULTILINE)
 
 
 def omitted(name: str) -> bool:
@@ -98,13 +98,14 @@ def rule_problems(files: dict[str, bytes]) -> list[str]:
 
 
 def link_problems(files: dict[str, bytes]) -> list[str]:
-    """Every relative Markdown link in skills/ whose file or heading the copy lacks."""
+    """Every relative Markdown link of the copy whose file or heading the copy lacks."""
 
     problems = []
     for name, data in sorted(files.items()):
-        if not (name.startswith("skills/") and name.endswith(".md")):
+        if not name.endswith(".md"):
             continue
-        for target in LINK.findall(data.decode("utf-8", "replace")):
+        for inline, reference in LINK.findall(data.decode("utf-8", "replace")):
+            target = inline or reference
             if re.match(r"[a-z][a-z0-9+.-]*:", target):
                 continue
             path, _, anchor = target.partition("#")
