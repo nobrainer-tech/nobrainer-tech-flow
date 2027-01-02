@@ -192,9 +192,9 @@ Then start a new session and say "Use nobrainer-tech-flow".
 **npm** (Node 18+ and Python 3.11+); `--client` is `codex`, `claude`, `opencode` or `copilot`:
 
 ```sh
-npx nobrainer-tech-flow@2.16.0 --client codex            # preview: changes nothing
-npx nobrainer-tech-flow@2.16.0 --client codex --apply    # install
-npx nobrainer-tech-flow@2.16.0 --client codex --undo --apply
+npx nobrainer-tech-flow@2.17.0 --client codex            # preview: changes nothing
+npx nobrainer-tech-flow@2.17.0 --client codex --apply    # install
+npx nobrainer-tech-flow@2.17.0 --client codex --undo --apply
 ```
 
 **Any coding agent** (Git install with preview and undo; macOS, Linux and Windows, no
@@ -320,15 +320,15 @@ flowchart TD
 What each one owns and its trigger aliases:
 [skill table](docs/HOW_IT_WORKS.md#eighteen-skills-distinct-ownership).
 
-## What's new in 2.16.0
+## What's new in 2.17.0
 
-- **The merge gate holds until everything is checked.** `MERGE_READY` now needs every check on the
-  commit finished and passed, and a review that covers that commit.
-- **Role packs extend Flow without a fork.** A pack adds its own definition-of-done items, required
-  checks, evidence section and routines, from a repository of its own.
-- **Easier to try and to leave.** One command installs the Claude Code plugin, the printed undo command
-  works after `npx`, and an update leaves your own lines in Flow's block alone.
-- **OpenCode 2.x loads Flow,** and Pi loads only the skills you choose.
+- **A Definition of Done item passes only when all its commands pass.** Before, only the first one ran and the item read as
+  passed, so a failing second command could go unseen.
+- **GitHub Copilot CLI installs Flow as a plugin,** with two commands from this repository's marketplace.
+- **A resumed task notices a missing plan.** When a task names a commit that the new worktree does not hold,
+  Flow says so before the first edit.
+- **A smaller edition for the Claude directory.** It holds ten core modules and can-do; every other channel
+  keeps all eighteen.
 
 All changes, with the measurements that did not pass: [release notes](RELEASE-NOTES.md).
 

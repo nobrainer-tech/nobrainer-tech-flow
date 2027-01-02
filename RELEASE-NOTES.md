@@ -1,6 +1,6 @@
 # nobrainer-tech-flow release notes
 
-## Unreleased
+## v2.17.0 - 2027-01-02
 
 - **GitHub Copilot CLI installs Flow as a plugin.** `copilot plugin marketplace add nobrainer-tech/nobrainer-tech-flow`,
   then `copilot plugin install nobrainer-tech-flow@nobrainer-tech`. Checked in Copilot CLI 1.0.129 with a local
@@ -12,8 +12,8 @@
   keep all eighteen modules: `docs/evals/directory-edition-core-2027-01-01.md`.
 - **The model advisor knows the OpenCode Go plan by its name.** `recommend_flow_model` read "OpenCode Go"
   as an unknown model; it now ranks the models of that plan.
-- **A Definition of Done item runs all its commands.** `flow_dod.py check` ran only the first command of an
-  item and reported the item as passed, so a failing second command could go unseen. Now each one must pass.
+- **A Definition of Done item passes only when all its commands pass.** `flow_dod.py check` ran only the first command of an
+  item and reported the item as passed, so a failing second command could go unseen. Now they run in order, and the first failure fails the item.
 - **Progress updates when something changed.** The entry skill no longer asks for a line every few tool calls or
   draws a checklist. Paired runs solved the same 20 of 20 tasks at level cost, with longer silences between
   updates: `docs/evals/leaner-skills-2026-12-22.md`.
