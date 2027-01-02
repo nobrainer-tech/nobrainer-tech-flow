@@ -1,7 +1,7 @@
 {
   "repo": "https://github.com/nobrainer-tech/nobrainer-tech-flow",
-  "tag": "v2.16.0",
-  "commit": "180c5a5e1ce02ed84bfa18df8f9fea23a161a471",
+  "tag": "v2.17.0",
+  "commit": "8366ce20c1ed36266f998fa8f984521be6148345",
   "files": {
     "skills/nobrainer-auto-fine-tune/SKILL.md": "55987bc56d0c25e3e6bee55151dcaa3d2b52e2aa90d3999d3eb488119d266ac2",
     "skills/nobrainer-autoimprove/SKILL.md": "17b2a6422f746186864820dfde2d5b9a7070498c4fd8e64e8a6225a92c350127",
@@ -19,7 +19,7 @@
     "skills/nobrainer-skill-doctor/SKILL.md": "edd957bc9416ab87d45990bc2c5fb9ccbbb1f7d32921b16d4f13f8f9208cc5a7",
     "skills/nobrainer-spec-driven-development/SKILL.md": "ce784aa28d457751dc3c5b639cb13d040d7c1eb007d0d0ec9d212a618bfdc22b",
     "skills/nobrainer-team/SKILL.md": "739dde8442b3656482d5691bb61e43b8119abdbcf739c4669749bda70d62db9e",
-    "skills/nobrainer-tech-flow/SKILL.md": "cd589a1bf7fc18665e6e120353e6ead45db51f0787484cef28bf10be20db70d8",
+    "skills/nobrainer-tech-flow/SKILL.md": "72f93e09ca0506e16882fc4ce3eb02bc752615723abd5f1692c7d2d41d4f12c8",
     "skills/nobrainer-tech-flow/references/autopilot.md": "9b382913291bd170aa6e07d62337364193da9a05030ac1d998c35428837f1ea2",
     "skills/nobrainer-tech-flow/references/communication.md": "737244402c1f2774f27dc61a4d8bc23aee889f0c7572d19471ead954a3348e73",
     "skills/nobrainer-tech-flow/references/correction-hooks.md": "074b4b82e13062ce43d1d1ef4e8d82f7ced2bbdf04b07380a53a0c960f8f87f2",

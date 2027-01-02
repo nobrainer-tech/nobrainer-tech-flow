@@ -21,28 +21,28 @@ const NOW = new Date(Date.parse(SNAPSHOT.fetched_at) + 3600000);
 const pickOf = (input: Record<string, unknown>) =>
   ((recommendFlowModel(input, NOW) as { shortlist: Entry[] }).shortlist).filter(e => e.eligible !== false).map(e => e.model + '@' + (e.effort ?? 'default'));
 
-// Captured from the website's rank() on 2026-12-22, fetchedAt 2026-12-22T03:49:25.502329+00:00,
-// snapshotId sha256:ae3085d1df4e8f3fcddea6786dab8129927e3d9873ea9e1bef6d684bf299a9a0
-// (the capture and router modules published on the site on 2026-12-22, website commit 42447e6).
+// Captured from the website's rank() on 2027-01-01, fetchedAt 2027-01-01T03:45:59.908691+00:00,
+// snapshotId sha256:201fdcaf57ae94a923b7743242cb8b7f849188bd987a13d4032833c23d4b08a5
+// (the capture and router modules published on the site on 2027-01-01, website commit dcfe14e).
 // Date.now() at fetchedAt + 1 h, app opencode via ocx:
 // the first three distinct models of its eligible pool.
 const CAPTURE_INPUTS = {
-  'task-data.json': 'e490b24774578faf02885a4143453057cb70b9080b9e6c0ce0efa623d6d8881c',
+  'task-data.json': '68a3fa93f795fe6cc08d5e75c78e36faa7f9192d6deddc4449a741644ae5dfca',
   'task-router-core.js': 'ffc1c3027a62b0374ff471f5b1196783240c4269d52573da41ca728574663555',
-  'task-app-defaults.js': '7b4a01b1beb8ed03cea06bf4fa1dd2398c71ed491aa85d24b8bf875f1ad70ee0',
+  'task-app-defaults.js': '0e4f3b94a2e6b11d78e9476594902e14f37ed60aee4a805cb74e4bd4b5d60dff',
   'task-model-policy.js': '8ffb844292aa083cce63e049187b04d535ddda8057dfa71d20610c16a6128d09'
 };
 const FIXED: [Record<string, unknown>, string[]][] = [
-  [{ task: 'orchestration', have: ['openai', 'anthropic'] }, ['anthropic/claude-sonnet-5-5@max']],
+  [{ task: 'orchestration', have: ['openai', 'anthropic'] }, ['anthropic/claude-sonnet-5-6@max']],
   [{ task: 'frontend', have: ['anthropic'], priority: 'quality' }, ['anthropic/claude-sonnet-5-5@xhigh', 'anthropic/claude-haiku-5-5@high']],
   [{ task: 'research', have: ['openai', 'anthropic', 'zai'], role: 'main' }, ['openai/gpt-6.3-astra@max']],
   [{ task: 'writing', have: ['openai'], priority: 'efficient' }, []],
   [{ task: 'terminal-coding', have: ['openai', 'anthropic'], priority: 'quality' },
-    ['anthropic/claude-sonnet-5-5@max', 'openai/gpt-6.2-sol@max', 'openai/gpt-6.1-terra@max']],
+    ['anthropic/claude-sonnet-5-6@max', 'openai/gpt-6.2-sol@max', 'openai/gpt-6.1-terra@max']],
   ...['coding', 'Coding', 'CODING', 'cOdInG', ' Coding ', '\tcOdInG\n'].map(task =>
     [{ task, have: ['openai', 'anthropic'], priority: 'quality' },
-      ['anthropic/claude-sonnet-5-5@max', 'openai/gpt-6.2-sol@max', 'openai/gpt-6.1-terra@max']] as [Record<string, unknown>, string[]]),
-  [{ task: 'instructions' }, ['anthropic/claude-sonnet-5-5@max']],
+      ['anthropic/claude-sonnet-5-6@max', 'openai/gpt-6.2-sol@max', 'openai/gpt-6.1-terra@max']] as [Record<string, unknown>, string[]]),
+  [{ task: 'instructions' }, ['anthropic/claude-sonnet-5-6@max']],
   // An app beside an explicit plan does not narrow it (the site has no app filter).
   [{ task: 'Coding', have: ['muse', 'deepseek'], priority: 'quality' }, ['deepseek/deepseek-flash@max']],
   // The free Zen plan ranks only -free route IDs.
