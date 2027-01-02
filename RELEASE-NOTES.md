@@ -1,6 +1,6 @@
 # nobrainer-tech-flow release notes
 
-## Unreleased
+## v2.17.0 - 2027-01-02
 
 - **GitHub Copilot CLI installs Flow as a plugin.** `copilot plugin marketplace add nobrainer-tech/nobrainer-tech-flow`,
   then `copilot plugin install nobrainer-tech-flow@nobrainer-tech`. Checked in Copilot CLI 1.0.129 with a local
