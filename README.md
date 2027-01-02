@@ -322,7 +322,7 @@ What each one owns and its trigger aliases:
 
 ## What's new in 2.17.0
 
-- **A Definition of Done item runs all its commands.** Before, only the first one ran and the item read as
+- **A Definition of Done item passes only when all its commands pass.** Before, only the first one ran and the item read as
   passed, so a failing second command could go unseen.
 - **GitHub Copilot CLI installs Flow as a plugin,** with two commands from this repository's marketplace.
 - **A resumed task notices a missing plan.** When a task names a commit that the new worktree does not hold,
